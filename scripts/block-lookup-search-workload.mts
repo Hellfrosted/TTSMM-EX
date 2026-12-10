@@ -7,7 +7,11 @@
 // Env: FA_WORKLOAD_RECORDS (default 20000), FA_WORKLOAD_SECONDS (default 12)
 
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupRecord, type PersistedBlockLookupIndex } from '../src/shared/block-lookup';
-import { createWarmBlockLookupSearchIndex, searchWarmBlockLookupRecordMatches } from '../src/main/block-lookup-search';
+import {
+	createWarmBlockLookupSearchIndex,
+	searchBlockLookupRecordMatches,
+	searchWarmBlockLookupRecordMatches
+} from '../src/main/block-lookup-search';
 
 function mulberry32(seed: number) {
 	let state = seed >>> 0;
@@ -157,10 +161,20 @@ function main() {
 	const durationMs = Number(process.env.FA_WORKLOAD_SECONDS ?? 12) * 1000;
 
 	const index = buildSyntheticIndex(recordCount);
+	const warmBuildStartedAt = performance.now();
 	const warmIndex = createWarmBlockLookupSearchIndex(index);
+	const createWarmMs = performance.now() - warmBuildStartedAt;
 	if (!warmIndex) {
 		throw new Error('warm index unavailable');
 	}
+
+	// Secondary timings: cold searches rebuild the warm index on every call.
+	const coldStartedAt = performance.now();
+	let coldRows = 0;
+	QUERIES.forEach((query, queryIndex) => {
+		coldRows += searchBlockLookupRecordMatches(index, query, queryIndex % 7 === 3 ? 50 : undefined).records.length;
+	});
+	const coldMsPerCall = (performance.now() - coldStartedAt) / QUERIES.length;
 
 	const startedAt = performance.now();
 	let iterations = 0;
@@ -176,6 +190,9 @@ function main() {
 	const elapsedSeconds = (performance.now() - startedAt) / 1000;
 	console.log(
 		`block-lookup-search-workload: ${iterations} searches over ${recordCount} records in ${elapsedSeconds.toFixed(2)}s (${returnedRows} rows returned)`
+	);
+	console.log(
+		`SECONDARY create_warm_ms=${createWarmMs.toFixed(3)} cold_search_ms=${coldMsPerCall.toFixed(3)} cold_rows=${coldRows}`
 	);
 }
 
