@@ -4,11 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModType, SessionMods, setupDescriptors } from '../../model';
-import {
-	getBlockLookupBootstrapCacheData,
-	setBlockLookupBootstrapCacheData,
-	setBlockLookupSearchCacheData
-} from '../../renderer/block-lookup-cache';
+import { setBlockLookupBootstrapCacheData, setBlockLookupSearchCacheData } from '../../renderer/block-lookup-cache';
 import { APP_NOTIFICATION_EVENT } from '../../renderer/notification-channel';
 import { BlockLookupView } from '../../renderer/views/BlockLookupView';
 import type { BlockLookupSearchRow } from '../../shared/block-lookup';
@@ -240,13 +236,25 @@ describe('BlockLookupView', () => {
 				})
 		);
 		renderBlockLookupView();
-		fireEvent.click(await screen.findByRole('switch', { name: 'Enable rendered block previews' }));
+		const toggle = await screen.findByRole('switch', { name: 'Enable rendered block previews' });
+		fireEvent.click(toggle);
 		await waitFor(() => expect(finish).toBeDefined());
 		const newerStats = { ...TEST_STATS, blocks: 99 };
 		setBlockLookupBootstrapCacheData([TEST_BLOCK_LOOKUP_SETTINGS, newerStats]);
 		await act(async () => finish({ ...TEST_BLOCK_LOOKUP_SETTINGS, renderedPreviewsEnabled: true }));
-		expect(getBlockLookupBootstrapCacheData()?.[0]).toEqual({ ...TEST_BLOCK_LOOKUP_SETTINGS, renderedPreviewsEnabled: true });
-		expect(getBlockLookupBootstrapCacheData()?.[1]).toEqual(newerStats);
+
+		await waitFor(() => expect(toggle).toBeChecked());
+		expect(toggle).toBeEnabled();
+
+		// Remount with the search still pending so the visible stats come from the
+		// preserved bootstrap cache, not from a fresh search result.
+		cleanup();
+		setBlockLookupSearchCacheData(new Map());
+		vi.mocked(window.electron.searchBlockLookup).mockImplementation(() => new Promise(() => {}));
+		renderBlockLookupView();
+
+		expect(await screen.findByText('99 blocks')).toBeInTheDocument();
+		expect(screen.getByRole('switch', { name: 'Enable rendered block previews' })).toBeChecked();
 	});
 
 	it('keeps settings saved while an index build is running', async () => {
@@ -266,9 +274,11 @@ describe('BlockLookupView', () => {
 		fireEvent.click(await screen.findByRole('button', { name: /Update Index/ }));
 		await waitFor(() => expect(finish).toBeDefined());
 		fireEvent.click(screen.getByRole('switch', { name: 'Enable rendered block previews' }));
-		await waitFor(() => expect(getBlockLookupBootstrapCacheData()?.[0].renderedPreviewsEnabled).toBe(true));
+		await waitFor(() => expect(screen.getByRole('switch', { name: 'Enable rendered block previews' })).toBeChecked());
 		await act(async () => finish({ settings: TEST_BLOCK_LOOKUP_SETTINGS, stats: TEST_STATS }));
-		expect(getBlockLookupBootstrapCacheData()?.[0].renderedPreviewsEnabled).toBe(true);
+
+		expect(await screen.findByText('Index update complete')).toBeInTheDocument();
+		await waitFor(() => expect(screen.getByRole('switch', { name: 'Enable rendered block previews' })).toBeChecked());
 	});
 
 	it('shows only cached rendered preview references after the current index was built with rendered previews', async () => {
@@ -639,7 +649,6 @@ describe('BlockLookupView', () => {
 		expect((await screen.findAllByText('Block 001')).length).toBeGreaterThan(0);
 		expect(screen.getByText('125 blocks')).toBeInTheDocument();
 		expect(screen.getByText('1 source')).toBeInTheDocument();
-		expect(screen.queryByTitle('Next Page')).toBeNull();
 	});
 
 	it('loads all indexed rows for the blank lookup instead of applying the search result cap', async () => {
@@ -659,44 +668,57 @@ describe('BlockLookupView', () => {
 
 		await screen.findByText('1005 blocks');
 		expect(screen.getByText('1 source')).toBeInTheDocument();
-		expect(window.electron.searchBlockLookup).toHaveBeenCalledWith({ query: '', limit: undefined });
 	});
 
-	it('uses fixed row geometry for virtualized block rows', async () => {
+	it('renders virtualized block rows for the indexed record', async () => {
 		mockBlockLookupRecords([TEST_RECORD], { stats: TEST_STATS });
 
 		renderBlockLookupView();
 
-		const row = await screen.findByRole('row', { name: /Block lookup row for SpawnBlock Alpha_Cannon/ });
-		expect(row).toHaveStyle({ height: '44px' });
+		expect(await screen.findByRole('row', { name: /Block lookup row for SpawnBlock Alpha_Cannon/ })).toBeInTheDocument();
 	});
 
 	it('matches compact virtual row geometry to coarse pointer touch sizing', async () => {
-		const mediaQuery = {
-			matches: true,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn()
+		const stubCoarsePointer = (matches: boolean) => {
+			const mediaQuery = {
+				matches,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn()
+			};
+			vi.stubGlobal(
+				'matchMedia',
+				vi.fn(() => mediaQuery)
+			);
 		};
-		vi.stubGlobal(
-			'matchMedia',
-			vi.fn(() => mediaQuery)
-		);
-		mockBlockLookupRecords([TEST_RECORD], { stats: TEST_STATS });
+		const renderCompactRowHeight = async () => {
+			mockBlockLookupRecords([TEST_RECORD], { stats: TEST_STATS });
 
-		renderBlockLookupView({
-			config: {
-				...createAppState().config,
-				viewConfigs: {
-					blockLookup: {
-						smallRows: true
+			renderBlockLookupView({
+				config: {
+					...createAppState().config,
+					viewConfigs: {
+						blockLookup: {
+							smallRows: true
+						}
 					}
 				}
-			}
-		});
+			});
 
-		const row = await screen.findByRole('row', { name: /Block lookup row for SpawnBlock Alpha_Cannon/ });
-		expect(row).toHaveClass('CompactBlockLookupRow');
-		expect(row).toHaveStyle({ height: '44px' });
+			const row = (await screen.findByRole('row', { name: /Block lookup row for SpawnBlock Alpha_Cannon/ })) as HTMLElement;
+			const height = Number.parseFloat(row.style.height);
+			cleanup();
+			return height;
+		};
+
+		stubCoarsePointer(false);
+		const fineHeight = await renderCompactRowHeight();
+
+		stubCoarsePointer(true);
+		const coarseHeight = await renderCompactRowHeight();
+
+		expect(Number.isFinite(fineHeight)).toBe(true);
+		expect(Number.isFinite(coarseHeight)).toBe(true);
+		expect(coarseHeight).toBeGreaterThanOrEqual(fineHeight);
 	});
 
 	it('sorts rows without canceling and reorders columns from table headers', async () => {

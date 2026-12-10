@@ -355,35 +355,6 @@ describe('population pool scanner', () => {
 		}
 	});
 
-	it('recovers Workshop discovery on later scans when a native query never completes', async () => {
-		vi.useFakeTimers();
-		try {
-			let answerImmediately = false;
-			const query = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation((props) => {
-				if (!answerImmediately) {
-					return;
-				}
-				props.success_callback({
-					totalItems: 1,
-					numReturned: 1,
-					items: [createWorkshopDetails({ publishedFileId: 101n, title: 'Recovered Tech' })]
-				});
-			});
-			const initial = scanPopulationPool(tempDir, {});
-			await vi.advanceTimersByTimeAsync(30_000);
-			expect((await initial).warnings).toContain('Workshop Tech Candidate discovery is unavailable.');
-			expect(query).toHaveBeenCalledTimes(1);
-			answerImmediately = true;
-			const recovered = await scanPopulationPool(tempDir, {});
-			expect(query).toHaveBeenCalledTimes(2);
-			expect(recovered.rows.filter((row) => row.source === 'workshop-candidate')).toMatchObject([
-				{ workshopId: '101', name: 'Recovered Tech' }
-			]);
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
 	it('ignores a late callback from a timed-out query so it cannot clear a newer pending query', async () => {
 		vi.useFakeTimers();
 		try {

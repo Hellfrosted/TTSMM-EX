@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModData } from '../../model';
-import { ModType, SessionMods } from '../../model';
+import { ModType, SessionMods, setupDescriptors } from '../../model';
 import { getDisplayedCollectionRecord, projectCollectionRowsWithErrors } from '../../renderer/collection-mod-display';
 import { getCollectionModDataList } from '../../renderer/collection-mod-list';
 import {
@@ -24,7 +24,8 @@ describe('collection-mod-projection', () => {
 	it('projects collection rows from the session lookup map', () => {
 		const workshop = { uid: 'workshop:1', id: 'WorkshopOne', type: ModType.WORKSHOP };
 		const local = { uid: 'local:one', id: 'LocalOne', type: ModType.LOCAL };
-		const session = sessionWithRows([workshop, local]);
+		const session = new SessionMods('', [workshop, local]);
+		setupDescriptors(session, new Map());
 
 		expect(getCollectionRows(session)).toEqual([workshop, local]);
 	});

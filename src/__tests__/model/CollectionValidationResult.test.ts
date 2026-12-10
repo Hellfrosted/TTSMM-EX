@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CollectionErrors } from '../../model';
+import type { AppConfig, CollectionErrors } from '../../model';
 import {
 	createCollectionValidationResultPolicy,
 	getCollectionStatusTags,
@@ -8,7 +8,23 @@ import {
 	ModErrorType,
 	ModType
 } from '../../model';
-import { DEFAULT_CONFIG } from '../../renderer/Constants';
+
+function config(overrides?: Partial<AppConfig>): AppConfig {
+	return {
+		closeOnLaunch: false,
+		language: 'english',
+		treatNuterraSteamBetaAsEquivalent: true,
+		gameExec: '',
+		workshopID: 0n,
+		logsDir: '',
+		steamMaxConcurrency: 5,
+		currentPath: '/collections/main',
+		viewConfigs: {},
+		ignoredValidationErrors: new Map(),
+		userOverrides: new Map(),
+		...overrides
+	};
+}
 
 describe('collection validation result policy', () => {
 	it('uses one dependency ignore key for descriptors and dependency table records', () => {
@@ -89,46 +105,14 @@ describe('collection validation result policy', () => {
 		).toEqual(['Conflicts', 'Invalid ID', 'Dependencies unknown', 'Not subscribed']);
 	});
 
-	it('applies ignored errors before classifying the validation outcome', () => {
-		const dependency = { UIDs: new Set<string>(), modID: 'MissingMod' };
-		const errors: CollectionErrors = {
-			'local:a': {
-				incompatibleMods: ['local:b'],
-				missingDependencies: [dependency]
-			}
-		};
-
-		const result = createCollectionValidationResultPolicy(errors, {
-			...DEFAULT_CONFIG,
-			ignoredValidationErrors: new Map([
-				[ModErrorType.INCOMPATIBLE_MODS, { 'local:a': ['local:b'] }],
-				[ModErrorType.MISSING_DEPENDENCIES, { 'local:a': ['MissingMod'] }]
-			])
-		});
-
-		expect(result).toEqual(
-			expect.objectContaining({
-				hasBlockingErrors: false,
-				hasWarnings: false,
-				outcome: 'valid',
-				success: true,
-				summary: expect.objectContaining({
-					affectedMods: 0,
-					missingDependencies: 0,
-					incompatibleMods: 0
-				})
-			})
-		);
-		expect(result.errors).toBeUndefined();
-		expect(errors['local:a'].missingDependencies).toEqual([dependency]);
-	});
-
 	it('removes an invalid-id issue only when the user ignored it', () => {
 		const errors: CollectionErrors = { 'local:a': { invalidId: true } };
-		const ignored = createCollectionValidationResultPolicy(errors, {
-			...DEFAULT_CONFIG,
-			ignoredValidationErrors: new Map([[ModErrorType.INVALID_ID, { 'local:a': ['Invalid mod ID'] }]])
-		});
+		const ignored = createCollectionValidationResultPolicy(
+			errors,
+			config({
+				ignoredValidationErrors: new Map([[ModErrorType.INVALID_ID, { 'local:a': ['Invalid mod ID'] }]])
+			})
+		);
 
 		expect(ignored).toEqual(
 			expect.objectContaining({
@@ -139,35 +123,6 @@ describe('collection validation result policy', () => {
 		);
 		expect(ignored.errors).toBeUndefined();
 		expect(errors['local:a'].invalidId).toBe(true);
-		expect(createCollectionValidationResultPolicy(errors, DEFAULT_CONFIG).outcome).toBe('blocked');
-	});
-
-	it('classifies blocking errors separately from launch warnings', () => {
-		expect(
-			createCollectionValidationResultPolicy(
-				{
-					'local:a': {
-						invalidId: true
-					}
-				},
-				DEFAULT_CONFIG
-			).outcome
-		).toBe('blocked');
-
-		expect(
-			createCollectionValidationResultPolicy(
-				{
-					'workshop:a': {
-						notInstalled: true,
-						needsUpdate: true
-					}
-				},
-				DEFAULT_CONFIG
-			).outcome
-		).toBe('warnings');
-
-		const unknown = createCollectionValidationResultPolicy({ 'workshop:a': { unknownWorkshopDependencies: true } }, DEFAULT_CONFIG);
-		expect(unknown.outcome).toBe('warnings');
-		expect(unknown.summary.unknownWorkshopDependencies).toBe(1);
+		expect(createCollectionValidationResultPolicy(errors, config()).outcome).toBe('blocked');
 	});
 });

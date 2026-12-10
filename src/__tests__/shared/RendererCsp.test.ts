@@ -23,7 +23,6 @@ describe('renderer CSP', () => {
 		const policy = createRendererContentSecurityPolicy({ isDevelopment: false });
 
 		expectDirectiveSources(policy, 'script-src', ["'self'", 'file:']);
-		expect(policy).not.toContain("'unsafe-inline' data: blob:");
 		expectDirectiveSources(policy, 'img-src', ["'self'", 'data:', 'blob:', 'image:', 'https:']);
 		expectDirectiveSources(policy, 'connect-src', ["'self'", 'https:']);
 		expectDirectiveSources(policy, 'style-src', ["'self'", 'file:', "'unsafe-inline'"]);

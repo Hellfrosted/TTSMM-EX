@@ -2,13 +2,11 @@ import { type DisplayModData, getModDataDisplayId, getModDataDisplayName, type M
 import { getAllCollectionTags } from 'renderer/collection-tags';
 import { APP_FONT_FAMILY } from 'renderer/theme';
 import {
-	getVirtualTableColumnPixelWidth,
 	getVirtualTableColumnWidthStyle,
 	getVirtualTableColumnWidthVariableName,
 	getVirtualTableFixedColumnStyle,
 	getVirtualTableScrollWidth,
-	setVirtualTableColumnWidthVariable,
-	type VirtualTableColumnWidthLike
+	setVirtualTableColumnWidthVariable
 } from 'renderer/virtual-table-geometry';
 import { getDefaultMainColumnWidth, getMainColumnMinWidth, getResolvedMainColumnMinWidth } from 'shared/main-collection-view-config';
 import { normalizedOrder } from 'shared/view-config';
@@ -450,10 +448,6 @@ export function getMainCollectionVirtualColumnStyle(width: number | string) {
 
 export function setColumnWidthVariable(container: HTMLElement | null, columnTitle: string, width: number) {
 	setVirtualTableColumnWidthVariable(container, 'main-collection', columnTitle, width);
-}
-
-export function getColumnPixelWidth(column: VirtualTableColumnWidthLike) {
-	return getVirtualTableColumnPixelWidth(column);
 }
 
 export function getMainCollectionTableScrollWidth(columnWidths: Record<string, number>) {

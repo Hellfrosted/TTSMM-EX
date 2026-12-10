@@ -62,24 +62,6 @@ function resolveCollectionFilePathEffect(userDataPath: string, name: string) {
 	});
 }
 
-export function refersToSameCollectionPath(oldpath: string, newpath: string): boolean {
-	if (oldpath === newpath) {
-		return true;
-	}
-
-	if (!fs.existsSync(oldpath) || !fs.existsSync(newpath)) {
-		return false;
-	}
-
-	try {
-		return fs.realpathSync.native(oldpath) === fs.realpathSync.native(newpath);
-	} catch (error) {
-		log.error(`Failed to compare collection paths ${oldpath} and ${newpath}`);
-		log.error(error);
-		return false;
-	}
-}
-
 export const readCollectionFileEffect = Effect.fnUntraced(function* (
 	userDataPath: string,
 	collection: string

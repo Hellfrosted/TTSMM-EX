@@ -7,8 +7,7 @@ import {
 	getBlockLookupBootstrapCacheData,
 	invalidateBlockLookupSearchQueries,
 	setBlockLookupBootstrapCacheData,
-	setBlockLookupSearchCacheData,
-	useBuildBlockLookupIndexMutation
+	setBlockLookupSearchCacheData
 } from '../../renderer/block-lookup-cache';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { useCacheMutation } from '../../renderer/cache-mutation';
@@ -418,31 +417,5 @@ describe('renderer async cache', () => {
 		finishOld(oldSettings);
 		await expect(oldRequest).resolves.toEqual([newSettings, null]);
 		expect(getBlockLookupBootstrapCacheData()).toEqual([newSettings, null]);
-	});
-
-	it('runs Block Lookup index builds without owning session cache transitions', async () => {
-		const settings = { workshopRoot: 'C:\\Steam\\steamapps\\workshop\\content\\285920', renderedPreviewsEnabled: false };
-		const stats = {
-			sources: 1,
-			scanned: 1,
-			skipped: 0,
-			removed: 0,
-			blocks: 2,
-			updatedBlocks: 1,
-			renderedPreviewsEnabled: false,
-			renderedPreviews: 0,
-			unavailablePreviews: 0,
-			builtAt: new Date(0).toISOString()
-		};
-		const resultPayload = { settings, stats };
-		vi.mocked(window.electron.buildBlockLookupIndex).mockResolvedValueOnce(resultPayload);
-
-		const { result } = renderHook(() => useBuildBlockLookupIndexMutation());
-		await act(async () => {
-			await result.current.mutateAsync({ workshopRoot: settings.workshopRoot, forceRebuild: true });
-		});
-
-		expect(window.electron.buildBlockLookupIndex).toHaveBeenCalledWith({ workshopRoot: settings.workshopRoot, forceRebuild: true });
-		expect(getBlockLookupBootstrapCacheData()).toBeUndefined();
 	});
 });

@@ -2,15 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { type MainCollectionConfig, MainColumnTitles } from '../../model';
 import {
 	DEFAULT_SELECTION_COLUMN_WIDTH,
-	getColumnPixelWidth,
-	getColumnWidthStyle,
 	getColumnWidths,
-	getColumnWidthVariableName,
-	getMainCollectionAvailableTableWidth,
-	getMainCollectionTableScrollWidth,
-	getMainCollectionVirtualColumnStyle,
-	isMainColumnTitle,
-	setColumnWidthVariable
+	getMainCollectionAvailableTableWidth
 } from '../../renderer/components/collections/main-collection-table-layout';
 
 describe('main-collection-table-layout', () => {
@@ -105,39 +98,6 @@ describe('main-collection-table-layout', () => {
 		expect(widths[MainColumnTitles.LAST_WORKSHOP_UPDATE]).toBeUndefined();
 		expect(widths[MainColumnTitles.DATE_ADDED]).toBeUndefined();
 		expect(widths[MainColumnTitles.TAGS]).toBeUndefined();
-	});
-
-	it('normalizes css variable names for persisted column widths', () => {
-		const element = document.createElement('div');
-
-		expect(isMainColumnTitle(MainColumnTitles.LAST_WORKSHOP_UPDATE)).toBe(true);
-		expect(getColumnWidthVariableName(MainColumnTitles.LAST_WORKSHOP_UPDATE)).toBe('--main-collection-column-width-workshop-update');
-		expect(getColumnWidthStyle(MainColumnTitles.LAST_WORKSHOP_UPDATE, 116)).toBe(
-			'var(--main-collection-column-width-workshop-update, 116px)'
-		);
-		expect(getMainCollectionVirtualColumnStyle('var(--main-collection-column-width-workshop-update, 116px)')).toEqual({
-			width: 'var(--main-collection-column-width-workshop-update, 116px)',
-			flex: '0 0 var(--main-collection-column-width-workshop-update, 116px)'
-		});
-
-		setColumnWidthVariable(element, MainColumnTitles.LAST_WORKSHOP_UPDATE, 144);
-		expect(element.style.getPropertyValue('--main-collection-column-width-workshop-update')).toBe('144px');
-	});
-
-	it('resolves rendered column pixel widths from resize, number, css variable, and fallback values', () => {
-		expect(getColumnPixelWidth({ resizeWidth: 222, width: 111 })).toBe(222);
-		expect(getColumnPixelWidth({ width: 144 })).toBe(144);
-		expect(getColumnPixelWidth({ width: 'var(--main-collection-column-width-name, 288px)' })).toBe(288);
-		expect(getColumnPixelWidth({ width: 'min-content' })).toBe(120);
-	});
-
-	it('adds the selection column when calculating virtual table scroll width', () => {
-		expect(
-			getMainCollectionTableScrollWidth({
-				[MainColumnTitles.NAME]: 320,
-				[MainColumnTitles.ID]: 132
-			})
-		).toBe(DEFAULT_SELECTION_COLUMN_WIDTH + 320 + 132);
 	});
 
 	it('fills viewport width even when configured widths are narrow', () => {

@@ -13,12 +13,6 @@ export interface UnresolvedWorkshopItem {
 
 export interface WorkshopInventoryScanOutcome {
 	mods: ModData[];
-	stats: {
-		dependencyItems: number;
-		knownItems: number;
-		subscribedItems: number;
-	};
-	unresolvedWorkshopItems: UnresolvedWorkshopItem[];
 }
 
 export interface WorkshopInventorySubscribedPage {

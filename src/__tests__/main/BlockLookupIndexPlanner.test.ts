@@ -1,70 +1,35 @@
-import path from 'path';
-import { describe, expect, it } from 'vitest';
-import { createBlockLookupIndexPlan } from '../../main/block-lookup-index-planner';
-import { BLOCK_LOOKUP_INDEX_VERSION } from '../../shared/block-lookup';
+import { Effect } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
+import { createBlockLookupIndexBuildPolicy } from '../../main/block-lookup-index-build-policy';
+import type { BlockLookupSourceRecord } from '../../main/block-lookup-source-discovery';
+import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupRecord } from '../../shared/block-lookup';
+import { createTestBlockLookupRecord } from './test-utils';
 
 describe('block lookup index planner', () => {
-	it('rescans when source metadata changes without a file change', () => {
+	it('rescans when source metadata changes without a file change', async () => {
 		const source = { sourcePath: '/mod/file.json', sourceKind: 'json' as const, workshopId: '1', modTitle: 'Old', size: 10, mtimeMs: 20 };
 		const index = { version: BLOCK_LOOKUP_INDEX_VERSION, builtAt: 'today', renderedPreviewsEnabled: false, sources: [source], records: [] };
-		for (const changed of [{ modTitle: 'New' }, { workshopId: '2' }, { sourceKind: 'bundle' as const }]) {
-			const plan = createBlockLookupIndexPlan(index, [{ ...source, ...changed }]);
-			expect(plan.tasks).toHaveLength(1);
-			expect(plan.tasks[0].source).toEqual({ ...source, ...changed });
-			expect(plan.tasks[0]?.reusedRecords).toBeUndefined();
-		}
-	});
-	it('marks unchanged sources for reuse and counts removed sources', () => {
-		const existingSource = {
-			sourcePath: path.normalize('/mods/a/Block.json'),
-			sourceKind: 'json' as const,
-			workshopId: 'a',
-			modTitle: 'A',
-			size: 10,
-			mtimeMs: 20
-		};
-		const plan = createBlockLookupIndexPlan(
-			{
-				version: BLOCK_LOOKUP_INDEX_VERSION,
-				builtAt: '2026-04-26T00:00:00.000Z',
-				renderedPreviewsEnabled: false,
-				sources: [
-					existingSource,
-					{
-						sourcePath: path.normalize('/mods/removed/Block.json'),
-						sourceKind: 'json' as const,
-						workshopId: 'removed',
-						modTitle: 'Removed',
-						size: 1,
-						mtimeMs: 1
-					}
-				],
-				records: [
-					{
-						blockId: '1',
+		const indexer = vi.fn((sources: readonly BlockLookupSourceRecord[]) => {
+			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
+			for (const changed of sources) {
+				recordsBySourcePath.set(changed.sourcePath, [
+					createTestBlockLookupRecord({
 						blockName: 'Cab',
-						fallbackAlias: 'Cab(A)',
-						fallbackSpawnCommand: 'SpawnBlock Cab(A)',
 						internalName: 'Cab',
-						modTitle: 'A',
-						preferredAlias: 'Cab(A)',
-						sourceKind: 'json',
-						sourcePath: existingSource.sourcePath,
-						spawnCommand: 'SpawnBlock Cab(A)',
-						workshopId: 'a'
-					}
-				]
-			},
-			[existingSource]
+						modTitle: changed.modTitle,
+						sourceKind: changed.sourceKind,
+						sourcePath: changed.sourcePath,
+						workshopId: changed.workshopId
+					})
+				]);
+			}
+			return Effect.succeed({ recordsBySourcePath });
+		});
+		const build = await Effect.runPromise(
+			createBlockLookupIndexBuildPolicy(index, [{ ...source, modTitle: 'New' }], false, { indexBlockLookupSources: indexer })
 		);
-
-		expect(plan.removed).toBe(1);
-		expect(plan.tasks).toEqual([
-			expect.objectContaining({
-				existingSource,
-				reusedRecords: [expect.objectContaining({ blockName: 'Cab' })],
-				source: existingSource
-			})
-		]);
+		expect(indexer).toHaveBeenCalledTimes(1);
+		expect(build.index.records).toEqual([expect.objectContaining({ modTitle: 'New', sourcePath: '/mod/file.json' })]);
+		expect(build.stats.scanned).toBe(1);
 	});
 });

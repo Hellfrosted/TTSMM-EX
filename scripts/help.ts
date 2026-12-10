@@ -47,7 +47,7 @@ const formatRunCommand = (packageScripts: PackageScripts, scriptName: string) =>
 	return `pnpm --dir ${packageScripts.relativeDir.replace(/\\/g, '/')} run ${scriptName}`;
 };
 
-export function printPackageScripts() {
+function printPackageScripts() {
 	const packageScriptSets = sourceOwnedManifestPaths
 		.flatMap((manifestPath) => {
 			if (!fs.existsSync(manifestPath)) {
@@ -222,7 +222,7 @@ function validateBlockLookupSubcommand(subcommand: string): string | null {
 	return subcommand ? `Unknown block-lookup subcommand: ${subcommand}` : 'Missing block-lookup subcommand.';
 }
 
-export function parseBlockLookupCommand(args: readonly string[]): ParseBlockLookupCommandResult {
+function parseBlockLookupCommand(args: readonly string[]): ParseBlockLookupCommandResult {
 	const subcommand = args[0] ?? '';
 	const subcommandError = validateBlockLookupSubcommand(subcommand);
 	if (subcommandError) {
@@ -234,7 +234,7 @@ export function parseBlockLookupCommand(args: readonly string[]): ParseBlockLook
 
 // Electron's conventional appData directory per platform, used only as the
 // stub getPath('appData') input to resolveUserDataPath off-electron.
-export function getDefaultAppDataDir(): string {
+function getDefaultAppDataDir(): string {
 	const appDataDirByPlatform: Record<string, () => string> = {
 		darwin: () => path.join(os.homedir(), 'Library', 'Application Support'),
 		win32: () => process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
@@ -243,7 +243,7 @@ export function getDefaultAppDataDir(): string {
 	return (appDataDirByPlatform[process.platform] ?? fallbackAppDataDir)();
 }
 
-export async function resolveBlockLookupUserDataDir(userDataDirFlag?: string): Promise<string> {
+async function resolveBlockLookupUserDataDir(userDataDirFlag?: string): Promise<string> {
 	if (userDataDirFlag) {
 		return path.resolve(userDataDirFlag);
 	}
@@ -299,7 +299,7 @@ async function executeBlockLookupCommand(command: BlockLookupCommand, userDataDi
 	return command.kind === 'stats' ? executeStatsBlockLookupCommand(userDataDir) : executeSearchBlockLookupCommand(command, userDataDir);
 }
 
-export async function runBlockLookupCommand(args: readonly string[]): Promise<number> {
+async function runBlockLookupCommand(args: readonly string[]): Promise<number> {
 	const parsed = parseBlockLookupCommand(args);
 	if (!parsed.ok) {
 		process.stderr.write(`Error: ${parsed.message}\n${BLOCK_LOOKUP_USAGE}\n`);
@@ -314,7 +314,7 @@ export async function runBlockLookupCommand(args: readonly string[]): Promise<nu
 	}
 }
 
-export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
 	if (argv[0] === 'block-lookup') {
 		return runBlockLookupCommand(argv.slice(1));
 	}

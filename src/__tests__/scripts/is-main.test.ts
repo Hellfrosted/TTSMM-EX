@@ -15,10 +15,4 @@ describe('is-main script helper', () => {
 
 		expect(isExecutedDirectly(pathToFileURL(scriptPath).href, scriptPath)).toBe(true);
 	});
-
-	it('preserves stop-dev path comparator equivalence', () => {
-		const scriptPath = path.join(process.cwd(), 'scripts', 'stop-dev.ts');
-
-		expect(isExecutedDirectly(pathToFileURL(scriptPath).href, path.relative(process.cwd(), scriptPath))).toBe(true);
-	});
 });

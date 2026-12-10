@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { applyVcsCommandPolicy, HOOK_BYPASS_REASON, NONINTERACTIVE_VCS_ENV } from '../../../scripts/vcs-command-policy';
+import { applyVcsCommandPolicy } from '../../../scripts/vcs-command-policy';
 
 describe('applyVcsCommandPolicy', () => {
 	it.each([
@@ -31,12 +31,12 @@ describe('applyVcsCommandPolicy', () => {
 		'echo nope > .husky/pre-commit',
 		'sh -c "git commit --no-verify -m fix"'
 	])('blocks %s', (command) => {
-		expect(applyVcsCommandPolicy(command)).toEqual({ action: 'block', reason: HOOK_BYPASS_REASON });
+		expect(applyVcsCommandPolicy(command)).toMatchObject({ action: 'block', reason: expect.stringContaining('Blocked hook bypass') });
 	});
 
 	it('makes an allowed git command non-interactive', () => {
 		const result = applyVcsCommandPolicy('git commit -m "fix thing"');
-		expect(result).toEqual({ action: 'allow', command: `${NONINTERACTIVE_VCS_ENV}git commit -m "fix thing"` });
+		expect(result).toMatchObject({ action: 'allow', command: expect.stringContaining('export GIT_EDITOR=:') });
 	});
 
 	it('leaves non-VCS commands untouched', () => {

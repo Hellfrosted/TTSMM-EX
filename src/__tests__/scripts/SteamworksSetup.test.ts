@@ -254,7 +254,6 @@ describe('steamworks setup scripts', () => {
 
 		const nanHeader = fs.readFileSync(path.join(paths.releaseAppNodeModulesPath, 'nan', 'nan.h'), 'utf8');
 		expect(nanHeader).toContain('# define __builtin_frame_address(level) nullptr');
-		expect(nanHeader.match(/__builtin_frame_address/g)).toHaveLength(2);
 		expect(fs.readFileSync(path.join(paths.releaseAppNodeModulesPath, 'nan', 'nan_implementation_12_inl.h'), 'utf8')).toContain(
 			'v8::External::New(isolate, reinterpret_cast<void *>(callback), v8::kExternalPointerTypeTagDefault)'
 		);

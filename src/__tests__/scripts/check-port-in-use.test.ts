@@ -103,9 +103,10 @@ describe('check-port-in-use', () => {
 		await expect(runPortCheck(port)).rejects.toThrow(/already in use/);
 	});
 
-	it('fails when the requested machine IP port is already in use', async () => {
+	it('fails when the requested machine IP port is already in use', async (ctx) => {
 		const machineIpAddress = getMachineIpAddress();
 		if (!machineIpAddress) {
+			ctx.skip();
 			return;
 		}
 		const server = await listen(0, machineIpAddress);
@@ -114,12 +115,13 @@ describe('check-port-in-use', () => {
 		await expect(runPortCheck(port)).rejects.toThrow(/already in use/);
 	});
 
-	it('fails when the requested IPv6 loopback port is already in use', async () => {
+	it('fails when the requested IPv6 loopback port is already in use', async (ctx) => {
 		let server: net.Server;
 		try {
 			server = await listen(0, '::1');
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === 'EADDRNOTAVAIL') {
+				ctx.skip();
 				return;
 			}
 			throw error;

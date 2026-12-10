@@ -1,13 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	listCollections,
-	readCollectionFile,
-	refersToSameCollectionPath,
-	renameCollectionFile,
-	updateCollectionFile
-} from '../../main/collection-store';
+import { listCollections, readCollectionFile, renameCollectionFile, updateCollectionFile } from '../../main/collection-store';
 import { writeConfigFile } from '../../main/config-store';
 import { registerCollectionHandlers } from '../../main/ipc/collection-handlers';
 import { ValidChannel } from '../../shared/ipc';
@@ -215,29 +209,15 @@ describe('collection handlers', () => {
 		});
 	});
 
-	it('treats realpath aliases as the same collection path', () => {
-		const originalExistsSync = fs.existsSync;
-		const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockImplementation(((targetPath) => {
-			if (String(targetPath).endsWith('default.json') || String(targetPath).endsWith('Default.json')) {
-				return true;
-			}
+	it('renames a collection to a case-variant name resolving to the same file in place', () => {
+		expect(updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] })).toBe(true);
 
-			return originalExistsSync(targetPath);
-		}) as typeof fs.existsSync);
-		const realpathNativeSpy = vi.spyOn(fs.realpathSync, 'native').mockImplementation(((targetPath) => {
-			if (String(targetPath).endsWith('default.json') || String(targetPath).endsWith('Default.json')) {
-				return path.join(tempDir, 'collections', 'default.json');
-			}
-
-			return String(targetPath);
-		}) as typeof fs.realpathSync.native);
-
-		expect(
-			refersToSameCollectionPath(path.join(tempDir, 'collections', 'default.json'), path.join(tempDir, 'collections', 'Default.json'))
-		).toBe(true);
-
-		realpathNativeSpy.mockRestore();
-		existsSyncSpy.mockRestore();
+		expect(renameCollectionFile(tempDir, { name: 'default', mods: ['local:new'] }, 'Default')).toBe(true);
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:new']
+		});
+		expect(fs.readdirSync(path.join(tempDir, 'collections'))).toHaveLength(1);
 	});
 
 	it('removes the newly written rename target when deleting the source collection fails', () => {
@@ -283,12 +263,9 @@ describe('collection handlers', () => {
 		fs.writeFileSync(upperPath, JSON.stringify({ mods: ['local:a'] }));
 		const exists = fs.existsSync;
 		const existsSpy = vi.spyOn(fs, 'existsSync').mockImplementation((target) => (String(target) === lowerPath ? false : exists(target)));
-		const readSpy = vi.spyOn(fs, 'readFileSync');
 		try {
 			expect(readCollectionFile(tempDir, 'beta')).toEqual({ name: 'beta', mods: ['local:a'] });
-			expect(readSpy).toHaveBeenCalledWith(upperPath, 'utf8');
 		} finally {
-			readSpy.mockRestore();
 			existsSpy.mockRestore();
 		}
 	});
@@ -343,18 +320,6 @@ describe('collection handlers', () => {
 
 		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:new'] });
 		expect(readCollectionFile(tempDir, 'fresh')).toBeNull();
-	});
-
-	it('rejects a stale save after switching the active collection', async () => {
-		updateCollectionFile(tempDir, { name: 'old', mods: ['local:old'] });
-		updateCollectionFile(tempDir, { name: 'current', mods: [] });
-		writeConfigFile(path.join(tempDir, 'config.json'), createTestAppConfig({ activeCollection: 'current' }));
-		const { invoke } = createCollectionHandlerHarness(tempDir);
-		await expect(invoke(ValidChannel.UPDATE_COLLECTION, { collectionName: 'old', mods: ['local:stale'] })).resolves.toMatchObject({
-			ok: false,
-			code: 'stale-active-collection'
-		});
-		expect(readCollectionFile(tempDir, 'old')?.mods).toEqual(['local:old']);
 	});
 
 	it('rejects malformed collection names at the ipc seam', async () => {

@@ -75,6 +75,11 @@ describe('collection-validation-run', () => {
 
 		expect(result.success).toBe(false);
 		expect(result.modalType).toBe(CollectionManagerModalType.WARNINGS_FOUND);
+
+		const unknownResult = renderValidationErrors(mods, { 'workshop:a': { unknownWorkshopDependencies: true } }, config(), true);
+
+		expect(unknownResult.outcome).toBe('warnings');
+		expect(unknownResult.summary.unknownWorkshopDependencies).toBe(1);
 	});
 
 	it('applies ignored dependency and incompatibility errors before classifying success', () => {
@@ -83,14 +88,15 @@ describe('collection-validation-run', () => {
 			{ uid: 'local:b', id: 'b', name: 'Local B', type: ModType.LOCAL }
 		]);
 		const dependency = { UIDs: new Set<string>(), modID: 'MissingMod' };
+		const errors: CollectionErrors = {
+			'local:a': {
+				incompatibleMods: ['local:b'],
+				missingDependencies: [dependency]
+			}
+		};
 		const result = renderValidationErrors(
 			mods,
-			{
-				'local:a': {
-					incompatibleMods: ['local:b'],
-					missingDependencies: [dependency]
-				}
-			},
+			errors,
 			config({
 				ignoredValidationErrors: new Map([
 					[ModErrorType.INCOMPATIBLE_MODS, { 'local:a': ['local:b'] }],
@@ -103,6 +109,12 @@ describe('collection-validation-run', () => {
 		expect(result.success).toBe(true);
 		expect(result.modalType).toBeUndefined();
 		expect(result.errors).toBeUndefined();
+		expect(result.summary).toMatchObject({
+			affectedMods: 0,
+			missingDependencies: 0,
+			incompatibleMods: 0
+		});
+		expect(errors['local:a'].missingDependencies).toEqual([dependency]);
 	});
 
 	it('summarizes validation issue categories for logging', () => {

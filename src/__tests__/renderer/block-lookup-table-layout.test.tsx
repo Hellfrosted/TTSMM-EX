@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockLookupColumnTitles } from '../../model';
 import type { BlockLookupColumnConfig } from '../../renderer/block-lookup-column-definitions';
 import {
-	BLOCK_LOOKUP_TABLE_PADDING_WIDTH,
 	BlockLookupHeaderCell,
 	getBlockLookupCellAlignment,
 	getBlockLookupTableScrollWidth,
@@ -28,11 +27,6 @@ function createColumn(overrides: Partial<BlockLookupColumnConfig> = {}): BlockLo
 }
 
 describe('block-lookup-table-layout', () => {
-	it('uses a configured width when present and the default otherwise', () => {
-		expect(resolveBlockLookupColumnWidth(createColumn({ width: 244 }))).toBe(244);
-		expect(resolveBlockLookupColumnWidth(createColumn())).toBe(220);
-	});
-
 	it('adds table padding when calculating virtual table scroll width', () => {
 		expect(
 			getBlockLookupTableScrollWidth([
@@ -40,7 +34,7 @@ describe('block-lookup-table-layout', () => {
 				createColumn({ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND, width: 360, defaultWidth: 360, minWidth: 180 }),
 				createColumn({ key: 'blockName', title: BlockLookupColumnTitles.BLOCK, width: 220, defaultWidth: 220, minWidth: 120 })
 			])
-		).toBe(BLOCK_LOOKUP_TABLE_PADDING_WIDTH + 92 + 360 + 220);
+		).toBe(704);
 	});
 
 	it('keeps responsive columns within constrained widths', () => {

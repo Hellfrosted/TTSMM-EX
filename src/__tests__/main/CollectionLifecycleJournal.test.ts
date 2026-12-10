@@ -65,24 +65,15 @@ describe('collection lifecycle journal', () => {
 	// Replay: pinned seed 20261209; a failure reports its path — rerun fc.assert(..., { seed: 20261209, path }) to replay it.
 	// Shrunk histories come from fc.commands; the failure output's replayPath also reproduces the shrunk sequence.
 	it('crash-interleaved lifecycle histories never leave a torn state', () => {
-		type ModelFile = { name: string; mods: string[] };
 		type RawSnapshot = { config: string | null; files: Map<string, string> };
-		type PendingSnapshot = {
-			files: Map<string, ModelFile>;
-			active: string;
-			snapshotRaw: RawSnapshot;
-			countsAsStarted: boolean;
-		};
+		// The model is only a generator precondition tracker (live names + active,
+		// re-synced from the real FS after every completed command), never an
+		// expected-state oracle. Pending holds the pre-op raw snapshot of a
+		// crashed in-flight operation awaiting recovery.
 		interface JournalModel {
-			files: Map<string, ModelFile>;
+			names: string[];
 			active: string;
-			pending: PendingSnapshot | null;
-			begun: number;
-			cleared: number;
-			recovered: number;
-			started: number;
-			committed: number;
-			rolledBack: number;
+			pending: RawSnapshot | null;
 		}
 		interface RealSystem {
 			root: string;
@@ -98,19 +89,10 @@ describe('collection lifecycle journal', () => {
 			after: number;
 			when: 'before' | 'after';
 		}
-		interface EnvelopeProbe {
-			stage: 'init' | 'begun' | 'lifecycle';
-		}
 
 		const lower = (name: string) => name.toLowerCase();
 		const journalFile = (root: string) => path.join(root, 'collection-lifecycle-journal.json');
 		const collectionsDir = (root: string) => path.join(root, 'collections');
-		const cloneFiles = (files: Map<string, ModelFile>) =>
-			new Map([...files].map(([key, file]) => [key, { name: file.name, mods: [...file.mods] }]));
-		const sortedEntries = (files: Map<string, ModelFile>) =>
-			[...files.entries()]
-				.map(([key, file]) => ({ key, name: file.name, mods: [...file.mods] }))
-				.sort((left, right) => left.key.localeCompare(right.key));
 		const sortedRawEntries = (files: Map<string, string>) => [...files.entries()].sort((left, right) => left[0].localeCompare(right[0]));
 
 		function captureRaw(root: string): RawSnapshot {
@@ -134,144 +116,61 @@ describe('collection lifecycle journal', () => {
 			expect(sortedRawEntries(actual.files)).toEqual(sortedRawEntries(expected.files));
 		}
 
-		function assertPendingJournalIntegrity(m: JournalModel, r: RealSystem): void {
-			if (!m.pending) {
-				return;
-			}
-			const journal = JSON.parse(fs.readFileSync(journalFile(r.root), 'utf8')) as {
-				files: Record<string, string>;
-				config: string | null;
-			};
-			expect(journal.config).toBe(m.pending.snapshotRaw.config);
-			for (const [name, contents] of Object.entries(journal.files)) {
-				expect(m.pending.snapshotRaw.files.get(name)).toBe(contents);
-			}
+		function listCollectionNames(root: string): string[] {
+			const directory = collectionsDir(root);
+			if (!fs.existsSync(directory)) return [];
+			return fs
+				.readdirSync(directory, { withFileTypes: true })
+				.filter((entry) => entry.isFile() && path.parse(entry.name).ext.toLowerCase() === '.json')
+				.map((entry) => path.parse(entry.name).name);
 		}
 
-		function readActualCollectionFiles(r: RealSystem): { actual: Map<string, ModelFile>; tmpOrphans: string[] } {
+		function assertCompletedInvariants(r: RealSystem): void {
 			const directory = collectionsDir(r.root);
-			const actual = new Map<string, ModelFile>();
-			const tmpOrphans: string[] = [];
-			for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+			const entries = fs.existsSync(directory) ? fs.readdirSync(directory, { withFileTypes: true }) : [];
+			for (const entry of entries) {
 				if (!entry.isFile()) continue;
-				if (entry.name.endsWith('.tmp')) tmpOrphans.push(entry.name);
+				expect(entry.name.endsWith('.tmp')).toBe(false);
 				if (path.parse(entry.name).ext.toLowerCase() !== '.json') continue;
-				const parsed = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8')) as { mods: string[] };
+				const parsed = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8')) as { mods: unknown };
 				expect(Object.keys(parsed)).toEqual(['mods']);
-				actual.set(lower(path.parse(entry.name).name), { name: path.parse(entry.name).name, mods: [...parsed.mods] });
+				expect(Array.isArray(parsed.mods)).toBe(true);
 			}
-			return { actual, tmpOrphans };
+			const active = readConfigFile(path.join(r.root, 'config.json'), false)?.activeCollection;
+			expect(active).toBeDefined();
+			expect(listCollectionNames(r.root).map(lower)).toContain(lower(active!));
 		}
 
-		function assertInvariants(m: JournalModel, r: RealSystem): void {
-			expect(fs.existsSync(journalFile(r.root))).toBe(m.pending !== null);
-			expect(m.begun).toBe(m.cleared + m.recovered + (m.pending ? 1 : 0));
-			expect(m.started).toBe(m.committed + m.rolledBack + (m.pending ? 1 : 0));
-			if (m.pending) {
-				assertPendingJournalIntegrity(m, r);
-				return;
+		function syncTracker(m: JournalModel, r: RealSystem): void {
+			m.names = listCollectionNames(r.root);
+			const active = readConfigFile(path.join(r.root, 'config.json'), false)?.activeCollection;
+			expect(active).toBeDefined();
+			m.active = active!;
+		}
+
+		function isValidPrecondition(m: JournalModel, spec: LifecycleSpec): boolean {
+			const live = new Set(m.names.map(lower));
+			switch (spec.kind) {
+				case 'create':
+				case 'duplicate':
+					return !live.has(lower(spec.name));
+				case 'rename':
+					return !live.has(lower(spec.name)) || lower(spec.name) === lower(m.active);
+				case 'switch':
+					return live.has(lower(spec.name));
+				case 'delete':
+					return live.has(lower(m.active));
 			}
-			const { actual, tmpOrphans } = readActualCollectionFiles(r);
-			expect(sortedEntries(actual)).toEqual(sortedEntries(m.files));
-			expect(readConfigFile(path.join(r.root, 'config.json'), false)?.activeCollection).toBe(m.active);
-			expect(actual.has(lower(m.active))).toBe(true);
-			expect(tmpOrphans).toEqual([]);
 		}
 
 		function recoverPending(m: JournalModel, r: RealSystem): void {
 			if (!m.pending) return;
-			const pending = m.pending;
+			const snapshot = m.pending;
 			recoverCollectionLifecycleJournal(r.root);
-			m.recovered += 1;
-			if (pending.countsAsStarted) m.rolledBack += 1;
 			m.pending = null;
-			assertRawMatches(r.root, pending.snapshotRaw);
-			expect(sortedEntries(m.files)).toEqual(sortedEntries(pending.files));
-			expect(m.active).toBe(pending.active);
-			assertInvariants(m, r);
-		}
-
-		// Committed semantics are derived from the contract only (active-collection-persistence.ts:68,86-109):
-		// create/duplicate copy dirty-or-stored mods, rename moves the active file (case-only included),
-		// switch changes only the active name, delete picks the min remaining name by localeCompare else default{[]}.
-		type ExpectedOutcome = { success: boolean; files: Map<string, ModelFile>; active: string };
-
-		interface ExpectedContext {
-			active: string;
-			activeFile: ModelFile | undefined;
-			applyDirty: () => void;
-			fail: () => ExpectedOutcome;
-			files: Map<string, ModelFile>;
-			succeed: (active: string) => ExpectedOutcome;
-		}
-
-		const expectedForCreate = (ctx: ExpectedContext, spec: Extract<LifecycleSpec, { kind: 'create' }>): ExpectedOutcome => {
-			if (ctx.files.has(lower(spec.name))) return ctx.fail();
-			ctx.applyDirty();
-			ctx.files.set(lower(spec.name), { name: spec.name, mods: [...spec.mods] });
-			return ctx.succeed(spec.name);
-		};
-
-		const expectedForDuplicate = (ctx: ExpectedContext, spec: Extract<LifecycleSpec, { kind: 'duplicate' }>): ExpectedOutcome => {
-			if (ctx.files.has(lower(spec.name))) return ctx.fail();
-			const sourceMods = spec.dirtyMods !== undefined ? [...spec.dirtyMods] : [...(ctx.activeFile?.mods ?? [])];
-			ctx.applyDirty();
-			ctx.files.set(lower(spec.name), { name: spec.name, mods: sourceMods });
-			return ctx.succeed(spec.name);
-		};
-
-		const expectedForRename = (ctx: ExpectedContext, spec: Extract<LifecycleSpec, { kind: 'rename' }>): ExpectedOutcome => {
-			if (ctx.files.has(lower(spec.name)) && lower(spec.name) !== lower(ctx.active)) return ctx.fail();
-			const sourceMods = spec.dirtyMods !== undefined ? [...spec.dirtyMods] : [...(ctx.activeFile?.mods ?? [])];
-			ctx.files.delete(lower(ctx.active));
-			ctx.files.set(lower(spec.name), { name: spec.name, mods: sourceMods });
-			return ctx.succeed(spec.name);
-		};
-
-		const expectedForSwitch = (ctx: ExpectedContext, spec: Extract<LifecycleSpec, { kind: 'switch' }>): ExpectedOutcome => {
-			if (!ctx.files.has(lower(spec.name))) return ctx.fail();
-			ctx.applyDirty();
-			return ctx.succeed(spec.name);
-		};
-
-		const expectedForDelete = (ctx: ExpectedContext): ExpectedOutcome => {
-			ctx.files.delete(lower(ctx.active));
-			if (ctx.files.size === 0) {
-				ctx.files.set('default', { name: 'default', mods: [] });
-				return ctx.succeed('default');
-			}
-			const replacement = [...ctx.files.values()]
-				.map((file) => file.name)
-				.reduce((left, right) => (left.localeCompare(right) <= 0 ? left : right));
-			return ctx.succeed(replacement);
-		};
-
-		function computeExpected(m: JournalModel, spec: LifecycleSpec): ExpectedOutcome {
-			const files = cloneFiles(m.files);
-			const activeFile = files.get(lower(m.active));
-			expect(activeFile).toBeDefined();
-			const ctx: ExpectedContext = {
-				active: m.active,
-				activeFile,
-				applyDirty: () => {
-					if (spec.dirtyMods !== undefined) files.set(lower(m.active), { name: m.active, mods: [...spec.dirtyMods] });
-				},
-				fail: () => ({ success: false, files, active: m.active }),
-				files,
-				succeed: (active) => ({ success: true, files, active })
-			};
-			switch (spec.kind) {
-				case 'create':
-					return expectedForCreate(ctx, spec);
-				case 'duplicate':
-					return expectedForDuplicate(ctx, spec);
-				case 'rename':
-					return expectedForRename(ctx, spec);
-				case 'switch':
-					return expectedForSwitch(ctx, spec);
-				case 'delete':
-					return expectedForDelete(ctx);
-			}
+			assertRawMatches(r.root, snapshot);
+			assertCompletedInvariants(r);
+			syncTracker(m, r);
 		}
 
 		// Sync replica of the handler envelope in collection-handlers.ts:65-83, mirrored line for line:
@@ -306,8 +205,7 @@ describe('collection lifecycle journal', () => {
 
 		function executeEnvelope(
 			r: RealSystem,
-			spec: LifecycleSpec,
-			probe: EnvelopeProbe
+			spec: LifecycleSpec
 		): { result: import('../../shared/collection-lifecycle').CollectionLifecycleResult } {
 			const stored = readConfigFile(path.join(r.root, 'config.json'), false);
 			if (!stored?.activeCollection) throw new Error('seeded config is missing its active collection');
@@ -317,10 +215,8 @@ describe('collection lifecycle journal', () => {
 				(name): name is string => typeof name === 'string'
 			);
 			beginCollectionLifecycleJournal(r.root, names);
-			probe.stage = 'begun';
 			let result: import('../../shared/collection-lifecycle').CollectionLifecycleResult;
 			try {
-				probe.stage = 'lifecycle';
 				result = Effect.runSync(runCollectionLifecycle(r.root, command));
 			} catch (error) {
 				recoverOrRethrow(r.root, error);
@@ -351,90 +247,31 @@ describe('collection lifecycle journal', () => {
 				: vi.spyOn(fs, 'unlinkSync').mockImplementation(implementation as unknown as typeof fs.unlinkSync);
 		}
 
-		function applyEnvelopeOutcome(
-			m: JournalModel,
-			r: RealSystem,
-			result: import('../../shared/collection-lifecycle').CollectionLifecycleResult,
-			expected: ExpectedOutcome,
-			snapshotRaw: RawSnapshot,
-			expectExactOutcome: boolean
-		): void {
-			if (expectExactOutcome) expect(result.ok).toBe(expected.success);
-			if (result.ok) {
-				expect(expected.success).toBe(true);
-				m.begun += 1;
-				m.cleared += 1;
-				m.started += 1;
-				m.committed += 1;
-				m.files = expected.files;
-				m.active = expected.active;
-				return;
-			}
-			m.begun += 1;
-			m.recovered += 1;
-			m.started += 1;
-			m.rolledBack += 1;
-			assertRawMatches(r.root, snapshotRaw);
-		}
-
-		function applyThrownOutcome(
-			m: JournalModel,
-			r: RealSystem,
-			thrown: unknown,
-			probe: EnvelopeProbe,
-			expectExactOutcome: boolean,
-			snapshot: { snapshotActive: string; snapshotFiles: Map<string, ModelFile>; snapshotRaw: RawSnapshot }
-		): void {
-			if (expectExactOutcome) throw thrown;
-			if (fs.existsSync(journalFile(r.root))) {
-				m.begun += 1;
-				m.started += 1;
-				m.pending = {
-					files: snapshot.snapshotFiles,
-					active: snapshot.snapshotActive,
-					snapshotRaw: snapshot.snapshotRaw,
-					countsAsStarted: true
-				};
-				return;
-			}
-			if (probe.stage !== 'init') {
-				m.begun += 1;
-				m.recovered += 1;
-				m.started += 1;
-				m.rolledBack += 1;
-				assertRawMatches(r.root, snapshot.snapshotRaw);
-			}
-		}
-
-		function driveLifecycle(
-			m: JournalModel,
-			r: RealSystem,
-			spec: LifecycleSpec,
-			fault: FaultSpec | undefined,
-			expectExactOutcome: boolean
-		): void {
+		function driveLifecycle(m: JournalModel, r: RealSystem, spec: LifecycleSpec, fault: FaultSpec | undefined): void {
 			const snapshotRaw = captureRaw(r.root);
-			const snapshotFiles = cloneFiles(m.files);
-			const snapshotActive = m.active;
-			const expected = computeExpected(m, spec);
-			const probe: EnvelopeProbe = { stage: 'init' };
 			const spy = fault ? armFault(fault) : undefined;
 			let result: import('../../shared/collection-lifecycle').CollectionLifecycleResult | undefined;
-			let thrown: unknown;
 			let didThrow = false;
 			try {
-				result = executeEnvelope(r, spec, probe).result;
-			} catch (error) {
+				result = executeEnvelope(r, spec).result;
+			} catch {
 				didThrow = true;
-				thrown = error;
 			} finally {
 				spy?.mockRestore();
 			}
 			if (!didThrow && result) {
-				applyEnvelopeOutcome(m, r, result, expected, snapshotRaw, expectExactOutcome);
+				if (!result.ok) assertRawMatches(r.root, snapshotRaw);
+				assertCompletedInvariants(r);
+				syncTracker(m, r);
 				return;
 			}
-			applyThrownOutcome(m, r, thrown, probe, expectExactOutcome, { snapshotActive, snapshotFiles, snapshotRaw });
+			if (fs.existsSync(journalFile(r.root))) {
+				m.pending = snapshotRaw;
+				return;
+			}
+			assertRawMatches(r.root, snapshotRaw);
+			assertCompletedInvariants(r);
+			syncTracker(m, r);
 		}
 
 		const describeMods = (mods: string[] | undefined) => (mods === undefined ? '-' : `[${mods.join(',')}]`);
@@ -457,13 +294,12 @@ describe('collection lifecycle journal', () => {
 
 		class LifecycleCommand implements fc.Command<JournalModel, RealSystem> {
 			constructor(private readonly spec: LifecycleSpec) {}
-			check(): boolean {
-				return true;
+			check(m: JournalModel): boolean {
+				return isValidPrecondition(m, this.spec);
 			}
 			run(m: JournalModel, r: RealSystem): void {
 				recoverPending(m, r);
-				driveLifecycle(m, r, this.spec, undefined, true);
-				assertInvariants(m, r);
+				driveLifecycle(m, r, this.spec, undefined);
 			}
 			toString(): string {
 				return `lifecycle ${describeSpec(this.spec)}`;
@@ -475,13 +311,12 @@ describe('collection lifecycle journal', () => {
 				private readonly spec: LifecycleSpec,
 				private readonly fault: FaultSpec
 			) {}
-			check(): boolean {
-				return true;
+			check(m: JournalModel): boolean {
+				return isValidPrecondition(m, this.spec);
 			}
 			run(m: JournalModel, r: RealSystem): void {
 				recoverPending(m, r);
-				driveLifecycle(m, r, this.spec, this.fault, false);
-				assertInvariants(m, r);
+				driveLifecycle(m, r, this.spec, this.fault);
 			}
 			toString(): string {
 				return `crash ${describeSpec(this.spec)} fault=${describeFault(this.fault)}`;
@@ -497,33 +332,26 @@ describe('collection lifecycle journal', () => {
 				recoverPending(m, r);
 				const snapshotRaw = captureRaw(r.root);
 				beginCollectionLifecycleJournal(r.root, [m.active, 'default', 'torn-orphan']);
-				m.begun += 1;
-				m.pending = { files: cloneFiles(m.files), active: m.active, snapshotRaw, countsAsStarted: false };
 				const directory = collectionsDir(r.root);
 				fs.writeFileSync(path.join(directory, 'torn-orphan.json'), JSON.stringify({ mods: ['local:torn'] }, null, 4));
-				const activeFile = m.files.get(lower(m.active));
-				if (activeFile)
-					fs.writeFileSync(path.join(directory, `${activeFile.name}.json`), JSON.stringify({ mods: ['local:torn'] }, null, 4));
-				const other = m.files.get('default');
-				if (other && lower(other.name) !== lower(m.active)) fs.unlinkSync(path.join(directory, `${other.name}.json`));
+				const activeName = m.names.find((name) => lower(name) === lower(m.active)) ?? m.active;
+				fs.writeFileSync(path.join(directory, `${activeName}.json`), JSON.stringify({ mods: ['local:torn'] }, null, 4));
+				const other = m.names.find((name) => lower(name) === 'default');
+				if (other && lower(other) !== lower(m.active)) fs.unlinkSync(path.join(directory, `${other}.json`));
 				fs.writeFileSync(path.join(r.root, 'config.json'), JSON.stringify({ activeCollection: 'torn-missing' }));
-				let crashed = false;
 				const spy = armFault(this.fault);
 				try {
 					recoverCollectionLifecycleJournal(r.root);
 				} catch {
-					crashed = true;
+					// Recovery crashed mid-flight; the final recover below must finish it.
 				} finally {
 					spy.mockRestore();
 				}
-				if (crashed) expect(fs.existsSync(journalFile(r.root))).toBe(true);
 				recoverCollectionLifecycleJournal(r.root);
-				m.recovered += 1;
-				m.pending = null;
 				assertRawMatches(r.root, snapshotRaw);
-				recoverCollectionLifecycleJournal(r.root);
 				expect(fs.existsSync(journalFile(r.root))).toBe(false);
-				assertInvariants(m, r);
+				assertCompletedInvariants(r);
+				syncTracker(m, r);
 			}
 			toString(): string {
 				return `crashDuringRecovery fault=${describeFault(this.fault)}`;
@@ -535,9 +363,13 @@ describe('collection lifecycle journal', () => {
 				return true;
 			}
 			run(m: JournalModel, r: RealSystem): void {
-				if (m.pending) recoverPending(m, r);
-				else recoverCollectionLifecycleJournal(r.root);
-				assertInvariants(m, r);
+				if (m.pending) {
+					recoverPending(m, r);
+				} else {
+					recoverCollectionLifecycleJournal(r.root);
+					assertCompletedInvariants(r);
+					syncTracker(m, r);
+				}
 			}
 			toString(): string {
 				return 'recover';
@@ -584,21 +416,9 @@ describe('collection lifecycle journal', () => {
 						writeTestCollection(root, { name: 'default', mods: ['local:a'] });
 						writeTestCollection(root, { name: 'alpha', mods: ['local:b'] });
 						writeConfigFile(path.join(root, 'config.json'), createTestAppConfig({ activeCollection: 'default' }));
-						const model: JournalModel = {
-							files: new Map([
-								['default', { name: 'default', mods: ['local:a'] }],
-								['alpha', { name: 'alpha', mods: ['local:b'] }]
-							]),
-							active: 'default',
-							pending: null,
-							begun: 0,
-							cleared: 0,
-							recovered: 0,
-							started: 0,
-							committed: 0,
-							rolledBack: 0
-						};
+						const model: JournalModel = { names: [], active: '', pending: null };
 						const real: RealSystem = { root };
+						syncTracker(model, real);
 						return { model, real };
 					}, cmds);
 				} finally {

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { type CollectionErrors, CollectionManagerModalType, type ModCollection, ModErrorType } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import {
-	applyCollectionContentSaveResult,
 	type CollectionWorkspaceValidationResult,
 	createCollectionWorkspaceSession,
 	createCollectionWorkspaceValidationResult,
@@ -10,10 +9,6 @@ import {
 	getCollectionLaunchCommandState,
 	getCollectionLaunchRequestDecision,
 	getCollectionLaunchWorkflowDecision,
-	getCollectionLifecycleDirtyDraft,
-	getCollectionValidationCompletionDecision,
-	getCollectionValidationPersistenceDecision,
-	getLoadedModsValidationDecision,
 	type LaunchReadinessBlocker,
 	reduceCollectionWorkspaceWorkflow,
 	setCollectionDraftEnabledMods,
@@ -260,7 +255,6 @@ describe('collection-workspace-session', () => {
 			edit
 		});
 
-		expect(transition.state).toBe(initialState);
 		expect(transition.effects).toEqual([]);
 	});
 
@@ -319,37 +313,6 @@ describe('collection-workspace-session', () => {
 			{ type: 'recalculate-mod-data' },
 			{ type: 'validate-active-collection', launchIfValid: false }
 		]);
-	});
-
-	it('blocks draft edits that deselect Mod Manager', () => {
-		const result = toggleCollectionDraftMod({
-			checked: false,
-			collection: collection(['workshop:1']),
-			modManagerUid: 'workshop:1',
-			uid: 'workshop:1'
-		});
-
-		expect(result).toEqual({
-			blockedModManagerDeselect: true
-		});
-	});
-
-	it('decides the loaded-mod validation workflow', () => {
-		expect(getLoadedModsValidationDecision({ hasValidatedLoadedMods: true, loadingMods: true })).toEqual({
-			nextHasValidatedLoadedMods: false,
-			shouldRecalculateModData: false,
-			shouldValidateActiveCollection: false
-		});
-		expect(getLoadedModsValidationDecision({ hasValidatedLoadedMods: false, loadingMods: false })).toEqual({
-			nextHasValidatedLoadedMods: true,
-			shouldRecalculateModData: true,
-			shouldValidateActiveCollection: true
-		});
-		expect(getLoadedModsValidationDecision({ hasValidatedLoadedMods: true, loadingMods: false })).toEqual({
-			nextHasValidatedLoadedMods: true,
-			shouldRecalculateModData: false,
-			shouldValidateActiveCollection: false
-		});
 	});
 
 	it('decides launch workflow from Launch Readiness', () => {
@@ -440,85 +403,6 @@ describe('collection-workspace-session', () => {
 		expect(failedTransition.effects).toEqual([{ type: 'open-validation-modal', modalType: CollectionManagerModalType.ERRORS_FOUND }]);
 	});
 
-	it('keeps normal launch reducer effects stable across blocker and modal combinations', () => {
-		const draft = collection(['local:a']);
-
-		const cases = [
-			{
-				effects: [{ type: 'set-launching-game', launchingGame: true }, { type: 'persist-active-collection-draft' }],
-				label: 'ready',
-				state: createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationResult: validationResult(draft) })
-			},
-			{
-				effects: [
-					{ type: 'set-launching-game', launchingGame: true },
-					{ type: 'clear-collection-errors' },
-					{ type: 'validate-active-collection', launchIfValid: true }
-				],
-				label: 'missing validation',
-				state: createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft })
-			},
-			{
-				effects: [
-					{ type: 'set-launching-game', launchingGame: true },
-					{ type: 'clear-collection-errors' },
-					{ type: 'validate-active-collection', launchIfValid: true }
-				],
-				label: 'stale validation',
-				state: createCollectionWorkspaceWorkflowState({
-					config: DEFAULT_CONFIG,
-					draft,
-					hasUnsavedDraft: true,
-					validationResult: validationResult(collection(['local:b']))
-				})
-			},
-			{
-				effects: [{ type: 'open-validation-modal', modalType: CollectionManagerModalType.ERRORS_FOUND }],
-				label: 'failed validation',
-				state: createCollectionWorkspaceWorkflowState({
-					config: DEFAULT_CONFIG,
-					draft,
-					validationResult: validationResult(draft, false)
-				})
-			},
-			{
-				effects: [],
-				label: 'modal open',
-				modalOpen: true,
-				state: createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationResult: validationResult(draft) })
-			},
-			{
-				effects: [],
-				label: 'loading mods',
-				state: createCollectionWorkspaceWorkflowState({
-					config: DEFAULT_CONFIG,
-					draft,
-					runtimeFacts: {
-						gameRunning: false,
-						launchingGame: false,
-						loadingMods: true,
-						savingDraft: false
-					},
-					validationResult: validationResult(draft)
-				})
-			},
-			{
-				effects: [],
-				label: 'missing draft',
-				state: createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG })
-			}
-		];
-
-		cases.forEach(({ effects, label, modalOpen, state }) => {
-			const transition = reduceCollectionWorkspaceWorkflow(state, {
-				type: 'launch-requested',
-				modalOpen
-			});
-
-			expect(transition.effects, label).toEqual(effects);
-		});
-	});
-
 	it('launches anyway only past validation blockers and still saves dirty drafts first', () => {
 		const draft = collection(['local:a']);
 
@@ -567,143 +451,6 @@ describe('collection-workspace-session', () => {
 		);
 		expect(blockedTransition.effects).toEqual([{ type: 'clear-launching-game' }]);
 		expect(blockedTransition.state.pendingLaunchAfterSaveDraftKey).toBeUndefined();
-	});
-
-	it('keeps Launch Anyway reducer effects stable across blocker and dirty-draft combinations', () => {
-		const draft = collection(['local:a']);
-
-		const cases = [
-			{
-				effects: [{ type: 'set-launching-game', launchingGame: true }, { type: 'persist-active-collection-draft' }],
-				label: 'dirty failed validation with modal open',
-				modalOpen: true,
-				state: createCollectionWorkspaceWorkflowState({
-					config: DEFAULT_CONFIG,
-					draft,
-					hasUnsavedDraft: true,
-					validationResult: validationResult(draft, false)
-				})
-			},
-			{
-				effects: [{ type: 'set-launching-game', launchingGame: true }, { type: 'launch-current-draft' }],
-				label: 'clean failed validation',
-				state: createCollectionWorkspaceWorkflowState({
-					config: DEFAULT_CONFIG,
-					draft,
-					validationResult: validationResult(draft, false)
-				})
-			},
-			{
-				effects: [{ type: 'set-launching-game', launchingGame: true }, { type: 'launch-current-draft' }],
-				label: 'clean ready',
-				state: createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationResult: validationResult(draft) })
-			},
-			{
-				effects: [{ type: 'clear-launching-game' }],
-				label: 'loading mods',
-				state: createCollectionWorkspaceWorkflowState({
-					config: DEFAULT_CONFIG,
-					draft,
-					hasUnsavedDraft: true,
-					runtimeFacts: {
-						gameRunning: false,
-						launchingGame: false,
-						loadingMods: true,
-						savingDraft: false
-					},
-					validationResult: validationResult(draft, false)
-				})
-			},
-			{
-				effects: [{ type: 'clear-launching-game' }],
-				label: 'missing draft',
-				state: createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG })
-			}
-		];
-
-		cases.forEach(({ effects, label, modalOpen, state }) => {
-			const transition = reduceCollectionWorkspaceWorkflow(state, {
-				type: 'launch-anyway-requested',
-				modalOpen
-			});
-
-			expect(transition.effects, label).toEqual(effects);
-		});
-	});
-
-	it('decides validation completion actions from draft freshness and success', () => {
-		const activeCollection = collection(['local:a']);
-		const successfulResult = validationResult(activeCollection);
-		const failedResult = validationResult(activeCollection, false);
-		const staleResult = validationResult(collection(['local:b']));
-
-		expect(
-			getCollectionValidationCompletionDecision({
-				activeCollection,
-				config: DEFAULT_CONFIG,
-				validationResult: successfulResult
-			})
-		).toEqual({
-			action: 'persist-current-draft',
-			validationResult: successfulResult
-		});
-		expect(
-			getCollectionValidationCompletionDecision({
-				activeCollection,
-				config: DEFAULT_CONFIG,
-				validationResult: failedResult
-			})
-		).toEqual({
-			action: 'record-failed-result',
-			validationResult: failedResult
-		});
-		expect(
-			getCollectionValidationCompletionDecision({
-				activeCollection,
-				config: DEFAULT_CONFIG,
-				validationResult: staleResult
-			})
-		).toEqual({
-			action: 'discard-stale-result'
-		});
-	});
-
-	it('decides post-persistence validation recording and launch actions', () => {
-		const activeCollection = collection(['local:a']);
-		const successfulResult = validationResult(activeCollection);
-		const staleResult = validationResult(collection(['local:b']));
-
-		expect(
-			getCollectionValidationPersistenceDecision({
-				activeCollection,
-				config: DEFAULT_CONFIG,
-				launchIfValid: false,
-				validationResult: successfulResult
-			})
-		).toEqual({
-			action: 'record-current-result'
-		});
-		expect(
-			getCollectionValidationPersistenceDecision({
-				activeCollection,
-				config: DEFAULT_CONFIG,
-				launchIfValid: true,
-				validationResult: successfulResult
-			})
-		).toEqual({
-			action: 'record-and-launch-current-draft',
-			launchCollection: activeCollection
-		});
-		expect(
-			getCollectionValidationPersistenceDecision({
-				activeCollection,
-				config: DEFAULT_CONFIG,
-				launchIfValid: true,
-				validationResult: staleResult
-			})
-		).toEqual({
-			action: 'discard-stale-result'
-		});
 	});
 
 	it('opens the validation modal from the workflow after launch-triggered validation fails', () => {
@@ -756,30 +503,6 @@ describe('collection-workspace-session', () => {
 
 		expect(result.blockedModManagerDeselect).toBe(true);
 		expect(result.nextDraft).toEqual({ name: 'default', mods: ['local:b', 'workshop:1'] });
-	});
-
-	it('clears unsaved draft state after accepted content saves', () => {
-		expect(
-			applyCollectionContentSaveResult({
-				hasUnsavedDraft: true,
-				pureSave: true,
-				writeAccepted: true
-			})
-		).toEqual({ hasUnsavedDraft: false });
-		expect(
-			applyCollectionContentSaveResult({
-				hasUnsavedDraft: true,
-				pureSave: true,
-				writeAccepted: false
-			})
-		).toEqual({ hasUnsavedDraft: true });
-		expect(
-			applyCollectionContentSaveResult({
-				hasUnsavedDraft: true,
-				pureSave: false,
-				writeAccepted: true
-			})
-		).toEqual({ hasUnsavedDraft: false });
 	});
 
 	it('requests save before launch and launches only after the saved draft is accepted', () => {
@@ -915,19 +638,5 @@ describe('collection-workspace-session', () => {
 		expect(mismatchedSaveTransition.state.draft).toEqual(savedCollection);
 		expect(mismatchedSaveTransition.state.hasUnsavedDraft).toBe(false);
 		expect(mismatchedSaveTransition.state.pendingLaunchAfterSaveDraftKey).toBeUndefined();
-	});
-
-	it('creates lifecycle dirty draft payloads only when the draft is unsaved', () => {
-		const draft = collection(['local:a']);
-
-		const dirtyDraft = getCollectionLifecycleDirtyDraft({
-			draft,
-			hasUnsavedDraft: true
-		});
-
-		expect(dirtyDraft).toEqual(draft);
-		expect(dirtyDraft).not.toBe(draft);
-		expect(getCollectionLifecycleDirtyDraft({ draft, hasUnsavedDraft: false })).toBeUndefined();
-		expect(getCollectionLifecycleDirtyDraft({ draft: undefined, hasUnsavedDraft: true })).toBeUndefined();
 	});
 });

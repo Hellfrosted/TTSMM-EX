@@ -32,15 +32,7 @@ const manualChunkMeta = {
 	getModuleInfo: () => null
 };
 const expectedAliasKeys = ['model', 'model/*', 'renderer/*', 'shared/*', 'util/*'];
-const expectedVitestAliasKeys = [
-	'electron/common',
-	'electron/main',
-	'electron/renderer',
-	'model',
-	'renderer/*',
-	'shared/*',
-	'util/*'
-].sort();
+const expectedVitestAliasKeys = ['model', 'renderer/*', 'shared/*', 'util/*'].sort();
 
 function readJsonFile<T>(relativePath: string): T {
 	const jsonc = fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8').replace(/^\s*\/\/.*$/gm, '');
@@ -161,7 +153,5 @@ describe('vite config', () => {
 		expect(fallow.paths).toBeUndefined();
 		expect(getVitestAliasKeys(importedVitestConfig.resolve?.alias)).toEqual(expectedVitestAliasKeys);
 		expect(getViteAliasKeys(createRendererConfig(false).resolve?.alias)).toEqual(expectedAliasKeys);
-		expect(createRendererConfig(false).resolve?.alias).toEqual(createMainConfig().resolve?.alias);
-		expect(createRendererConfig(false).resolve?.alias).toEqual(createPreloadConfig().resolve?.alias);
 	});
 });

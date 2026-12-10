@@ -29,12 +29,7 @@ export type WorkshopDependencySnapshotLookupResult =
 	| { status: 'failed' };
 
 export interface WorkshopDependencySnapshotState {
-	dependencyCount: number;
-	fetchedAt?: number;
 	hasKnownSnapshot: boolean;
-	isKnownEmpty: boolean;
-	isStale: boolean;
-	isUnknown: boolean;
 	kind: WorkshopDependencySnapshotStateKind;
 	shouldRefresh: boolean;
 }
@@ -67,12 +62,7 @@ export function getWorkshopDependencySnapshotState(
 				: 'known';
 
 		return {
-			dependencyCount,
-			fetchedAt,
 			hasKnownSnapshot: true,
-			isKnownEmpty,
-			isStale,
-			isUnknown: false,
 			kind,
 			shouldRefresh: isStale
 		};
@@ -81,23 +71,14 @@ export function getWorkshopDependencySnapshotState(
 	if (fetchedAt !== undefined) {
 		const isStale = isWorkshopDependencySnapshotStale(fetchedAt, now);
 		return {
-			dependencyCount: 0,
-			fetchedAt,
 			hasKnownSnapshot: false,
-			isKnownEmpty: false,
-			isStale,
-			isUnknown: true,
 			kind: isStale ? 'stale-unknown' : 'unknown',
 			shouldRefresh: isStale
 		};
 	}
 
 	return {
-		dependencyCount: 0,
 		hasKnownSnapshot: false,
-		isKnownEmpty: false,
-		isStale: true,
-		isUnknown: false,
 		kind: 'never-checked',
 		shouldRefresh: true
 	};

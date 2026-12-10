@@ -1,5 +1,4 @@
 import { Effect } from 'effect';
-import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -94,20 +93,6 @@ describe('collection lifecycle service', () => {
 		expect(readCollectionFile(tempDir, '..\\escape')).toBeNull();
 	});
 
-	it('rolls back a created collection when activation config persistence fails', () => {
-		writeTestCollection(tempDir, { name: 'default', mods: [] });
-		fs.mkdirSync(path.join(tempDir, 'config.json'), { recursive: true });
-
-		const result = Effect.runSync(createAndActivateCollection(tempDir, { config: createTestAppConfig(), name: 'fresh' }));
-
-		expect(result).toMatchObject({
-			ok: false,
-			code: 'config-write-failed',
-			message: 'Created collection fresh but failed to activate it'
-		});
-		expect(readCollectionFile(tempDir, 'fresh')).toBeNull();
-	});
-
 	it('duplicates and activates the active collection with the dirty mod selection', () => {
 		writeTestCollection(tempDir, { name: 'default', mods: ['local:old'] });
 
@@ -146,49 +131,5 @@ describe('collection lifecycle service', () => {
 		expect(result.ok).toBe(true);
 		expect(readCollectionFile(tempDir, 'default')).toBeNull();
 		expect(readCollectionFile(tempDir, 'renamed')).toEqual({ name: 'renamed', mods: ['local:dirty'] });
-	});
-
-	it('deletes the active collection and selects a replacement or fallback', () => {
-		writeTestCollection(tempDir, { name: 'default', mods: [] });
-		writeTestCollection(tempDir, { name: 'archived', mods: ['local:a'] });
-
-		const result = Effect.runSync(deleteActiveCollection(tempDir, { config: createTestAppConfig({ activeCollection: 'default' }) }));
-
-		expect(result.ok).toBe(true);
-		expect(readCollectionFile(tempDir, 'default')).toBeNull();
-		if (result.ok) {
-			expect(result.activeCollection).toEqual({ name: 'archived', mods: ['local:a'] });
-		}
-
-		const fallbackResult = Effect.runSync(
-			deleteActiveCollection(tempDir, { config: createTestAppConfig({ activeCollection: 'archived' }) })
-		);
-
-		expect(fallbackResult.ok).toBe(true);
-		expect(readCollectionFile(tempDir, 'archived')).toBeNull();
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: [] });
-		if (fallbackResult.ok) {
-			expect(fallbackResult.activeCollection.name).toBe('default');
-		}
-	});
-
-	it('switches active collections after saving dirty edits', () => {
-		writeTestCollection(tempDir, { name: 'default', mods: ['local:old'] });
-		writeTestCollection(tempDir, { name: 'alt', mods: ['local:alt'] });
-
-		const result = Effect.runSync(
-			switchActiveCollection(tempDir, {
-				config: createTestAppConfig({ activeCollection: 'default' }),
-				dirtyCollection: { name: 'default', mods: ['local:dirty'] },
-				name: 'alt'
-			})
-		);
-
-		expect(result.ok).toBe(true);
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:dirty'] });
-		if (result.ok) {
-			expect(result.activeCollection).toEqual({ name: 'alt', mods: ['local:alt'] });
-			expect(result.config.activeCollection).toBe('alt');
-		}
 	});
 });

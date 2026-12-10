@@ -19,11 +19,17 @@ describe('CollectionView', () => {
 			mods: new SessionMods('', [])
 		});
 
-		const { container } = renderWithTestProviders(<CollectionView appState={appState} />);
+		renderWithTestProviders(<CollectionView appState={appState} />);
 
 		await vi.dynamicImportSettled();
-		const contentStage = container.querySelector('[style*="pointer-events: auto"]');
-		expect(contentStage).toContainElement(await screen.findByRole('table', { hidden: true }));
+		const table = await screen.findByRole('table', { hidden: true });
+		let contentStage: HTMLElement | null = table;
+		while (contentStage && !contentStage.style.pointerEvents) {
+			contentStage = contentStage.parentElement;
+		}
+
+		expect(contentStage).not.toBeNull();
+		expect(window.getComputedStyle(contentStage as HTMLElement).pointerEvents).toBe('auto');
 	});
 
 	it('blocks launch while mods are still loading', async () => {

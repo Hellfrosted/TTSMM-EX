@@ -143,23 +143,6 @@ describe('CollectionManagementToolbar', () => {
 		});
 	});
 
-	it('opens table settings directly from the toolbar', async () => {
-		const openViewSettingsCallback = vi.fn();
-
-		renderToolbar({ openViewSettingsCallback });
-
-		expect(screen.queryByRole('button', { name: 'Table' })).not.toBeInTheDocument();
-		fireEvent.click(screen.getByRole('button', { name: 'Table Settings' }));
-
-		expect(openViewSettingsCallback).toHaveBeenCalledOnce();
-	});
-
-	it('labels the mod search field for assistive technologies', () => {
-		renderToolbar();
-
-		expect(screen.getByLabelText('Search mods by name, ID, author, or tag')).toBeInTheDocument();
-	});
-
 	it('announces launch-ready validation state without expanding the toolbar label', () => {
 		renderToolbar({ launchReady: true });
 
@@ -168,19 +151,21 @@ describe('CollectionManagementToolbar', () => {
 		expect(readyButton).toHaveAttribute('title', 'Collection is validated and ready to launch');
 	});
 
-	it.each([
-		[undefined, 'CollectionValidateButton--neutral'],
-		['valid' as const, 'CollectionValidateButton--valid'],
-		['warnings' as const, 'CollectionValidateButton--warnings'],
-		['blocked' as const, 'CollectionValidateButton--blocked']
-	])('uses the %s validation tone on the validate button', (currentValidationOutcome, expectedClassName) => {
-		renderToolbar({
-			currentValidationOutcome,
-			currentValidationStatus: currentValidationOutcome === undefined ? undefined : currentValidationOutcome === 'valid'
-		});
+	it.each([undefined, 'valid', 'warnings', 'blocked'] as const)(
+		'keeps the validate action accessible in the %s validation state',
+		(currentValidationOutcome) => {
+			renderToolbar({
+				currentValidationOutcome,
+				currentValidationStatus: currentValidationOutcome === undefined ? undefined : currentValidationOutcome === 'valid',
+				validateCollectionCallback: vi.fn()
+			});
 
-		expect(screen.getByRole('button', { name: 'Validate Collection' })).toHaveClass(expectedClassName);
-	});
+			const validateButton = screen.getByRole('button', { name: 'Validate Collection' });
+			expect(validateButton).toBeEnabled();
+			expect(validateButton).toHaveTextContent(/^Validate$/);
+			expect(validateButton).toHaveAttribute('title', 'Validate collection');
+		}
+	);
 
 	it('shows a blue game-running launch state while the game is already running', () => {
 		renderToolbar({

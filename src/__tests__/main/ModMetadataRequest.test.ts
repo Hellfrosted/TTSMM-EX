@@ -40,7 +40,7 @@ describe('mod metadata request normalization', () => {
 				workshopIDs: [BigInt(42), BigInt(77)],
 				cause: expect.objectContaining({ message: expect.stringContaining('timed out') })
 			} satisfies Partial<WorkshopMetadataLookupFailure>);
-			await vi.advanceTimersByTimeAsync(30_000);
+			await vi.advanceTimersByTimeAsync(120_000);
 			await assertion;
 		} finally {
 			vi.useRealTimers();

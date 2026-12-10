@@ -49,7 +49,7 @@ export function getElectronExecutableName(platform: NodeJS.Platform | 'mas') {
 	return executableName;
 }
 
-export function getElectronBinaryPaths(packageDir: string, platform: NodeJS.Platform | 'mas'): ElectronBinaryPaths {
+function getElectronBinaryPaths(packageDir: string, platform: NodeJS.Platform | 'mas'): ElectronBinaryPaths {
 	const executableName = getElectronExecutableName(platform);
 	const distDir = path.join(packageDir, 'dist');
 	return {

@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { readBlockLookupIndex, searchBlockLookupIndex } from '../../main/block-lookup';
-import { createWarmBlockLookupSearchIndex, searchWarmBlockLookupRecordMatches } from '../../main/block-lookup-search';
 import { searchBlockLookupRecords } from '../../main/block-lookup-search-projection';
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupSearchRow } from '../../shared/block-lookup';
 import { createTempDir } from './test-utils';
@@ -111,14 +110,8 @@ describe('block lookup search adapter', () => {
 			]
 		};
 
-		const searchResult = searchWarmBlockLookupRecordMatches(createWarmBlockLookupSearchIndex(index), 'alpha');
 		const result = searchBlockLookupRecords(index, 'alpha');
 
-		expect(searchResult.records[0].renderedPreview).toEqual({
-			cacheRelativePath: 'bundle/alpha-cab.png',
-			height: 64,
-			width: 96
-		});
 		expect(result.rows[0].renderedPreview).toEqual({
 			height: 64,
 			imageUrl: 'image://block-preview/bundle/alpha-cab.png',

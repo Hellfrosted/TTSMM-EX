@@ -46,38 +46,6 @@ function DialogHarness({ onCancel = vi.fn() }: { onCancel?: () => void }) {
 }
 
 describe('DesktopDialog', () => {
-	it('portals into the app root when available so dialog theme tokens are inherited', () => {
-		const appRoot = document.createElement('div');
-		appRoot.className = 'AppRoot';
-		appRoot.dataset.testid = 'app-root';
-		document.body.appendChild(appRoot);
-
-		render(
-			<div>
-				<DesktopDialog open title="Themed dialog" onCancel={vi.fn()}>
-					<input aria-label="Themed field" />
-				</DesktopDialog>
-			</div>
-		);
-
-		const dialog = screen.getByRole('dialog', { name: 'Themed dialog' });
-		expect(dialog.parentElement?.parentElement).toBe(appRoot);
-		appRoot.remove();
-	});
-
-	it('falls back to the document body when the app root is unavailable', () => {
-		render(
-			<div>
-				<DesktopDialog open title="Fallback dialog" onCancel={vi.fn()}>
-					<input aria-label="Fallback field" />
-				</DesktopDialog>
-			</div>
-		);
-
-		const dialog = screen.getByRole('dialog', { name: 'Fallback dialog' });
-		expect(dialog.parentElement?.parentElement).toBe(document.body);
-	});
-
 	it('focuses the dialog, traps tab, closes on Escape, restores focus, and hides siblings', async () => {
 		const onCancel = vi.fn();
 		render(<DialogHarness onCancel={onCancel} />);

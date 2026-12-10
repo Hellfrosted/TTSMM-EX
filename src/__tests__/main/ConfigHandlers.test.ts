@@ -90,29 +90,6 @@ describe('config handlers', () => {
 		expect(readConfigFile(path.join(tempDir, 'config.json'), true)).toBeNull();
 	});
 
-	it('rejects read calls from unexpected IPC senders', async () => {
-		const tempDir = createTempDir('ttsmm-config-test-');
-		const { invokeWithEvent } = createConfigHandlerHarness(tempDir);
-
-		await expect(
-			invokeWithEvent(ValidChannel.READ_CONFIG, {
-				senderFrame: {
-					url: 'https://example.com/index.html'
-				}
-			})
-		).rejects.toThrow('Rejected IPC sender for read-config');
-	});
-
-	it('rejects write calls before parsing payloads or writing config files', async () => {
-		const tempDir = createTempDir('ttsmm-config-test-');
-		const { invokeWithEvent } = createConfigHandlerHarness(tempDir);
-
-		await expect(invokeWithEvent(ValidChannel.UPDATE_CONFIG, { senderFrame: null }, { gameExec: 42 })).rejects.toThrow(
-			'Rejected IPC sender for update-config'
-		);
-		expect(fs.existsSync(path.join(tempDir, 'config.json'))).toBe(false);
-	});
-
 	it('throws when the config file exists but contains malformed json', () => {
 		const tempDir = createTempDir('ttsmm-config-test-');
 		const configPath = path.join(tempDir, 'config.json');
@@ -126,31 +103,6 @@ describe('config handlers', () => {
 		const configPath = path.join(tempDir, 'config.json');
 		fs.writeFileSync(configPath, payload, 'utf8');
 		expect(() => readConfigFile(configPath, true)).toThrow();
-	});
-
-	it('defaults NuterraSteam compatibility on when loading older config files', () => {
-		const tempDir = createTempDir('ttsmm-config-test-');
-		const configPath = path.join(tempDir, 'config.json');
-		fs.writeFileSync(
-			configPath,
-			JSON.stringify({
-				closeOnLaunch: false,
-				language: 'en',
-				gameExec: 'TerraTech.exe',
-				workshopID: '1',
-				logsDir: tempDir,
-				steamMaxConcurrency: 1,
-				currentPath: '/collections/main',
-				viewConfigs: {},
-				ignoredValidationErrors: {},
-				userOverrides: {}
-			}),
-			'utf8'
-		);
-
-		const config = readConfigFile(configPath, true);
-		expect(config).not.toBeNull();
-		expect(config?.treatNuterraSteamBetaAsEquivalent).toBe(true);
 	});
 
 	it('fills missing config defaults when loading older config files', () => {

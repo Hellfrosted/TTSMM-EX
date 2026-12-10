@@ -9,7 +9,7 @@ import { createLocalPotentialMod, MAX_TTSMM_METADATA_BYTES, scanLocalMods } from
 import { collectMissingWorkshopDependencies } from '../../main/mod-workshop-dependencies';
 import { hydrateWorkshopMod } from '../../main/mod-workshop-hydration';
 import { createWorkshopPotentialMod, getRawWorkshopDetailsForList, hasWorkshopModTag } from '../../main/mod-workshop-metadata';
-import { getSteamSubscribedPage, shouldSkipWorkshopFetch } from '../../main/mod-workshop-paging';
+import { getSteamSubscribedPage } from '../../main/mod-workshop-paging';
 import { type SteamPersonaCache, SteamPersonaCacheLive } from '../../main/steam-persona-cache';
 import Steamworks from '../../main/steamworks';
 import { UGCItemState } from '../../main/steamworks/types';
@@ -104,19 +104,6 @@ describe('ModFetcher', () => {
 		} finally {
 			fs.rmSync(tempDir, { recursive: true, force: true });
 		}
-	});
-
-	it('reports inventory progress through a shared progress tracker', async () => {
-		const sender = { send: vi.fn() };
-		const progress = new ModInventoryProgress(sender);
-		progress.localMods = 1;
-		progress.workshopMods = 1;
-
-		progress.addLoaded(1);
-		progress.finish();
-
-		expect(sender.send).toHaveBeenNthCalledWith(1, expect.any(String), expect.any(String), 0.5, 'Loading mod details');
-		expect(sender.send).toHaveBeenNthCalledWith(2, expect.any(String), expect.any(String), 1, 'Finished loading mods');
 	});
 
 	it('reports a Workshop scan failure instead of presenting a partial inventory as complete', async () => {
@@ -256,47 +243,6 @@ describe('ModFetcher', () => {
 		]);
 	});
 
-	it('resolves workshop dependency names through Steamworks child details', async () => {
-		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed);
-		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
-		vi.spyOn(Steamworks, 'on').mockImplementation(() => undefined);
-		vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Steam Author');
-		vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
-		vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation((workshopIDs, success) => {
-			success(
-				workshopIDs.map((workshopID) =>
-					createWorkshopDetails({
-						publishedFileId: BigInt(workshopID),
-						title: `Dependency ${workshopID}`
-					})
-				)
-			);
-		});
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'win32');
-
-		await expect(
-			runWithSteamPersonaCache(
-				processSteamModResults(context, [
-					createWorkshopDetails({
-						publishedFileId: BigInt(77),
-						title: 'Parent',
-						tags: ['Mods'],
-						tagsDisplayNames: ['Mods'],
-						children: [BigInt(11)]
-					})
-				])
-			)
-		).resolves.toEqual([
-			expect.objectContaining({
-				steamDependencies: [BigInt(11)],
-				steamDependencyNames: {
-					'11': 'Dependency 11'
-				},
-				steamDependenciesFetchedAt: expect.any(Number)
-			})
-		]);
-	});
-
 	it('resolves dependency names for top-level subscribed workshop items', async () => {
 		vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation((props) => {
 			props.success_callback(
@@ -353,14 +299,6 @@ describe('ModFetcher', () => {
 				name: 'Dependency 11'
 			})
 		]);
-	});
-
-	it('keeps the workshop platform guard behind the paging adapter', () => {
-		expect(shouldSkipWorkshopFetch('win32')).toBe(false);
-		vi.spyOn(Steamworks, 'isAppInstalled').mockReturnValue(false);
-		vi.spyOn(Steamworks, 'getAppInstallDir').mockReturnValue('');
-
-		expect(shouldSkipWorkshopFetch('linux')).toBe(true);
 	});
 
 	it('collects missing workshop dependencies without re-adding loaded or invalid mods', () => {

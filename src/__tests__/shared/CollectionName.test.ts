@@ -12,7 +12,10 @@ describe('collection name validation', () => {
 		['default.', 'Collection name cannot end with a dot or space'],
 		['default/name', 'Collection name cannot contain path separators or reserved characters'],
 		['default\\name', 'Collection name cannot contain path separators or reserved characters'],
-		['default\u0001name', 'Collection name cannot contain path separators or reserved characters']
+		['default\u0001name', 'Collection name cannot contain path separators or reserved characters'],
+		['PRN', 'Collection name cannot use a reserved Windows device name'],
+		['AUX', 'Collection name cannot use a reserved Windows device name'],
+		['LPT9', 'Collection name cannot use a reserved Windows device name']
 	])('rejects invalid collection name %j', (name, error) => {
 		expect(validateCollectionName(name)).toBe(error);
 		expect(isValidCollectionName(name)).toBe(false);

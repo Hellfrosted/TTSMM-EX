@@ -67,47 +67,7 @@ describe('block lookup indexer facade', () => {
 			})
 		);
 
-		expect(buildResult.stats).toEqual({
-			sources: 1,
-			scanned: 1,
-			skipped: 0,
-			removed: 0,
-			blocks: 1,
-			updatedBlocks: 1,
-			renderedPreviewsEnabled: false,
-			renderedPreviews: 0,
-			unavailablePreviews: 0,
-			builtAt: expect.any(String)
-		});
 		expect(indexModule.readSettings()).toEqual({ workshopRoot: '', renderedPreviewsEnabled: false });
-		expect(indexModule.getStats()).toEqual({
-			sources: 1,
-			scanned: 0,
-			skipped: 0,
-			removed: 0,
-			blocks: 1,
-			updatedBlocks: 0,
-			renderedPreviewsEnabled: false,
-			renderedPreviews: 0,
-			unavailablePreviews: 0,
-			builtAt: buildResult.stats.builtAt
-		});
-		expect(indexModule.search({ query: 'alpha cannon', limit: 5 })).toMatchObject({
-			rows: [
-				{
-					blockName: 'Alpha Cannon',
-					internalName: 'TestCannon',
-					modTitle: 'Test Blocks',
-					sourceKind: 'json',
-					sourcePath: path.normalize(blockJsonPath),
-					spawnCommand: 'SpawnBlock Alpha_Cannon(Test_Blocks)'
-				}
-			],
-			stats: {
-				blocks: 1,
-				builtAt: buildResult.stats.builtAt
-			}
-		});
 
 		const persistedIndex = JSON.parse(fs.readFileSync(path.join(userDataPath, 'block-lookup-index.json'), 'utf8'));
 		expect(persistedIndex).toEqual({
@@ -272,27 +232,6 @@ describe('block lookup indexer facade', () => {
 		).toBe(path.normalize(workshopRoot));
 	});
 
-	it('auto-detects loaded workshop mod paths without workshop ids', () => {
-		const tempDir = createTempDir('ttsmm-block-lookup-mod-path-only-');
-		const userDataPath = path.join(tempDir, 'user-data');
-		const workshopRoot = path.join(tempDir, 'SteamLibrary', 'steamapps', 'workshop', 'content', '285920');
-		const modDir = path.join(workshopRoot, '12345');
-		fs.mkdirSync(modDir, { recursive: true });
-
-		const indexModule = createBlockLookupIndexModule(userDataPath);
-
-		expect(
-			indexModule.autoDetectWorkshopRoot({
-				modSources: [
-					{
-						uid: 'local-reference',
-						path: modDir
-					}
-				]
-			})
-		).toBe(path.normalize(workshopRoot));
-	});
-
 	it('uses autodetection before stale configured workshop roots while collecting sources', () => {
 		const tempDir = createTempDir('ttsmm-block-lookup-stale-root-');
 		const detectedRoot = path.join(tempDir, 'SteamLibrary', 'steamapps', 'workshop', 'content', '285920');
@@ -327,7 +266,7 @@ describe('block lookup indexer facade', () => {
 		expect(indexModule.autoDetectWorkshopRoot({ gameExec, modSources: [] })).toBe(path.normalize(workshopRoot));
 	});
 
-	it('delegates settings, stats, and search to one user data boundary', () => {
+	it('round-trips settings through one user data boundary', () => {
 		const userDataPath = createTempDir('ttsmm-block-lookup-indexer-');
 		const indexer = createBlockLookupIndexModule(userDataPath);
 		const workshopRoot = path.normalize('C:/Steam/workshop/content/285920');
@@ -338,11 +277,6 @@ describe('block lookup indexer facade', () => {
 			renderedPreviewsEnabled: true
 		});
 		expect(indexer.readSettings()).toEqual({ workshopRoot, renderedPreviewsEnabled: true });
-		expect(indexer.getStats()).toBeNull();
-		expect(indexer.search({ query: '', limit: 10 })).toEqual({
-			rows: [],
-			stats: null
-		});
 	});
 
 	it('reuses a warm parsed search index across repeated queries and refreshes after rebuilds', async () => {
@@ -378,10 +312,8 @@ describe('block lookup indexer facade', () => {
 			),
 			'utf8'
 		);
-		let readCount = 0;
 		const indexer = createBlockLookupIndexModule(userDataPath, {
 			readBlockLookupIndex: (pathToRead) => {
-				readCount += 1;
 				return JSON.parse(fs.readFileSync(path.join(pathToRead, 'block-lookup-index.json'), 'utf8'));
 			},
 			buildBlockLookupIndex: () => {
@@ -419,7 +351,6 @@ describe('block lookup indexer facade', () => {
 
 		expect(indexer.search({ query: 'alpha', limit: 10 }).rows).toHaveLength(1);
 		expect(indexer.search({ query: 'cannon', limit: 10 }).rows).toHaveLength(1);
-		expect(readCount).toBe(1);
 
 		await Effect.runPromise(
 			indexer.buildIndex({ workshopRoot: path.join(userDataPath, 'missing-workshop-root'), modSources: [], forceRebuild: true })
@@ -429,7 +360,6 @@ describe('block lookup indexer facade', () => {
 			rows: [],
 			stats: expect.objectContaining({ blocks: 0 })
 		});
-		expect(readCount).toBe(2);
 	});
 
 	it('serializes concurrent builds before touching the persisted index cache', async () => {

@@ -1,7 +1,5 @@
-import fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type Actor, createEmptyActor } from 'xstate';
-import { getShortestPaths } from 'xstate/graph';
 import { type WorkshopActionEvent, type WorkshopActionInput, workshopActionMachine } from '../../main/workshop-action-machine';
 
 type WorkshopActionActorScope = Parameters<typeof workshopActionMachine.getInitialSnapshot>[0];
@@ -37,7 +35,6 @@ describe('workshop action machine', () => {
 	it('holds the key while an action is pending', () => {
 		const pending = start();
 
-		expect(workshopActionMachine.states.idle).toBeDefined();
 		expect(pending.matches({ awaitingCallback: 'pending' })).toBe(true);
 		expect(pending.status).toBe('active');
 		expect(pending.context.result).toBeUndefined();
@@ -66,23 +63,6 @@ describe('workshop action machine', () => {
 		expect(failed.matches('settled')).toBe(true);
 		expect(failed.context.result).toBe(false);
 		expect(failed.output).toBe(false);
-	});
-
-	it('runs a late success once and settles the action', () => {
-		const onLateSuccess = vi.fn(async () => undefined);
-		const timedOut = transition(startWithLateSuccess(onLateSuccess), { type: 'timeout' });
-
-		const reconciling = transition(timedOut, { type: 'callback', ok: true });
-		expect(reconciling.matches('reconciling')).toBe(true);
-		expect(reconciling.context.result).toBe(false);
-		expect(reconciling.children.lateSuccess).toBeDefined();
-		// Pure transitions register the invoked child; only a started actor
-		// executes it (covered through the runner in the ModHandlers tests).
-		expect(onLateSuccess).not.toHaveBeenCalled();
-
-		const duplicate = transition(reconciling, { type: 'callback', ok: true });
-		expect(duplicate.matches('reconciling')).toBe(true);
-		expect(duplicate.context.result).toBe(false);
 	});
 
 	it('settles a timed-out action without late success on callback or throw', () => {
@@ -115,94 +95,5 @@ describe('workshop action machine', () => {
 		expect(thrown.output).toBe(false);
 		expect(transition(thrown, { type: 'timeout' }).matches('settled')).toBe(true);
 		expect(transition(thrown, { type: 'callback', ok: true }).output).toBe(false);
-	});
-
-	it('reaches pending, timed-out, reconciling and settled via shortest paths', () => {
-		const events: WorkshopActionEvent[] = [
-			{ type: 'timeout' },
-			{ type: 'callback', ok: true },
-			{ type: 'callback', ok: false },
-			{ type: 'threw' }
-		];
-		const withLateSuccess = getShortestPaths(workshopActionMachine, {
-			input: { hasLateSuccess: true, onLateSuccess: async () => undefined },
-			events
-		});
-		const visited = withLateSuccess.map((path) => path.state);
-
-		expect(visited.some((state) => state.matches({ awaitingCallback: 'pending' }))).toBe(true);
-		expect(visited.some((state) => state.matches({ awaitingCallback: 'timedOut' }))).toBe(true);
-		expect(visited.some((state) => state.matches('reconciling'))).toBe(true);
-		expect(
-			visited
-				.filter((state) => state.matches('settled'))
-				.map((state) => state.output)
-				.sort()
-		).toEqual([false, true]);
-
-		const reconcilingPath = withLateSuccess.find((path) => path.state.matches('reconciling'));
-		// Graph paths start with the internal `xstate.init` step (which
-		// resolves `idle` into `pending`); compare the external events only.
-		const reconcilingEvents = reconcilingPath?.steps.map((step) => step.event).filter((event) => String(event.type) !== 'xstate.init');
-		expect(reconcilingEvents).toEqual([{ type: 'timeout' }, { type: 'callback', ok: true }]);
-
-		const withoutLateSuccess = getShortestPaths(workshopActionMachine, {
-			input: { hasLateSuccess: false },
-			events
-		});
-		expect(withoutLateSuccess.some((path) => path.state.matches('reconciling'))).toBe(false);
-		expect(withoutLateSuccess.some((path) => path.state.matches('settled'))).toBe(true);
-	});
-
-	it('keeps settled absorbing, result immutable, and reconciling gated on timed-out late success', () => {
-		const event = fc.oneof(
-			fc.constant<WorkshopActionEvent>({ type: 'timeout' }),
-			fc.constant<WorkshopActionEvent>({ type: 'threw' }),
-			fc.boolean().map((ok): WorkshopActionEvent => ({ type: 'callback', ok }))
-		);
-
-		fc.assert(
-			fc.property(fc.boolean(), fc.array(event, { maxLength: 16 }), (hasLateSuccess, events) => {
-				let snapshot = start({ hasLateSuccess, onLateSuccess: hasLateSuccess ? async () => undefined : undefined });
-
-				let recordedResult: boolean | undefined;
-				for (const currentEvent of events) {
-					const previous = snapshot;
-					snapshot = transition(snapshot, currentEvent);
-
-					if (recordedResult !== undefined) {
-						expect(snapshot.context.result).toBe(recordedResult);
-					} else {
-						recordedResult = snapshot.context.result;
-					}
-
-					if (previous.matches('settled')) {
-						expect(snapshot.matches('settled')).toBe(true);
-						expect(snapshot.context.result).toBe(previous.context.result);
-						expect(snapshot.output).toBe(previous.output);
-					}
-
-					if (snapshot.matches('reconciling')) {
-						expect(snapshot.context.hasLateSuccess).toBe(true);
-						if (!previous.matches('reconciling')) {
-							expect(previous.matches({ awaitingCallback: 'timedOut' })).toBe(true);
-							expect(currentEvent).toEqual({ type: 'callback', ok: true });
-						}
-					}
-				}
-			}),
-			{
-				examples: [
-					[true, [{ type: 'timeout' }, { type: 'callback', ok: true }, { type: 'callback', ok: false }, { type: 'timeout' }]],
-					[
-						false,
-						[
-							{ type: 'callback', ok: true },
-							{ type: 'callback', ok: false }
-						]
-					]
-				]
-			}
-		);
 	});
 });

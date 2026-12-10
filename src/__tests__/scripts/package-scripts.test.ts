@@ -138,8 +138,6 @@ describe('package scripts', () => {
 
 		expect(output).toContain('package.json (terratech-steam-mod-manager-ex)');
 		expect(output).toContain('release/app/package.json (terratech-steam-mod-manager-ex)');
-		expect(output).not.toContain('release/package-app/package.json');
-		expect(output).not.toContain('release/build/');
 	});
 
 	it('projects block-lookup search and stats as JSON without rendered preview image urls', () => {

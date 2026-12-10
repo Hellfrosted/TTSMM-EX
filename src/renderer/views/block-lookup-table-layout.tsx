@@ -9,7 +9,7 @@ import {
 } from 'renderer/virtual-table-geometry';
 
 const BLOCK_LOOKUP_HEADER_MENU_OPEN_EVENT = 'block-lookup-header-menu-open';
-export const BLOCK_LOOKUP_TABLE_PADDING_WIDTH = 32;
+const BLOCK_LOOKUP_TABLE_PADDING_WIDTH = 32;
 
 const BLOCK_LOOKUP_RESPONSIVE_COLUMN_PRIORITY: BlockLookupColumnKey[] = [
 	'blockName',
