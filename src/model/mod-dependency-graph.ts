@@ -27,6 +27,7 @@ export interface ModDependencyGraph {
 interface ModDependencyGraphBuilder extends ModDependencyGraph {
 	dependencyKeySetsByDescriptorKey: Map<string, Set<string>>;
 	dependentKeySetsByDescriptorKey: Map<string, Set<string>>;
+	descriptorKeyByDescriptor: Map<ModDescriptor, string>;
 }
 
 export function createEmptyModDependencyGraph(): ModDependencyGraph {
@@ -44,7 +45,8 @@ function createModDependencyGraphBuilder(): ModDependencyGraphBuilder {
 	return {
 		...createEmptyModDependencyGraph(),
 		dependencyKeySetsByDescriptorKey: new Map(),
-		dependentKeySetsByDescriptorKey: new Map()
+		dependentKeySetsByDescriptorKey: new Map(),
+		descriptorKeyByDescriptor: new Map()
 	};
 }
 
@@ -102,6 +104,10 @@ function registerDescriptor(graph: ModDependencyGraph, descriptor: ModDescriptor
 	const descriptorKey = getModDescriptorKey(descriptor);
 	if (descriptorKey) {
 		graph.descriptorByKey.set(descriptorKey, descriptor);
+		const builder = graph as ModDependencyGraphBuilder;
+		if (builder.descriptorKeyByDescriptor) {
+			builder.descriptorKeyByDescriptor.set(descriptor, descriptorKey);
+		}
 	}
 }
 
@@ -230,7 +236,7 @@ function applyLocalDescriptors(session: DependencyGraphSession, policy: NuterraS
 }
 
 function addDependencyEdge(graph: ModDependencyGraphBuilder, dependentKey: string, dependency: ModDescriptor) {
-	const dependencyKey = getRegisteredDescriptorKey(graph, dependency);
+	const dependencyKey = graph.descriptorKeyByDescriptor.get(dependency) ?? getRegisteredDescriptorKey(graph, dependency);
 	if (!dependencyKey) {
 		return;
 	}
@@ -260,7 +266,9 @@ function applyDependencyEdges(
 
 	foundMods.forEach((mod: ModData) => {
 		const myDescriptor = getModDependencyDescriptor(graph, mod);
-		const myDescriptorKey = myDescriptor ? getRegisteredDescriptorKey(graph, myDescriptor) : undefined;
+		const myDescriptorKey = myDescriptor
+			? (graph.descriptorKeyByDescriptor.get(myDescriptor) ?? getRegisteredDescriptorKey(graph, myDescriptor))
+			: undefined;
 		if (myDescriptorKey) {
 			// hasKnownSnapshot is true exactly when steamDependencies is present.
 			const steamDependencies = mod.steamDependencies ?? [];
