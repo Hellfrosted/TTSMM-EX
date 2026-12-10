@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { CollectionViewProps, MainColumnTitles, ModType } from '../../model';
 import { MainCollectionView } from '../../renderer/components/collections/MainCollectionComponent';
 import { createDataTransfer } from './test-utils';
@@ -114,7 +114,12 @@ describe('MainCollectionView', () => {
 			const rows = createRows(2);
 			render(
 				<MainCollectionView
-					{...createProps({ collection: { name: 'default', mods: [] }, config: { smallRows: true }, filteredRows: rows, rows })}
+					{...createProps({
+						collection: { name: 'default', mods: [] },
+						config: { smallRows: true },
+						filteredRows: rows,
+						rows
+					})}
 				/>
 			);
 
@@ -156,7 +161,9 @@ describe('MainCollectionView', () => {
 			/>
 		);
 
-		const detailsButton = await screen.findByRole('button', { name: 'Open details for HumanReadableModId' });
+		const detailsButton = await screen.findByRole('button', {
+			name: 'Open details for HumanReadableModId'
+		});
 		fireEvent.click(detailsButton);
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Include HumanReadableModId in collection' }));
 		const row = screen.getByText('3264187221').closest('tr') as HTMLTableRowElement;
@@ -429,7 +436,9 @@ describe('MainCollectionView', () => {
 			/>
 		);
 
-		const detailsButton = await screen.findByRole('button', { name: 'Open details for HumanReadableModId' });
+		const detailsButton = await screen.findByRole('button', {
+			name: 'Open details for HumanReadableModId'
+		});
 		fireEvent.click(detailsButton);
 		expect(getModDetails).not.toHaveBeenCalled();
 

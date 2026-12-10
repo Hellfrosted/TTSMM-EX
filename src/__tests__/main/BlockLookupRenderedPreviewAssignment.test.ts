@@ -1,5 +1,5 @@
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import {
 	assignRenderedBlockPreviewsToRecords,
 	type BlockLookupRenderedPreviewAsset
@@ -26,7 +26,9 @@ function createAsset(overrides: Partial<BlockLookupRenderedPreviewAsset> = {}): 
 
 describe('rendered block preview assignment', () => {
 	it('does not assign previews when rendered previews are disabled', () => {
-		const [record] = assignRenderedBlockPreviewsToRecords([createRecord()], [createAsset()], { renderedPreviewsEnabled: false });
+		const [record] = assignRenderedBlockPreviewsToRecords([createRecord()], [createAsset()], {
+			renderedPreviewsEnabled: false
+		});
 
 		expect(record.renderedPreview).toBeUndefined();
 	});
@@ -34,7 +36,14 @@ describe('rendered block preview assignment', () => {
 	it('does not assign a single unrelated preview asset as a fallback', () => {
 		const [record] = assignRenderedBlockPreviewsToRecords(
 			[createRecord({ blockName: 'Unrelated Block', internalName: 'Unrelated_Block' })],
-			[createAsset({ assetName: 'OnlyAvailableThumbnail', cacheRelativePath: 'bundle/only.png', height: 96, width: 96 })],
+			[
+				createAsset({
+					assetName: 'OnlyAvailableThumbnail',
+					cacheRelativePath: 'bundle/only.png',
+					height: 96,
+					width: 96
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -43,10 +52,22 @@ describe('rendered block preview assignment', () => {
 
 	it('prefers Blockpedia assets over local assets for the same block', () => {
 		const [record] = assignRenderedBlockPreviewsToRecords(
-			[createRecord({ blockName: 'GSO Cosmonaut Wide Cab', internalName: 'GSO_Cab_211', preferredAlias: 'GSO_Cab_211' })],
 			[
-				createAsset({ assetName: 'GSO_Cab_211_preview', cacheRelativePath: 'bundle/local-gso-cab.png' }),
-				createAsset({ assetName: 'GSO_Cab_211 GSO Cosmonaut Wide Cab', cacheRelativePath: 'blockpedia/GSO_Cab_211-thumb.jpg' })
+				createRecord({
+					blockName: 'GSO Cosmonaut Wide Cab',
+					internalName: 'GSO_Cab_211',
+					preferredAlias: 'GSO_Cab_211'
+				})
+			],
+			[
+				createAsset({
+					assetName: 'GSO_Cab_211_preview',
+					cacheRelativePath: 'bundle/local-gso-cab.png'
+				}),
+				createAsset({
+					assetName: 'GSO_Cab_211 GSO Cosmonaut Wide Cab',
+					cacheRelativePath: 'blockpedia/GSO_Cab_211-thumb.jpg'
+				})
 			],
 			{ renderedPreviewsEnabled: true }
 		);
@@ -63,7 +84,12 @@ describe('rendered block preview assignment', () => {
 				createRecord({ blockName: 'BF Right Inline Wing', internalName: 'BF Hollow Wing Right' }),
 				createRecord({ blockName: 'BF Dark Core', internalName: 'BF Dark Core' })
 			],
-			[createAsset({ assetName: 'BF_Structure_Hollow_preview', cacheRelativePath: 'bundle/bf-hollow-wing.png' })],
+			[
+				createAsset({
+					assetName: 'BF_Structure_Hollow_preview',
+					cacheRelativePath: 'bundle/bf-hollow-wing.png'
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -79,10 +105,18 @@ describe('rendered block preview assignment', () => {
 	it('matches variant-suffixed internal names to equivalent icon tokens', () => {
 		const records = assignRenderedBlockPreviewsToRecords(
 			[
-				createRecord({ blockName: 'Hawkeye N870 Point-defense gun', internalName: 'HE_minigun_small_VerSteam' }),
+				createRecord({
+					blockName: 'Hawkeye N870 Point-defense gun',
+					internalName: 'HE_minigun_small_VerSteam'
+				}),
 				createRecord({ blockName: 'Hawkeye Repeater Cannon', internalName: 'HE_HeavyMG' })
 			],
-			[createAsset({ assetName: 'HE_Mini_Minigun_icon', cacheRelativePath: 'bundle/he-mini-minigun.png' })],
+			[
+				createAsset({
+					assetName: 'HE_Mini_Minigun_icon',
+					cacheRelativePath: 'bundle/he-mini-minigun.png'
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -100,9 +134,17 @@ describe('rendered block preview assignment', () => {
 					internalName: 'HE_Jormungand_Railgun',
 					previewAssetNames: ['HE_Jormungand_Railcannon.png', 'HE_Jormungand_Railcannon']
 				}),
-				createRecord({ blockName: 'Hawkeye Muspell 16 MJ Rapid Railgun', internalName: 'HE_Muspell_Railgun' })
+				createRecord({
+					blockName: 'Hawkeye Muspell 16 MJ Rapid Railgun',
+					internalName: 'HE_Muspell_Railgun'
+				})
 			],
-			[createAsset({ assetName: 'HE_Jormungand_Railcannon', cacheRelativePath: 'bundle/he-jormungand.png' })],
+			[
+				createAsset({
+					assetName: 'HE_Jormungand_Railcannon',
+					cacheRelativePath: 'bundle/he-jormungand.png'
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -123,8 +165,14 @@ describe('rendered block preview assignment', () => {
 				createRecord({ blockName: 'GSO Foundation Block', internalName: 'GSO_Foundation_Block' })
 			],
 			[
-				createAsset({ assetName: 'GC_Foundation_Icon', cacheRelativePath: 'bundle/gc-foundation.png' }),
-				createAsset({ assetName: 'GSO_Foundation_Icon', cacheRelativePath: 'bundle/gso-foundation.png' })
+				createAsset({
+					assetName: 'GC_Foundation_Icon',
+					cacheRelativePath: 'bundle/gc-foundation.png'
+				}),
+				createAsset({
+					assetName: 'GSO_Foundation_Icon',
+					cacheRelativePath: 'bundle/gso-foundation.png'
+				})
 			],
 			{ renderedPreviewsEnabled: true }
 		);
@@ -140,10 +188,21 @@ describe('rendered block preview assignment', () => {
 	it('does not match opposite side-specific assets by shared family tokens', () => {
 		const records = assignRenderedBlockPreviewsToRecords(
 			[
-				createRecord({ blockName: 'Hawkeye Left Cirrus Wing', internalName: 'HE_Cirrus_Wing_Left' }),
-				createRecord({ blockName: 'Hawkeye Right Cirrus Wing', internalName: 'HE_Cirrus_Wing_Right' })
+				createRecord({
+					blockName: 'Hawkeye Left Cirrus Wing',
+					internalName: 'HE_Cirrus_Wing_Left'
+				}),
+				createRecord({
+					blockName: 'Hawkeye Right Cirrus Wing',
+					internalName: 'HE_Cirrus_Wing_Right'
+				})
 			],
-			[createAsset({ assetName: 'HE_Cirrus_Wing_Left', cacheRelativePath: 'bundle/he-cirrus-left.png' })],
+			[
+				createAsset({
+					assetName: 'HE_Cirrus_Wing_Left',
+					cacheRelativePath: 'bundle/he-cirrus-left.png'
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -156,10 +215,21 @@ describe('rendered block preview assignment', () => {
 	it('does not match different named railguns by corporation and category tokens only', () => {
 		const records = assignRenderedBlockPreviewsToRecords(
 			[
-				createRecord({ blockName: 'Hawkeye Jormungand 86 MJ Railcannon', internalName: 'HE_Jormungand_Railgun' }),
-				createRecord({ blockName: 'Hawkeye Muspell 16 MJ Rapid Railgun', internalName: 'HE_Muspell_Railgun' })
+				createRecord({
+					blockName: 'Hawkeye Jormungand 86 MJ Railcannon',
+					internalName: 'HE_Jormungand_Railgun'
+				}),
+				createRecord({
+					blockName: 'Hawkeye Muspell 16 MJ Rapid Railgun',
+					internalName: 'HE_Muspell_Railgun'
+				})
 			],
-			[createAsset({ assetName: 'HE_Muspell_Railgun', cacheRelativePath: 'bundle/he-muspell.png' })],
+			[
+				createAsset({
+					assetName: 'HE_Muspell_Railgun',
+					cacheRelativePath: 'bundle/he-muspell.png'
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -172,10 +242,18 @@ describe('rendered block preview assignment', () => {
 	it('does not match size-specific assets by corporation and size tokens only', () => {
 		const records = assignRenderedBlockPreviewsToRecords(
 			[
-				createRecord({ blockName: 'Hawkeye Small Nuclear Fuel Cell', internalName: 'HE_Small_Nuclear_Battery' }),
+				createRecord({
+					blockName: 'Hawkeye Small Nuclear Fuel Cell',
+					internalName: 'HE_Small_Nuclear_Battery'
+				}),
 				createRecord({ blockName: 'Hawkeye Small T Bracket', internalName: 'HE_Small_T_Bracket' })
 			],
-			[createAsset({ assetName: 'HE_Small_T_Bracket', cacheRelativePath: 'bundle/he-small-t-bracket.png' })],
+			[
+				createAsset({
+					assetName: 'HE_Small_T_Bracket',
+					cacheRelativePath: 'bundle/he-small-t-bracket.png'
+				})
+			],
 			{ renderedPreviewsEnabled: true }
 		);
 
@@ -188,13 +266,31 @@ describe('rendered block preview assignment', () => {
 	it('does not match Blockpedia assets by corporation and grade number only', () => {
 		const records = assignRenderedBlockPreviewsToRecords(
 			[
-				createRecord({ blockName: 'EXP Radar 323', internalName: 'EXPRadar_323', sourceKind: 'vanilla' }),
-				createRecord({ blockName: 'EXP RR Laser Gun Test 323', internalName: 'EXP_RR_LaserGun_Test_323', sourceKind: 'vanilla' }),
-				createRecord({ blockName: 'EXP Scrapper 322', internalName: 'EXP_Scrapper_322', sourceKind: 'vanilla' })
+				createRecord({
+					blockName: 'EXP Radar 323',
+					internalName: 'EXPRadar_323',
+					sourceKind: 'vanilla'
+				}),
+				createRecord({
+					blockName: 'EXP RR Laser Gun Test 323',
+					internalName: 'EXP_RR_LaserGun_Test_323',
+					sourceKind: 'vanilla'
+				}),
+				createRecord({
+					blockName: 'EXP Scrapper 322',
+					internalName: 'EXP_Scrapper_322',
+					sourceKind: 'vanilla'
+				})
 			],
 			[
-				createAsset({ assetName: 'EXP_LaserGun_323 Reticule Research Laser Gun', cacheRelativePath: 'blockpedia/EXP_LaserGun_323.jpg' }),
-				createAsset({ assetName: 'EXP_Scrapper_322 Reticule Research Scrapper', cacheRelativePath: 'blockpedia/EXP_Scrapper_322.jpg' })
+				createAsset({
+					assetName: 'EXP_LaserGun_323 Reticule Research Laser Gun',
+					cacheRelativePath: 'blockpedia/EXP_LaserGun_323.jpg'
+				}),
+				createAsset({
+					assetName: 'EXP_Scrapper_322 Reticule Research Scrapper',
+					cacheRelativePath: 'blockpedia/EXP_Scrapper_322.jpg'
+				})
 			],
 			{ renderedPreviewsEnabled: true }
 		);

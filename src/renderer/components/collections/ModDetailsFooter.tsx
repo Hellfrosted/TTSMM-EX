@@ -158,11 +158,26 @@ function dependencyLookupReducer(state: DependencyLookupState, action: Dependenc
 		case 'lookup-started':
 			return { ...state, loadingDependencies: true };
 		case 'lookup-succeeded':
-			return { ...state, loadingDependencies: false, dependencyLookupError: undefined, dependencyLookupNotice: undefined };
+			return {
+				...state,
+				loadingDependencies: false,
+				dependencyLookupError: undefined,
+				dependencyLookupNotice: undefined
+			};
 		case 'lookup-unknown':
-			return { ...state, loadingDependencies: false, dependencyLookupError: undefined, dependencyLookupNotice: action.message };
+			return {
+				...state,
+				loadingDependencies: false,
+				dependencyLookupError: undefined,
+				dependencyLookupNotice: action.message
+			};
 		case 'lookup-failed':
-			return { ...state, loadingDependencies: false, dependencyLookupError: action.message, dependencyLookupNotice: undefined };
+			return {
+				...state,
+				loadingDependencies: false,
+				dependencyLookupError: action.message,
+				dependencyLookupNotice: undefined
+			};
 		case 'lookup-cancelled':
 			return { ...state, loadingDependencies: false };
 		case 'record-changed':
@@ -766,7 +781,10 @@ function useModDetailsFooterContent({
 									{ label: 'UID', children: currentRecord.uid },
 									{ label: 'Name', children: currentRecord.name },
 									{ label: 'Author', children: currentRecord.authors },
-									{ label: 'Tags', children: currentRecord.tags ? currentRecord.tags.join(', ') : null },
+									{
+										label: 'Tags',
+										children: currentRecord.tags ? currentRecord.tags.join(', ') : null
+									},
 									...(currentRecord?.overrides?.tags ? [{ label: 'User Tags', children: currentRecord.overrides.tags.join(', ') }] : []),
 									{ label: 'Description', children: currentRecord.description }
 								]}
@@ -781,7 +799,10 @@ function useModDetailsFooterContent({
 								items={[
 									{ label: 'Name', children: modDescriptor?.name },
 									{ label: 'Mod ID', children: modDescriptor?.modID },
-									{ label: 'Equivalent UIDs', children: [...(modDescriptor?.UIDs || [])].join(', ') }
+									{
+										label: 'Equivalent UIDs',
+										children: [...(modDescriptor?.UIDs || [])].join(', ')
+									}
 								]}
 							/>
 						)
@@ -811,7 +832,10 @@ function useModDetailsFooterContent({
 										label: 'SteamLink',
 										children: currentRecord.workshopID ? `steam://url/CommunityFilePage/${currentRecord.workshopID}` : null
 									},
-									{ label: 'Workshop ID', children: currentRecord.workshopID ? currentRecord.workshopID.toString() : null }
+									{
+										label: 'Workshop ID',
+										children: currentRecord.workshopID ? currentRecord.workshopID.toString() : null
+									}
 								]}
 							/>
 						)
@@ -824,10 +848,16 @@ function useModDetailsFooterContent({
 								items={[
 									{ label: 'Subscribed', children: (!!currentRecord.subscribed).toString() },
 									{ label: 'Downloading', children: (!!currentRecord.downloading).toString() },
-									{ label: 'Download Pending', children: (!!currentRecord.downloadPending).toString() },
+									{
+										label: 'Download Pending',
+										children: (!!currentRecord.downloadPending).toString()
+									},
 									{ label: 'Needs Update', children: (!!currentRecord.needsUpdate).toString() },
 									{ label: 'Is Installed', children: (!!currentRecord.installed).toString() },
-									{ label: 'Is Active', children: (!!activeCollection && activeCollection.mods.includes(currentRecord.uid)).toString() }
+									{
+										label: 'Is Active',
+										children: (!!activeCollection && activeCollection.mods.includes(currentRecord.uid)).toString()
+									}
 								]}
 							/>
 						)

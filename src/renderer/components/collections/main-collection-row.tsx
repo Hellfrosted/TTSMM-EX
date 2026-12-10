@@ -106,7 +106,16 @@ function MainCollectionCellValue({
 	record: DisplayModData;
 	rowIndex: number;
 }) {
-	return <>{getMainCollectionCellContent(column, record, rowIndex, { activateRow, detailsOpen, highlighted, openDetails })}</>;
+	return (
+		<>
+			{getMainCollectionCellContent(column, record, rowIndex, {
+				activateRow,
+				detailsOpen,
+				highlighted,
+				openDetails
+			})}
+		</>
+	);
 }
 
 interface MainCollectionVirtualRowProps {

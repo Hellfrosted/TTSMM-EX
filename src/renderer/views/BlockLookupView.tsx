@@ -416,7 +416,11 @@ function BlockLookupIndexRunStatusMessage({ status }: { status: BlockLookupIndex
 					>
 						<div
 							className="BlockLookupIndexProgressFill"
-							style={{ '--block-lookup-index-progress-scale': status.progress.percent / 100 } as CSSProperties}
+							style={
+								{
+									'--block-lookup-index-progress-scale': status.progress.percent / 100
+								} as CSSProperties
+							}
 						/>
 					</div>
 					<span className="BlockLookupIndexProgressValue">{status.progress.percent}%</span>
@@ -943,7 +947,9 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 										{visibleColumns.map((column) => (
 											<col
 												key={column.key}
-												style={{ width: getBlockLookupColumnWidthStyle(column.key, resolveBlockLookupColumnWidth(column)) }}
+												style={{
+													width: getBlockLookupColumnWidthStyle(column.key, resolveBlockLookupColumnWidth(column))
+												}}
 											/>
 										))}
 										<col />
@@ -1321,8 +1327,7 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 							<div className="grid w-full grid-cols-[repeat(2,minmax(360px,1fr))] gap-x-5 gap-y-2 max-[900px]:grid-cols-1">
 								{getBlockLookupDraftColumnStates(draftColumnConfig).map(({ cannotHide, column }, index, draftColumns) => {
 									return (
-										// biome-ignore lint/a11y/noNoninteractiveElementInteractions: this settings row is a drag-and-drop target controlled by pointer drag events.
-										// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop row semantics are provided by the contained controls.
+										// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-static-element-interactions -- this settings row is a drag-and-drop target; row semantics are provided by the contained controls.
 										<div
 											className={`BlockLookupSettingsColumnRow grid grid-cols-[minmax(0,1fr)_auto_auto_minmax(120px,144px)] items-center gap-2 py-1 max-[620px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[620px]:gap-y-1${draggingDraftColumnKey === column.key ? ' is-dragging' : ''}`}
 											key={column.key}

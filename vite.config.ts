@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type InlineConfig, type PluginOption } from 'vite';
+import { defineConfig, type InlineConfig, type PluginOption } from 'vite-plus';
 import { applyRendererContentSecurityPolicy } from './src/shared/renderer-csp';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -68,7 +68,9 @@ function rendererContentSecurityPolicyPlugin(isDevelopment: boolean): PluginOpti
 	return {
 		name: 'ttsmm-renderer-csp',
 		transformIndexHtml(html) {
-			return applyRendererContentSecurityPolicy(html, { isDevelopment }).replaceAll(' crossorigin', '');
+			return applyRendererContentSecurityPolicy(html, {
+				isDevelopment
+			}).replaceAll(' crossorigin', '');
 		}
 	};
 }
@@ -92,7 +94,7 @@ export function createMainConfig(): InlineConfig {
 			target: 'node20',
 			outDir: 'release/app/dist/main',
 			emptyOutDir: true,
-			rollupOptions: {
+			rolldownOptions: {
 				external: isElectronMainExternal,
 				input: {
 					main: resolvePath('src/main/main.ts')
@@ -114,7 +116,7 @@ export function createPreloadConfig(): InlineConfig {
 			target: 'node20',
 			outDir: 'release/app/dist/preload',
 			emptyOutDir: true,
-			rollupOptions: {
+			rolldownOptions: {
 				external: isElectronMainExternal,
 				input: {
 					preload: resolvePath('src/main/preload.ts')
@@ -149,7 +151,7 @@ export function createRendererConfig(isDevelopment: boolean): InlineConfig {
 			// Keep image/font handling as emitted files so the renderer build does not spend time encoding
 			// small assets into JS chunks during production builds.
 			assetsInlineLimit: 0,
-			rollupOptions: {
+			rolldownOptions: {
 				// Tailwind v4 runs through Vite's CSS post-processing plugin; Rolldown can flag that
 				// as significant accumulated plugin time even when renderer wall-clock builds are fast.
 				checks: {
@@ -164,4 +166,116 @@ export function createRendererConfig(isDevelopment: boolean): InlineConfig {
 	};
 }
 
-export default defineConfig(({ command }) => createRendererConfig(command === 'serve'));
+export default defineConfig(({ command }) => ({
+	...createRendererConfig(command === 'serve'),
+	// Oxfmt (via Vite+) replaces the Biome formatter. Options mirror the
+	// previous biome.jsonc style so this is a tool swap, not a restyle.
+	fmt: {
+		printWidth: 140,
+		useTabs: true,
+		singleQuote: true,
+		semi: true,
+		trailingComma: 'none',
+		// Mirrors the ignore list migrated from biome.jsonc "files.includes".
+		ignorePatterns: [
+			'.codex/**',
+			'.codex-worktrees/**',
+			'.omo/**',
+			'assets/**',
+			'coverage/**',
+			'logs/**',
+			'output/**',
+			'release/**',
+			'*.log',
+			'*.tsbuildinfo'
+		]
+	},
+	// Oxlint (via Vite+) replaces the Biome linter. Mirror lint/fmt options in
+	// .oxlintrc.json/.oxfmtrc.json for editor LSPs, which cannot resolve
+	// this function-form config; keep all three in sync. Rules below port the
+	// previous biome.jsonc selections 1:1 (a11y set, unused vars, hooks,
+	// no-explicit-any); `plugins` lists the defaults explicitly because
+	// setting it replaces the default plugin set.
+	lint: {
+		plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'react', 'jsx-a11y', 'vitest'],
+		// Correctness/suspicious/perf categories run as warnings (visible debt,
+		// green gate); explicit rules below keep their severities and override
+		// them. Promote a rule to error here as its warning count reaches zero.
+		// Style/restriction are off: they encode conventions this codebase
+		// never adopted (one-var, no-magic-numbers, sort-keys, no-ternary,
+		// no-async-await…) measuring ~13k findings of pure style noise.
+		// Burn-down targets correctness/suspicious/perf plus explicit rules
+		// below; promote each to error as its count reaches zero. Pedantic/
+		// nursery stay off: false positives / unstable rules.
+		categories: {
+			correctness: 'warn',
+			suspicious: 'warn',
+			pedantic: 'off',
+			perf: 'warn',
+			style: 'off',
+			restriction: 'off',
+			nursery: 'off'
+		},
+		jsPlugins: ['@shadcn/lint'],
+		options: { typeAware: true },
+		rules: {
+			'no-unused-vars': 'error',
+			'typescript/no-explicit-any': 'error',
+			'typescript/no-floating-promises': 'error',
+			'react-hooks/exhaustive-deps': 'warn',
+			'react-hooks/rules-of-hooks': 'error',
+			'shadcn/no-raw-colors': 'error',
+			'jsx-a11y/no-access-key': 'error',
+			'jsx-a11y/aria-unsupported-elements': 'error',
+			'jsx-a11y/no-autofocus': 'error',
+			'jsx-a11y/no-distracting-elements': 'error',
+			'jsx-a11y/scope': 'error',
+			'jsx-a11y/no-interactive-element-to-noninteractive-role': 'error',
+			'jsx-a11y/label-has-associated-control': 'error',
+			'jsx-a11y/no-noninteractive-element-interactions': 'warn',
+			'jsx-a11y/no-noninteractive-element-to-interactive-role': 'error',
+			'jsx-a11y/no-noninteractive-tabindex': 'error',
+			'jsx-a11y/tabindex-no-positive': 'error',
+			'jsx-a11y/img-redundant-alt': 'error',
+			'jsx-a11y/no-redundant-roles': 'error',
+			'jsx-a11y/alt-text': 'error',
+			'jsx-a11y/anchor-has-content': 'error',
+			'jsx-a11y/aria-activedescendant-has-tabindex': 'error',
+			'jsx-a11y/aria-props': 'error',
+			'jsx-a11y/role-supports-aria-props': 'warn',
+			'jsx-a11y/interactive-supports-focus': 'warn',
+			'jsx-a11y/heading-has-content': 'error',
+			'jsx-a11y/html-has-lang': 'error',
+			'jsx-a11y/iframe-has-title': 'error',
+			'jsx-a11y/click-events-have-key-events': 'error',
+			'jsx-a11y/media-has-caption': 'error',
+			'jsx-a11y/anchor-is-valid': 'error',
+			'jsx-a11y/aria-role': 'error',
+			'jsx-a11y/aria-proptypes': 'error',
+			'jsx-a11y/autocomplete-valid': 'error',
+			'jsx-a11y/no-static-element-interactions': 'warn',
+			// Category burn-down tuning: mock type parameters stay a visible
+			// warning (not off); prefer-tag-over-role is a style preference the
+			// old Biome a11y set never had, so it stays off.
+			'vitest/require-mock-type-parameters': 'warn',
+			'jsx-a11y/prefer-tag-over-role': 'off',
+			// Automatic JSX runtime (tsconfig jsx: react-jsx): no React import needed.
+			'react/react-in-jsx-scope': 'off',
+			// Fixed at promotion time; keep as errors.
+			'no-unsafe-optional-chaining': 'error',
+			'no-unsafe-finally': 'error',
+			'no-control-regex': 'error',
+			// Repo convention is explicit vitest imports (globals are not
+			// enabled); these stylistic vitest rules contradict it or encode
+			// whitespace/assertion-shape preferences the suite never adopted.
+			'vitest/no-importing-vitest-globals': 'off',
+			'vitest/prefer-expect-assertions': 'off',
+			'vitest/require-test-timeout': 'off',
+			'vitest/padding-around-all': 'off',
+			'vitest/padding-around-expect-groups': 'off',
+			'vitest/prefer-strict-equal': 'off',
+			'vitest/prefer-to-be-truthy': 'off',
+			'vitest/prefer-to-be-falsy': 'off'
+		}
+	}
+}));

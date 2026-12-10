@@ -57,7 +57,12 @@ export function normalizeTableViewConfig<T extends string>(
 		defaultWidth?: (column: T) => number;
 		preserveFalseSmallRows?: boolean;
 	}
-): { columnOrder?: T[]; columnActiveConfig?: Record<string, boolean>; columnWidthConfig?: Record<string, number>; smallRows?: boolean } {
+): {
+	columnOrder?: T[];
+	columnActiveConfig?: Record<string, boolean>;
+	columnWidthConfig?: Record<string, number>;
+	smallRows?: boolean;
+} {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
 	const config = input as Record<string, unknown>;
 	const knownColumns = new Set<string>(columns);

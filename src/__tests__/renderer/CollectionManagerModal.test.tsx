@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { CollectionManagerModalType, CollectionViewType, MainColumnTitles, ModType, SessionMods } from '../../model';
 import CollectionManagerModal from '../../renderer/components/collections/CollectionManagerModal';
 import { createAppState, renderInAppRoot } from './test-utils';

@@ -37,7 +37,10 @@ const fileOperationSchema = Schema.Struct({
 	confirmedWhileGameRunning: Schema.optional(Schema.Boolean),
 	scanRequest: Schema.optional(scanSchema)
 });
-const workshopRequestSchema = Schema.Struct({ row: rowSchema, scanRequest: Schema.optional(scanSchema) });
+const workshopRequestSchema = Schema.Struct({
+	row: rowSchema,
+	scanRequest: Schema.optional(scanSchema)
+});
 
 export function parsePopulationScan(channel: ValidChannel, payload: unknown): PopulationPoolScanRequest {
 	return parseEffectIpcPayload(channel, scanSchema, payload);

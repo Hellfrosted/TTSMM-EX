@@ -6,7 +6,7 @@ const run = (command: string) => {
 	execSync(command, { stdio: 'inherit' });
 };
 
-run('node --import=tsx ./scripts/check-native-dep.ts');
+run('node --import=vite-plus/register ./scripts/check-native-dep.ts');
 
 if (process.env.TTSMM_SETUP_STEAMWORKS === '1') {
 	console.log(terminalStyle.cyan('Setting up native Steamworks dependencies.'));

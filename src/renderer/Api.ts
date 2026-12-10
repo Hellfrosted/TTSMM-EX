@@ -122,7 +122,13 @@ class API {
 		logParams?: { [loggerID: string]: NLogLevel },
 		extraParams?: string
 	): Promise<boolean> {
-		const command = createGameLaunchCommand({ extraParams, logParams, modList, pureVanilla, workshopID });
+		const command = createGameLaunchCommand({
+			extraParams,
+			logParams,
+			modList,
+			pureVanilla,
+			workshopID
+		});
 		return this.invokeElectron('launchGame', gameExec, command.workshopID, closeOnLaunch, command.args);
 	}
 

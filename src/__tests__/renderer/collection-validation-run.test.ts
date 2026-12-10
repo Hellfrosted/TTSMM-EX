@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import type { AppConfig, CollectionErrors, ModCollection } from '../../model';
 import { CollectionManagerModalType, ModErrorType, ModType, SessionMods } from '../../model';
 import {
@@ -121,7 +121,10 @@ describe('collection-validation-run', () => {
 		expect(
 			summarizeValidationIssues({
 				a: { invalidId: true, notSubscribed: true },
-				b: { missingDependencies: [{ UIDs: new Set(), modID: 'MissingMod' }], incompatibleMods: ['a'] },
+				b: {
+					missingDependencies: [{ UIDs: new Set(), modID: 'MissingMod' }],
+					incompatibleMods: ['a']
+				},
 				c: { notInstalled: true, needsUpdate: true, unknownWorkshopDependencies: true }
 			})
 		).toEqual({
@@ -137,8 +140,18 @@ describe('collection-validation-run', () => {
 	});
 
 	it('projects validation issue rows for presentation', () => {
-		const brokenMod = { uid: 'workshop:1', id: 'BrokenMod', name: 'Broken Mod', type: ModType.WORKSHOP };
-		const conflictingMod = { uid: 'workshop:2', id: 'ConflictingMod', name: 'Conflicting Mod', type: ModType.WORKSHOP };
+		const brokenMod = {
+			uid: 'workshop:1',
+			id: 'BrokenMod',
+			name: 'Broken Mod',
+			type: ModType.WORKSHOP
+		};
+		const conflictingMod = {
+			uid: 'workshop:2',
+			id: 'ConflictingMod',
+			name: 'Conflicting Mod',
+			type: ModType.WORKSHOP
+		};
 		const mods = new SessionMods('', [brokenMod, conflictingMod]);
 		mods.modIdToModDataMap.set(brokenMod.uid, brokenMod);
 		mods.modIdToModDataMap.set(conflictingMod.uid, conflictingMod);

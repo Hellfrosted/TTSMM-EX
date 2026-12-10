@@ -6,5 +6,7 @@ export const storedCollectionModsSchema = Schema.Array(Schema.String).check(Sche
 
 export const collectionModsSchema = Schema.Array(Schema.String).check(
 	Schema.isMaxLength(MAX_COLLECTION_MODS),
-	Schema.makeFilter((mods) => new Set(mods).size === mods.length, { expected: 'an array with unique mod IDs' })
+	Schema.makeFilter((mods) => new Set(mods).size === mods.length, {
+		expected: 'an array with unique mod IDs'
+	})
 );

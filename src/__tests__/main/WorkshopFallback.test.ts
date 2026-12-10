@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { TERRATECH_STEAM_APP_ID } from 'shared/terratech';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { getPublicSubscribedTechsProgram } from '../../main/population-pool-workshop-fallback';
 
 const publishedId = '42';

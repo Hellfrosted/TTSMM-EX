@@ -1,6 +1,6 @@
 /// <reference path="../types/global.d.ts" />
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { useGameLaunch } from '../../renderer/hooks/collections/useGameLaunch';
 import { createAppState } from './test-utils';
 
@@ -73,7 +73,12 @@ describe('useGameLaunch', () => {
 		const { result } = renderHook(() => useGameLaunch({ appState, openNotification: vi.fn() }));
 		await act(async () => {
 			const launch = result.current.launchMods([
-				{ uid: 'workshop:2571814511', id: 'ModManager', type: 'workshop', workshopID: BigInt(2571814511) }
+				{
+					uid: 'workshop:2571814511',
+					id: 'ModManager',
+					type: 'workshop',
+					workshopID: BigInt(2571814511)
+				}
 			]);
 			await vi.advanceTimersByTimeAsync(1000);
 			await launch;

@@ -187,7 +187,11 @@ const downloadBlockpediaPreviewImages = Effect.fnUntraced(function* (
 				break;
 			}
 			const imageResponse = yield* Effect.tryPromise({
-				try: () => fetchImpl(entry.imageUrl, { signal: AbortSignal.timeout(Math.min(15_000, remaining)), redirect: 'error' }),
+				try: () =>
+					fetchImpl(entry.imageUrl, {
+						signal: AbortSignal.timeout(Math.min(15_000, remaining)),
+						redirect: 'error'
+					}),
 				catch: (error) => toEffectOperationError('fetch Blockpedia preview image', error)
 			}).pipe(
 				Effect.catch((error) => {

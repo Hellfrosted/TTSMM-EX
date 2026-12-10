@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import fs from 'fs';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	createActiveCollectionTransition,
 	deleteActiveCollectionTransition,
@@ -30,7 +30,10 @@ describe('active collection transition', () => {
 		} finally {
 			listing.mockRestore();
 		}
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:keep'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:keep']
+		});
 	});
 
 	it('rolls back a created collection when activation config persistence fails', () => {
@@ -94,7 +97,10 @@ describe('active collection transition', () => {
 		);
 
 		expect(result.ok).toBe(true);
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:dirty'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:dirty']
+		});
 		if (result.ok) {
 			expect(result.activeCollection).toEqual({ name: 'alt', mods: ['local:alt'] });
 			expect(result.config.activeCollection).toBe('alt');
@@ -110,9 +116,16 @@ describe('active collection transition', () => {
 		});
 		try {
 			const result = Effect.runSync(
-				switchActiveCollectionTransition(tempDir, { config: createTestAppConfig({ activeCollection: 'default' }), name: 'alt' })
+				switchActiveCollectionTransition(tempDir, {
+					config: createTestAppConfig({ activeCollection: 'default' }),
+					name: 'alt'
+				})
 			);
-			expect(result).toMatchObject({ ok: false, code: 'collection-read-failed', message: 'Failed to read saved collections' });
+			expect(result).toMatchObject({
+				ok: false,
+				code: 'collection-read-failed',
+				message: 'Failed to read saved collections'
+			});
 			expect(fs.readFileSync(configPath, 'utf8')).toBe('original');
 		} finally {
 			spy.mockRestore();
@@ -128,7 +141,10 @@ describe('active collection transition', () => {
 		}) as typeof fs.readdirSync);
 		try {
 			const result = Effect.runSync(
-				createActiveCollectionTransition(tempDir, { config: createTestAppConfig(), collection: { name: 'fresh', mods: [] } })
+				createActiveCollectionTransition(tempDir, {
+					config: createTestAppConfig(),
+					collection: { name: 'fresh', mods: [] }
+				})
 			);
 			expect(result).toMatchObject({ ok: false, code: 'collection-read-failed' });
 			expect(fs.existsSync(path.join(tempDir, 'collections', 'fresh.json'))).toBe(false);
@@ -165,7 +181,10 @@ describe('active collection transition', () => {
 
 		expect(result.ok).toBe(true);
 		expect(readCollectionFile(tempDir, 'default')).toBeNull();
-		expect(readCollectionFile(tempDir, 'renamed')).toEqual({ name: 'renamed', mods: ['local:old'] });
+		expect(readCollectionFile(tempDir, 'renamed')).toEqual({
+			name: 'renamed',
+			mods: ['local:old']
+		});
 		if (result.ok) {
 			expect(result.config.activeCollection).toBe('renamed');
 		}
@@ -184,7 +203,10 @@ describe('active collection transition', () => {
 			ok: false,
 			code: 'config-write-failed'
 		});
-		expect(readCollectionFile(tempDir, 'renamed')).toEqual({ name: 'renamed', mods: ['local:old'] });
+		expect(readCollectionFile(tempDir, 'renamed')).toEqual({
+			name: 'renamed',
+			mods: ['local:old']
+		});
 		expect(readCollectionFile(tempDir, 'rolled-back')).toBeNull();
 		const configPath = path.join(tempDir, 'config.json');
 		expect(fs.statSync(configPath).isDirectory()).toBe(true);

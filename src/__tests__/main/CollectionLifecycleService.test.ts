@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import path from 'path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import {
 	createAndActivateCollection,
 	deleteActiveCollection,
@@ -23,7 +23,10 @@ describe('collection lifecycle service', () => {
 	it('rejects a stale draft before any lifecycle operation can modify another collection', () => {
 		writeTestCollection(tempDir, { name: 'default', mods: ['local:active'] });
 		writeTestCollection(tempDir, { name: 'other', mods: ['local:other'] });
-		const request = { config: createTestAppConfig(), dirtyCollection: { name: 'other', mods: ['local:stale'] } };
+		const request = {
+			config: createTestAppConfig(),
+			dirtyCollection: { name: 'other', mods: ['local:stale'] }
+		};
 		for (const result of [
 			Effect.runSync(createAndActivateCollection(tempDir, { ...request, name: 'new' })),
 			Effect.runSync(duplicateAndActivateCollection(tempDir, { ...request, name: 'copy' })),
@@ -33,7 +36,10 @@ describe('collection lifecycle service', () => {
 		]) {
 			expect(result).toMatchObject({ ok: false, code: 'dirty-collection-write-failed' });
 		}
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:active'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:active']
+		});
 		expect(readCollectionFile(tempDir, 'other')).toEqual({ name: 'other', mods: ['local:other'] });
 	});
 
@@ -71,7 +77,10 @@ describe('collection lifecycle service', () => {
 		expect(result.activeCollection).toEqual({ name: 'fresh', mods: ['local:new'] });
 		expect(result.collectionNames.sort()).toEqual(['default', 'fresh']);
 		expect(result.config.activeCollection).toBe('fresh');
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:dirty'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:dirty']
+		});
 		expect(readConfigFile(path.join(tempDir, 'config.json'), true)?.activeCollection).toBe('fresh');
 	});
 
@@ -130,6 +139,9 @@ describe('collection lifecycle service', () => {
 
 		expect(result.ok).toBe(true);
 		expect(readCollectionFile(tempDir, 'default')).toBeNull();
-		expect(readCollectionFile(tempDir, 'renamed')).toEqual({ name: 'renamed', mods: ['local:dirty'] });
+		expect(readCollectionFile(tempDir, 'renamed')).toEqual({
+			name: 'renamed',
+			mods: ['local:dirty']
+		});
 	});
 });

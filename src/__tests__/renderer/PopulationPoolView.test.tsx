@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { PopulationPoolView } from '../../renderer/views/PopulationPoolView';
 import { createTestConfig } from './test-utils';
 
@@ -33,7 +33,10 @@ describe('PopulationPoolView', () => {
 		await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
 		await act(async () => finishFirst(update.mock.calls[0][0]));
 		await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-		expect(update.mock.calls[1][0].viewConfigs.populationPool.columnActiveConfig).toMatchObject({ name: false, source: false });
+		expect(update.mock.calls[1][0].viewConfigs.populationPool.columnActiveConfig).toMatchObject({
+			name: false,
+			source: false
+		});
 	});
 	it('does not carry a failed setting into a queued write', async () => {
 		let failFirst!: (value: null) => void;
@@ -54,7 +57,9 @@ describe('PopulationPoolView', () => {
 		await waitFor(() => expect(failFirst).toBeDefined());
 		await act(async () => failFirst(null));
 		await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-		expect(update.mock.calls[1][0].viewConfigs.populationPool.columnActiveConfig).toEqual({ source: false });
+		expect(update.mock.calls[1][0].viewConfigs.populationPool.columnActiveConfig).toEqual({
+			source: false
+		});
 		await waitFor(() => expect(updateState).toHaveBeenLastCalledWith(expect.objectContaining({ config: update.mock.calls[1][0] })));
 	});
 	it('ignores an older scan that resolves after a newer one', async () => {
@@ -135,7 +140,9 @@ describe('PopulationPoolView', () => {
 		});
 		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState: vi.fn() }} />);
 		await screen.findByRole('heading', { name: 'Scout' });
-		fireEvent.change(screen.getByRole('searchbox', { name: /search/i }), { target: { value: 'no match' } });
+		fireEvent.change(screen.getByRole('searchbox', { name: /search/i }), {
+			target: { value: 'no match' }
+		});
 		expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
 	});
 	it('selects a population row using the keyboard', async () => {
@@ -152,9 +159,11 @@ describe('PopulationPoolView', () => {
 			canRestore: false,
 			canRequestWorkshopAdd: false
 		};
-		window.electron.scanPopulationPool = vi
-			.fn()
-			.mockResolvedValue({ rows: [row, { ...row, id: 'two', name: 'Tank' }], pathStatuses: [], warnings: [] });
+		window.electron.scanPopulationPool = vi.fn().mockResolvedValue({
+			rows: [row, { ...row, id: 'two', name: 'Tank' }],
+			pathStatuses: [],
+			warnings: []
+		});
 		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState: vi.fn() }} />);
 		const tank = await screen.findByRole('row', { name: /Tank/ });
 		fireEvent.keyDown(tank, { key: 'Enter' });
@@ -165,12 +174,18 @@ describe('PopulationPoolView', () => {
 	});
 
 	it('clears a saved column width when its input is emptied', async () => {
-		const config = createTestConfig({ viewConfigs: { populationPool: { columnWidthConfig: { name: 280, path: 400 } } } });
+		const config = createTestConfig({
+			viewConfigs: { populationPool: { columnWidthConfig: { name: 280, path: 400 } } }
+		});
 		render(<PopulationPoolView appState={{ config, updateState: vi.fn() }} />);
-		fireEvent.change(screen.getByRole('spinbutton', { name: 'Saved width for Name column' }), { target: { value: '' } });
+		fireEvent.change(screen.getByRole('spinbutton', { name: 'Saved width for Name column' }), {
+			target: { value: '' }
+		});
 		await waitFor(() =>
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
-				expect.objectContaining({ viewConfigs: { populationPool: { columnWidthConfig: { path: 400 } } } }),
+				expect.objectContaining({
+					viewConfigs: { populationPool: { columnWidthConfig: { path: 400 } } }
+				}),
 				expect.anything()
 			)
 		);
@@ -187,7 +202,9 @@ describe('PopulationPoolView', () => {
 		await waitFor(() =>
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
 				expect.objectContaining({
-					viewConfigs: expect.objectContaining({ populationPool: expect.objectContaining({ columnActiveConfig: { name: false } }) })
+					viewConfigs: expect.objectContaining({
+						populationPool: expect.objectContaining({ columnActiveConfig: { name: false } })
+					})
 				}),
 				expect.anything()
 			)

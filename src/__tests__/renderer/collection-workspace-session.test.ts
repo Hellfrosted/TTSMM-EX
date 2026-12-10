@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { type CollectionErrors, CollectionManagerModalType, type ModCollection, ModErrorType } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import {
@@ -175,7 +175,11 @@ describe('collection-workspace-session', () => {
 			validationResult: validationResult(activeCollection)
 		});
 
-		expect(getCollectionLaunchCommandState({ launchReadiness: missingValidationSession.launchReadiness })).toEqual({
+		expect(
+			getCollectionLaunchCommandState({
+				launchReadiness: missingValidationSession.launchReadiness
+			})
+		).toEqual({
 			disabled: false
 		});
 		expect(getCollectionLaunchCommandState({ launchReadiness: staleValidationSession.launchReadiness })).toEqual({
@@ -197,7 +201,12 @@ describe('collection-workspace-session', () => {
 			disabled: true,
 			reason: 'Already launching game'
 		});
-		expect(getCollectionLaunchCommandState({ launchReadiness: session.launchReadiness, modalOpen: true })).toEqual({
+		expect(
+			getCollectionLaunchCommandState({
+				launchReadiness: session.launchReadiness,
+				modalOpen: true
+			})
+		).toEqual({
 			disabled: true
 		});
 	});
@@ -395,7 +404,11 @@ describe('collection-workspace-session', () => {
 		]);
 
 		const failedTransition = reduceCollectionWorkspaceWorkflow(
-			createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationResult: validationResult(draft, false) }),
+			createCollectionWorkspaceWorkflowState({
+				config: DEFAULT_CONFIG,
+				draft,
+				validationResult: validationResult(draft, false)
+			}),
 			{
 				type: 'launch-requested'
 			}
@@ -425,7 +438,11 @@ describe('collection-workspace-session', () => {
 		]);
 
 		const cleanAnywayTransition = reduceCollectionWorkspaceWorkflow(
-			createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationResult: validationResult(draft, false) }),
+			createCollectionWorkspaceWorkflowState({
+				config: DEFAULT_CONFIG,
+				draft,
+				validationResult: validationResult(draft, false)
+			}),
 			{
 				type: 'launch-anyway-requested'
 			}
@@ -540,7 +557,12 @@ describe('collection-workspace-session', () => {
 		const draft = collection(['local:a']);
 		const validation = validationResult(draft);
 		const validatedTransition = reduceCollectionWorkspaceWorkflow(
-			createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationLaunchIfValid: true, validatingDraft: true }),
+			createCollectionWorkspaceWorkflowState({
+				config: DEFAULT_CONFIG,
+				draft,
+				validationLaunchIfValid: true,
+				validatingDraft: true
+			}),
 			{
 				type: 'validation-completed',
 				result: validation
@@ -592,7 +614,12 @@ describe('collection-workspace-session', () => {
 	it('does not let an older save cancel a newer pending launch', () => {
 		const draft = collection(['local:a']);
 		const pending = reduceCollectionWorkspaceWorkflow(
-			createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, draftGeneration: 4, hasUnsavedDraft: true }),
+			createCollectionWorkspaceWorkflowState({
+				config: DEFAULT_CONFIG,
+				draft,
+				draftGeneration: 4,
+				hasUnsavedDraft: true
+			}),
 			{ type: 'launch-anyway-requested' }
 		).state;
 		const result = reduceCollectionWorkspaceWorkflow(pending, {
@@ -619,7 +646,12 @@ describe('collection-workspace-session', () => {
 		const savedCollection = collection(['local:b']);
 		const validation = validationResult(draft);
 		const validatedTransition = reduceCollectionWorkspaceWorkflow(
-			createCollectionWorkspaceWorkflowState({ config: DEFAULT_CONFIG, draft, validationLaunchIfValid: true, validatingDraft: true }),
+			createCollectionWorkspaceWorkflowState({
+				config: DEFAULT_CONFIG,
+				draft,
+				validationLaunchIfValid: true,
+				validatingDraft: true
+			}),
 			{
 				type: 'validation-completed',
 				result: validation

@@ -110,19 +110,22 @@ function sweepStaleAtomicTempFiles(filepath: string) {
 }
 
 function fsyncParentDirectory(filepath: string) {
+	let fd: number;
 	try {
-		const fd = fs.openSync(path.dirname(filepath), 'r');
-		try {
-			fs.fsyncSync(fd);
-		} finally {
-			try {
-				fs.closeSync(fd);
-			} catch {
-				return;
-			}
-		}
+		fd = fs.openSync(path.dirname(filepath), 'r');
 	} catch {
 		return;
+	}
+	try {
+		fs.fsyncSync(fd);
+	} catch {
+		// Best-effort parent-directory fsync; failures are intentionally ignored.
+	} finally {
+		try {
+			fs.closeSync(fd);
+		} catch {
+			// Best-effort close; ignore failures.
+		}
 	}
 }
 

@@ -97,25 +97,8 @@ version = "4"
 features = ["derive"]
 
 [features]
-all = [
-    "type-tree-json",
-    "external-class-handle",
-    "external-class-handle-texture2d",
-]
+all = ["type-tree-json", "external-class-handle", "external-class-handle-texture2d"]
 default = []
-external-class-handle = [
-    "half",
-    "ordered-float",
-    "crc",
-]
-external-class-handle-texture2d = [
-    "image",
-    "texpresso",
-    "astc-decode",
-]
-type-tree-json = [
-    "tar",
-    "zstd",
-    "serde_json",
-    "serde",
-]
+external-class-handle = ["half", "ordered-float", "crc"]
+external-class-handle-texture2d = ["image", "texpresso", "astc-decode"]
+type-tree-json = ["tar", "zstd", "serde_json", "serde"]

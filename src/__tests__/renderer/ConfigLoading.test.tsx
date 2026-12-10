@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AppConfig, ModCollection } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import ConfigLoading from '../../renderer/components/loading/ConfigLoading';

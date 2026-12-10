@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { EResult } from '../../main/steamworks/types';
 import {
 	applyWorkshopDependencySnapshotResult,
@@ -88,7 +88,11 @@ describe('workshop dependency snapshots', () => {
 	it('ignores failed dependency details when resolving dependency names', async () => {
 		const getDetails = vi.fn(() =>
 			Effect.succeed([
-				createWorkshopDetails({ publishedFileId: BigInt(11), title: 'Unavailable Dependency', result: EResult.k_EResultFail }),
+				createWorkshopDetails({
+					publishedFileId: BigInt(11),
+					title: 'Unavailable Dependency',
+					result: EResult.k_EResultFail
+				}),
 				createWorkshopDetails({ publishedFileId: BigInt(22), title: 'NuterraSteam' })
 			])
 		);

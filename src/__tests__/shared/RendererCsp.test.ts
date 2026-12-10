@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { applyRendererContentSecurityPolicy, createRendererContentSecurityPolicy } from '../../shared/renderer-csp';
 
 function getDirective(policy: string, directiveName: string) {
