@@ -1,7 +1,6 @@
 import { type AppConfig, type ModCollection, type NotificationProps } from 'model';
-import type { AppStateUpdate } from 'model/AppState';
 import { startTransition } from 'react';
-import { applyAuthoritativeCollectionState, getAuthoritativeCollectionStateUpdate } from 'renderer/authoritative-collection-state';
+import { applyAuthoritativeCollectionState } from 'renderer/authoritative-collection-state';
 import type { CollectionWorkspaceAppState } from 'renderer/state/app-state';
 import type { CollectionLifecycleResult } from 'shared/collection-lifecycle';
 import { validateCollectionName } from 'shared/collection-name';
@@ -151,10 +150,6 @@ export function getCollectionLifecycleSuccessNotification(
 		case 'switch':
 			return undefined;
 	}
-}
-
-export function getCollectionLifecycleStateUpdate(result: CollectionLifecycleSuccessResult): AppStateUpdate {
-	return getAuthoritativeCollectionStateUpdate(result);
 }
 
 function invokeLifecycleCommand(

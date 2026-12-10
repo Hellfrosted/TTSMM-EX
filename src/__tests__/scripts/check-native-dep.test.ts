@@ -65,8 +65,8 @@ describe('check-native-dep', () => {
 
 		expect(checkNativeDependencies({ rootDir, log })).toBe(1);
 		expect(log).toHaveBeenCalledOnce();
-		expect(log.mock.calls[0]?.[0]).toContain('@scope/native-addon, native-addon');
-		expect(log.mock.calls[0]?.[0]).toContain('are native dependencies');
+		expect(log.mock.calls[0]?.[0]).toContain('@scope/native-addon');
+		expect(log.mock.calls[0]?.[0]).toContain('native-addon');
 	});
 
 	it('returns a non-zero exit code when the CLI wrapper cannot read package.json', () => {

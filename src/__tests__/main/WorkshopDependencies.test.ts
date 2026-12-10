@@ -12,28 +12,6 @@ import {
 import { createWorkshopDetails } from './test-utils';
 
 describe('workshop dependency snapshots', () => {
-	it('creates a known dependency snapshot from Steamworks children', () => {
-		const dependencyNames = new Map([[BigInt(11), 'Harmony (2.2.2)']]);
-
-		expect(
-			createWorkshopDependencySnapshot(
-				createWorkshopDetails({
-					publishedFileId: BigInt(77),
-					title: 'Parent',
-					children: [BigInt(11), BigInt(22)]
-				}),
-				dependencyNames,
-				new Date('2026-05-03T12:00:00Z').getTime()
-			)
-		).toEqual({
-			steamDependencies: [BigInt(11), BigInt(22)],
-			steamDependencyNames: {
-				'11': 'Harmony (2.2.2)'
-			},
-			steamDependenciesFetchedAt: new Date('2026-05-03T12:00:00Z').getTime()
-		});
-	});
-
 	it('keeps missing Steamworks children as an unknown dependency snapshot', () => {
 		expect(
 			createWorkshopDependencySnapshot(

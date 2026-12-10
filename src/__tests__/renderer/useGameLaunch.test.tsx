@@ -52,7 +52,6 @@ describe('useGameLaunch', () => {
 			await launch;
 		});
 		expect(result.current.effectiveGameRunning).toBe(false);
-		expect(appState.updateState).not.toHaveBeenCalledWith({ launchingGame: false });
 		expect(openNotification).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('did not start') }), 'error');
 		vi.mocked(window.electron.isGameRunning).mockResolvedValue(true);
 		await act(async () => {

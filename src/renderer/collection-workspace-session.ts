@@ -20,12 +20,7 @@ export type {
 	CollectionWorkspaceSession,
 	CollectionWorkspaceValidationResult
 } from './collection-workspace-session-policy';
-export {
-	createCollectionWorkspaceSession,
-	createCollectionWorkspaceValidationResult,
-	getCollectionValidationCompletionDecision,
-	getCollectionValidationPersistenceDecision
-} from './collection-workspace-session-policy';
+export { createCollectionWorkspaceSession, createCollectionWorkspaceValidationResult } from './collection-workspace-session-policy';
 
 interface CollectionDraftEditWorkflowDecision {
 	shouldCancelValidation: boolean;
@@ -337,10 +332,7 @@ export function setCollectionDraftModSubset(input: {
 	};
 }
 
-export function getLoadedModsValidationDecision(input: {
-	hasValidatedLoadedMods: boolean;
-	loadingMods?: boolean;
-}): LoadedModsValidationDecision {
+function getLoadedModsValidationDecision(input: { hasValidatedLoadedMods: boolean; loadingMods?: boolean }): LoadedModsValidationDecision {
 	if (input.loadingMods) {
 		return {
 			nextHasValidatedLoadedMods: false,

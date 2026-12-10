@@ -143,11 +143,9 @@ export class WorkshopInventoryExpansion {
 		return [...this.unresolvedWorkshopItems];
 	}
 
-	createScanOutcome(stats: WorkshopInventoryScanOutcome['stats']): WorkshopInventoryScanOutcome {
+	createScanOutcome(): WorkshopInventoryScanOutcome {
 		return {
-			mods: this.getWorkshopMods(),
-			stats,
-			unresolvedWorkshopItems: this.getUnresolvedWorkshopItems()
+			mods: this.getWorkshopMods()
 		};
 	}
 

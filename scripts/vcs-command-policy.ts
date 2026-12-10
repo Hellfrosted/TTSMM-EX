@@ -12,9 +12,9 @@ import { isExecutedDirectly } from './lib/is-main';
 
 const VCS_COMMAND = /(?:^|[\s;&|()])(?:[^\s;&|()]*\/)?(?:git|jj)(?=$|[\s;&|()])/mu;
 
-export const NONINTERACTIVE_VCS_ENV = 'export GIT_EDITOR=: GIT_SEQUENCE_EDITOR=: GIT_MERGE_AUTOEDIT=no JJ_EDITOR=:;\n';
+const NONINTERACTIVE_VCS_ENV = 'export GIT_EDITOR=: GIT_SEQUENCE_EDITOR=: GIT_MERGE_AUTOEDIT=no JJ_EDITOR=:;\n';
 
-export const HOOK_BYPASS_REASON =
+const HOOK_BYPASS_REASON =
 	'Blocked hook bypass: this command skips or disables the Git hooks. The hooks run `pnpm run check:staged`, the fence every commit must pass. Fix: drop the bypass (`--no-verify`, `git commit -n`, `HUSKY=0`, `core.hooksPath`, or an edit under `.husky/` or `.git/hooks/`), read the hook output, and fix the failure. Ask the owner before changing the hooks.';
 
 const SEGMENT_BREAKS = new Set([';', '&', '|', '(', ')', '`', '\n']);

@@ -45,15 +45,24 @@ describe('SettingsView', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Remove logger override 1' }));
 		await waitFor(() => expect(screen.getByDisplayValue('Second')).toBe(secondInput));
 	});
-	it('toggles close-on-launch through the shared switch control', () => {
-		renderSettingsView();
+	it('saves close-on-launch through the settings form', async () => {
+		const { container } = renderSettingsView({ madeConfigEdits: true });
 
 		const closeOnLaunchSwitch = screen.getByRole('checkbox', { name: 'Close the app after launching TerraTech' });
 		expect(closeOnLaunchSwitch).not.toBeChecked();
 
 		fireEvent.click(closeOnLaunchSwitch);
-
 		expect(closeOnLaunchSwitch).toBeChecked();
+		fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+
+		await waitFor(() => {
+			expect(window.electron.updateConfig).toHaveBeenCalledWith(
+				expect.objectContaining({
+					closeOnLaunch: true
+				}),
+				expect.anything()
+			);
+		});
 	});
 
 	it('saves NuterraSteam compatibility edits through the settings form', async () => {

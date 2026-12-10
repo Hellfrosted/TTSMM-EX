@@ -5,7 +5,6 @@ import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import {
 	createCollectionLifecycleCommandRunner,
 	getCollectionLifecycleFailureNotification,
-	getCollectionLifecycleStateUpdate,
 	getCollectionLifecycleSuccessNotification
 } from '../../renderer/collection-lifecycle-command-runner';
 
@@ -181,7 +180,6 @@ describe('collection-lifecycle-command-runner', () => {
 		await harness.runner.run({ kind: 'switch', name: 'alt' });
 
 		expect(onLifecycleResultApplied).toHaveBeenCalledOnce();
-		expect(harness.setMadeEdits).not.toHaveBeenCalled();
 		expect(harness.resetValidationState).toHaveBeenCalled();
 	});
 
@@ -267,14 +265,7 @@ describe('collection-lifecycle-command-runner', () => {
 
 	it('keeps notification and state mapping policy outside the hook', () => {
 		const activeCollection = { name: 'fresh', mods: [] };
-		const result = lifecycleSuccess(DEFAULT_CONFIG, activeCollection, [activeCollection]);
 
-		expect(getCollectionLifecycleStateUpdate(result)).toEqual({
-			allCollections: new Map([['fresh', activeCollection]]),
-			allCollectionNames: new Set(['fresh']),
-			activeCollection,
-			config: expect.objectContaining({ activeCollection: 'fresh' })
-		});
 		expect(
 			getCollectionLifecycleSuccessNotification(
 				{ kind: 'duplicate', name: 'fresh copy', sourceName: 'fresh' },

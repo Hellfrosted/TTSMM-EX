@@ -8,18 +8,28 @@ import {
 	type PopulationPoolViewConfig
 } from '../../model';
 import { blockLookupColumnsToConfig, getConfiguredBlockLookupColumns } from '../../renderer/block-lookup-column-config';
+import type { BlockLookupColumnConfig } from '../../renderer/block-lookup-column-definitions';
 import {
 	createBlockLookupTableOptionsDraft,
 	getBlockLookupDraftColumnStates,
 	setBlockLookupDraftColumnVisibility,
 	setBlockLookupDraftColumnWidth
 } from '../../renderer/block-lookup-draft-config';
-import { canSetMainColumnVisibility } from '../../renderer/main-column-visibility';
 import { moveMainCollectionColumn } from '../../renderer/main-view-config-columns';
 import { setMainCollectionDetailsOverlaySize } from '../../renderer/main-view-config-size';
 import { normalizeBlockLookupViewConfig } from '../../shared/block-lookup-view-config';
 import { normalizeMainCollectionConfig } from '../../shared/main-collection-view-config';
 import { normalizePopulationPoolViewConfig } from '../../shared/population-pool-view-config';
+
+function createDefaultBlockLookupColumns(): BlockLookupColumnConfig[] {
+	return [
+		{ key: 'preview', title: BlockLookupColumnTitles.PREVIEW, visible: true, defaultWidth: 92, minWidth: 76 },
+		{ key: 'blockName', title: BlockLookupColumnTitles.BLOCK, visible: true, defaultWidth: 200, minWidth: 96 },
+		{ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND, visible: true, defaultWidth: 320, minWidth: 140 },
+		{ key: 'internalName', title: BlockLookupColumnTitles.INTERNAL_NAME, visible: true, defaultWidth: 220, minWidth: 136 },
+		{ key: 'modTitle', title: BlockLookupColumnTitles.MOD, visible: true, defaultWidth: 176, minWidth: 96 }
+	];
+}
 
 describe('view-config-persistence', () => {
 	it('normalizes main collection config by dropping unknown columns and clamping widths', () => {
@@ -68,9 +78,6 @@ describe('view-config-persistence', () => {
 				[MainColumnTitles.TAGS]: false
 			}
 		});
-
-		expect(canSetMainColumnVisibility(MainColumnTitles.ID, false, { [MainColumnTitles.NAME]: false })).toBe(false);
-		expect(canSetMainColumnVisibility(MainColumnTitles.NAME, false, { [MainColumnTitles.ID]: false })).toBe(false);
 	});
 
 	it('updates and clears main collection details overlay sizes', () => {
@@ -215,13 +222,11 @@ describe('view-config-persistence', () => {
 	});
 
 	it('omits default block lookup config fields', () => {
-		const columns = getConfiguredBlockLookupColumns();
-
-		expect(blockLookupColumnsToConfig(columns)).toEqual({});
+		expect(blockLookupColumnsToConfig(createDefaultBlockLookupColumns())).toEqual({});
 	});
 
 	it('omits default-equivalent block lookup widths', () => {
-		const columns = getConfiguredBlockLookupColumns().map((column) => ({
+		const columns = createDefaultBlockLookupColumns().map((column) => ({
 			...column,
 			width: column.defaultWidth
 		}));

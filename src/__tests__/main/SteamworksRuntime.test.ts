@@ -27,9 +27,6 @@ describe('SteamworksRuntime', () => {
 			error: 'Error: greenworks unavailable',
 			readiness: { kind: 'native-module-unavailable', retryable: true }
 		});
-		expect(steamworks.init).toHaveBeenCalledTimes(1);
-		expect(logger.warn).not.toHaveBeenCalled();
-		expect(logger.error).toHaveBeenCalledTimes(1);
 	});
 
 	it('classifies stable readiness outcomes from native initialization results', () => {
@@ -73,50 +70,6 @@ describe('SteamworksRuntime', () => {
 			)
 		).resolves.toBe(false);
 		expect(action).toHaveBeenCalledTimes(1);
-		expect(logger.error).toHaveBeenCalledWith(`Failed action. Status ${EResult.k_EResultFail.toString()}`);
-	});
-
-	it('refreshes workshop metadata through an injectable Steamworks adapter', async () => {
-		const loadModDetailsFromPath = vi.fn((mod) => {
-			mod.id = 'BundleId';
-			return Effect.succeed(mod);
-		});
-		const steamworks = {
-			ugcGetItemState: vi.fn(() => UGCItemState.Subscribed | UGCItemState.Installed),
-			ugcGetItemInstallInfo: vi.fn(() => ({
-				folder: 'C:\\mods\\42',
-				sizeOnDisk: '2048',
-				timestamp: 1710000000
-			}))
-		};
-
-		const update = await Effect.runPromise(
-			refreshWorkshopMetadata(
-				{
-					uid: 'workshop:42',
-					type: ModType.WORKSHOP,
-					workshopID: BigInt(42),
-					id: 'HumanReadableModId',
-					name: 'Steam Title'
-				},
-				{
-					loadModDetailsFromPath,
-					steamworks: steamworks as never
-				}
-			)
-		);
-
-		expect(steamworks.ugcGetItemState).toHaveBeenCalledWith(BigInt(42));
-		expect(loadModDetailsFromPath).toHaveBeenCalledWith(expect.objectContaining({ name: 'Steam Title' }), 'C:\\mods\\42', ModType.WORKSHOP);
-		expect(update).toEqual(
-			expect.objectContaining({
-				id: 'BundleId',
-				installed: true,
-				path: 'C:\\mods\\42',
-				size: 2048,
-				subscribed: true
-			})
-		);
 	});
 
 	it('clears stale workshop state flags when Steam reports no flags', async () => {

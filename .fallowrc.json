@@ -10,8 +10,7 @@
 		"src/__tests__/**/*.{ts,tsx}",
 		"src/renderer/index.html",
 		"src/renderer/index.tsx",
-		"src/renderer/App.tailwind.css",
-		"test-support/**/*.ts"
+		"src/renderer/App.tailwind.css"
 	],
 	"ignorePatterns": [
 		"release/app/**",

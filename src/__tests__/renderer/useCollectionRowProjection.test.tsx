@@ -80,16 +80,4 @@ describe('useCollectionRowProjection', () => {
 			expect(result.current.filteredRows?.map((row) => row.uid)).toEqual(['local:utility', 'local:extra']);
 		});
 	});
-
-	it('keeps the row projection empty when recalculating without a query', async () => {
-		const { result } = renderHook(() => useCollectionRowProjection({ mods: createMods() }));
-
-		act(() => {
-			result.current.recalculateModData();
-		});
-
-		await waitFor(() => {
-			expect(result.current.filteredRows).toBeUndefined();
-		});
-	});
 });

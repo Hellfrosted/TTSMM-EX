@@ -39,7 +39,6 @@ describe('collection-content-save', () => {
 				pureSave: true,
 				writeAccepted: true
 			});
-			expect(outcome).not.toHaveProperty('nextHasUnsavedDraft');
 			expect(outcome.writeAccepted).toBe(true);
 			expect(outcome.notification).toBeUndefined();
 		})

@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ModType, SessionMods, setupDescriptors } from '../../model';
 import {
 	collectBlockLookupModSources,
-	createBlockLookupBootstrapCacheProjection,
-	createBlockLookupBootstrapState,
-	createBlockLookupBuildIndexState,
 	createBlockLookupBuildRequest,
-	createBlockLookupSearchRequest,
-	createBlockLookupSettingsSaveState,
 	createBlockLookupWorkspaceSessionState,
 	filterBlockLookupRowsByMods,
 	formatBlockLookupIndexStatus,
@@ -90,12 +85,6 @@ describe('block-lookup-workspace', () => {
 		});
 	});
 
-	it('creates search requests without owning result caps', () => {
-		expect(createBlockLookupSearchRequest('')).toEqual({ query: '' });
-		expect(createBlockLookupSearchRequest('  ')).toEqual({ query: '  ' });
-		expect(createBlockLookupSearchRequest('cab')).toEqual({ query: 'cab' });
-	});
-
 	it('filters block lookup rows and creates contiguous row ranges', () => {
 		const rows = [blockRecord(1, { modTitle: 'Core' }), blockRecord(2, { modTitle: 'Beta' }), blockRecord(3, { modTitle: 'Core' })];
 		const rowKeys = rows.map((record) => getBlockLookupRecordKey(record));
@@ -105,30 +94,6 @@ describe('block-lookup-workspace', () => {
 		expect(filterBlockLookupRowsByMods(rows, [])).toBe(rows);
 		expect(getBlockLookupRowRange(rowKeys, rowKeys[0], rowKeys[2])).toEqual(rowKeys);
 		expect(getBlockLookupRowRange(rowKeys, 'missing', rowKeys[1])).toEqual([rowKeys[1]]);
-	});
-
-	it('creates block lookup settings transitions from bootstrap, save, and build results', () => {
-		const stats = TEST_STATS;
-		const settings = TEST_SETTINGS;
-
-		expect(createBlockLookupBootstrapState(settings, stats)).toEqual({
-			renderedPreviewsEnabled: false,
-			settings,
-			stats,
-			workshopRoot: '/workshop'
-		});
-		expect(createBlockLookupSettingsSaveState(SAVED_SETTINGS, stats)).toEqual({
-			renderedPreviewsEnabled: false,
-			settings: SAVED_SETTINGS,
-			stats,
-			workshopRoot: '/saved'
-		});
-		expect(createBlockLookupBuildIndexState({ stats }, settings)).toEqual({
-			renderedPreviewsEnabled: false,
-			settings,
-			stats,
-			workshopRoot: '/workshop'
-		});
 	});
 
 	it('reduces block lookup workspace session events', () => {
@@ -268,29 +233,6 @@ describe('block-lookup-workspace', () => {
 		expect(reduceBlockLookupWorkspaceSession(completedState, { type: 'build-index-progressed', progress: lateProgress })).toBe(
 			completedState
 		);
-	});
-
-	it('projects bootstrap cache data from workspace session state', () => {
-		const stats = TEST_STATS;
-		const initialState = createBlockLookupWorkspaceSessionState();
-		const bootstrappedState = reduceBlockLookupWorkspaceSession(initialState, {
-			type: 'bootstrap-loaded',
-			settings: TEST_SETTINGS,
-			stats
-		});
-		const savedState = reduceBlockLookupWorkspaceSession(bootstrappedState, {
-			type: 'settings-saved',
-			settings: SAVED_SETTINGS
-		});
-		const builtState = reduceBlockLookupWorkspaceSession(savedState, {
-			type: 'build-index-completed',
-			forceRebuild: false,
-			result: { stats: { ...stats, blocks: 4 } }
-		});
-
-		expect(createBlockLookupBootstrapCacheProjection(bootstrappedState)).toEqual([TEST_SETTINGS, stats]);
-		expect(createBlockLookupBootstrapCacheProjection(savedState)).toEqual([SAVED_SETTINGS, stats]);
-		expect(createBlockLookupBootstrapCacheProjection(builtState)).toEqual([SAVED_SETTINGS, { ...stats, blocks: 4 }]);
 	});
 
 	it('retains the selected block lookup row across refreshed search results', () => {

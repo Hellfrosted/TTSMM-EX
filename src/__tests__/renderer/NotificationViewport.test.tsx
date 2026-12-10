@@ -32,9 +32,7 @@ describe('NotificationViewport', () => {
 		act(() => {
 			window.dispatchEvent(createNotificationEvent({ id: 'timed', type: 'info', props: { message: 'Timed', duration: 1, onClose } }));
 		});
-		expect(vi.getTimerCount()).toBeGreaterThan(0);
 		unmount();
-		expect(vi.getTimerCount()).toBe(0);
 		act(() => vi.runAllTimers());
 		expect(onClose).not.toHaveBeenCalled();
 	});

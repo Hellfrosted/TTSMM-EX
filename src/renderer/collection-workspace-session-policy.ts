@@ -7,9 +7,6 @@ import {
 	type LaunchReadiness
 } from './collection-workspace-runtime';
 
-type CollectionValidationCompletionAction = 'discard-stale-result' | 'persist-current-draft' | 'record-failed-result';
-type CollectionValidationPersistenceAction = 'discard-stale-result' | 'record-and-launch-current-draft' | 'record-current-result';
-
 export interface CollectionWorkspaceValidationResult {
 	draftKey: string;
 	inventoryRevision?: number;
@@ -45,20 +42,6 @@ export interface CollectionWorkspaceSession {
 	validationResult?: CollectionWorkspaceValidationResult;
 	validationStatus: CollectionValidationStatus;
 	validatingDraft: boolean;
-}
-
-type CollectionValidationCompletionDecision =
-	| {
-			action: 'discard-stale-result';
-	  }
-	| {
-			action: Exclude<CollectionValidationCompletionAction, 'discard-stale-result'>;
-			validationResult: CollectionWorkspaceValidationResult;
-	  };
-
-interface CollectionValidationPersistenceDecision {
-	action: CollectionValidationPersistenceAction;
-	launchCollection?: ModCollection;
 }
 
 function getValidationStatus(input: {
@@ -149,70 +132,5 @@ export function createCollectionWorkspaceSession(input: CollectionWorkspaceSessi
 		validationResult: input.validationResult,
 		validationStatus,
 		validatingDraft: !!input.validatingDraft
-	};
-}
-
-export function getCollectionValidationCompletionDecision(input: {
-	activeCollection?: ModCollection;
-	config: AppConfig;
-	validationResult?: CollectionWorkspaceValidationResult;
-}): CollectionValidationCompletionDecision {
-	if (!input.validationResult) {
-		return {
-			action: 'discard-stale-result'
-		};
-	}
-
-	const session = createCollectionWorkspaceSession({
-		activeCollection: input.activeCollection,
-		config: input.config,
-		hasUnsavedDraft: false,
-		validationResult: input.validationResult
-	});
-	if (session.validationStatus === 'stale') {
-		return {
-			action: 'discard-stale-result'
-		};
-	}
-
-	return {
-		action: input.validationResult.success ? 'persist-current-draft' : 'record-failed-result',
-		validationResult: input.validationResult
-	};
-}
-
-export function getCollectionValidationPersistenceDecision(input: {
-	activeCollection?: ModCollection;
-	config: AppConfig;
-	launchIfValid: boolean;
-	validationResult?: CollectionWorkspaceValidationResult;
-}): CollectionValidationPersistenceDecision {
-	if (!input.validationResult) {
-		return {
-			action: 'discard-stale-result'
-		};
-	}
-
-	const session = createCollectionWorkspaceSession({
-		activeCollection: input.activeCollection,
-		config: input.config,
-		hasUnsavedDraft: false,
-		validationResult: input.validationResult
-	});
-	if (session.validationStatus === 'stale') {
-		return {
-			action: 'discard-stale-result'
-		};
-	}
-
-	if (input.launchIfValid && session.launchReadiness.ready && input.activeCollection) {
-		return {
-			action: 'record-and-launch-current-draft',
-			launchCollection: cloneCollection(input.activeCollection)
-		};
-	}
-
-	return {
-		action: 'record-current-result'
 	};
 }

@@ -45,15 +45,6 @@ it('fsyncs the temp file before renaming it into place', () => {
 	expect(fsyncSpy.mock.invocationCallOrder[0]).toBeLessThan(renameSpy.mock.invocationCallOrder[0]!);
 });
 
-it('makes no unlinkSync calls on the happy path when no stale temp siblings exist', () => {
-	const dir = createDirectory();
-	const file = path.join(dir, 'config.json');
-	const unlinkSpy = vi.spyOn(fs, 'unlinkSync');
-	Effect.runSync(writeUtf8FileAtomicEffect(file, 'new'));
-	expect(fs.readFileSync(file, 'utf8')).toBe('new');
-	expect(unlinkSpy).not.toHaveBeenCalled();
-});
-
 it('sweeps orphaned temp siblings for the target file only', () => {
 	const dir = createDirectory();
 	const file = path.join(dir, 'config.json');

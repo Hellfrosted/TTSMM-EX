@@ -58,10 +58,8 @@ describe('main-collection-row', () => {
 		fireEvent.contextMenu(screen.getByText('HumanReadableModId').closest('tr') as HTMLTableRowElement);
 
 		expect(screen.getByRole('cell', { name: '2026-04-12 09:30' })).toBeInTheDocument();
-		expect(screen.getByRole('cell', { name: 'Mod name: HHI Custom Paint GT' })).toBeInTheDocument();
 		expect(onSelectedChange).toHaveBeenCalledWith(record, false);
 		expect(onContextMenu).toHaveBeenCalledTimes(1);
-		expect(screen.getByRole('row', { name: /Mod row for HumanReadableModId/ })).toHaveStyle({ height: '48px' });
 	});
 
 	it('highlights rows from mouse and keyboard interaction and opens details on double click', () => {

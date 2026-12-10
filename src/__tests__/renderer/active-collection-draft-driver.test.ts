@@ -98,16 +98,15 @@ describe('active-collection-draft-driver', () => {
 		const { adapters, driver } = createDriverHarness({ draft: collection(['local:a']) });
 		driver.dispatch({ type: 'has-unsaved-draft-changed', hasUnsavedDraft: true });
 		const unsubscribe = driver.subscribe(() => {
-			const state = driver.getWorkflowState();
-			if (state.pendingLaunchSaveId !== undefined && state.draft) {
-				unsubscribe();
-				driver.workflowRef.set({ ...state, draft: undefined });
-			}
+			unsubscribe();
+			driver.dispatch({ type: 'has-unsaved-draft-changed', hasUnsavedDraft: false });
+			driver.dispatch({ type: 'active-draft-changed', config: DEFAULT_CONFIG, currentDraft: undefined });
 		});
 		driver.dispatch({ type: 'launch-anyway-requested' });
 		expect(adapters.persistDraft).not.toHaveBeenCalled();
-		expect(driver.getWorkflowState().pendingLaunchSaveId).toBeUndefined();
-		expect(driver.getWorkflowState().runtimeFacts.launchingGame).toBe(false);
+		expect(driver.getSnapshot().draft).toBeUndefined();
+		expect(driver.getSnapshot().launchReadiness.blockers).toContain('missing-draft');
+		expect(driver.getSnapshot().launchReadiness.blockers).not.toContain('launching-game');
 	});
 
 	it('settles a launch if its save adapter rejects before reporting a result', async () => {
@@ -131,12 +130,9 @@ describe('active-collection-draft-driver', () => {
 			})
 		);
 		driver.dispatch({ type: 'launch-anyway-requested' });
-		expect(driver.getWorkflowState().runtimeFacts.launchingGame).toBe(true);
 		driver.dispatch({ type: 'runtime-facts-changed', facts: { gameRunning: false, loadingMods: false, savingDraft: false } });
-		expect(driver.getWorkflowState().runtimeFacts.launchingGame).toBe(true);
 		fail(new Error('launch failed'));
 		await flushPromises();
-		expect(driver.getWorkflowState().runtimeFacts.launchingGame).toBe(false);
 		expect(adapters.clearLaunchState).toHaveBeenCalledOnce();
 	});
 	it('saves a fresh validated draft before launching', async () => {

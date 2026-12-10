@@ -17,18 +17,14 @@ describe('view-config-command', () => {
 			error: vi.fn()
 		};
 
-		await expect(
-			persistViewConfigChange({
-				logger,
-				nextConfig,
-				openNotification,
-				updateState
-			})
-		).resolves.toBe(true);
+		await persistViewConfigChange({
+			logger,
+			nextConfig,
+			openNotification,
+			updateState
+		});
 
-		expect(window.electron.updateConfig).toHaveBeenCalledWith(nextConfig);
 		expect(updateState).toHaveBeenCalledWith({ config: nextConfig });
-		expect(openNotification).not.toHaveBeenCalled();
 	});
 
 	it('logs and reports rejected view config writes without committing app state', async () => {

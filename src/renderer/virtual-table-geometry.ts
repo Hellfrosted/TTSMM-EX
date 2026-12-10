@@ -6,7 +6,7 @@ export interface VirtualTableColumnWidthLike {
 export const VIRTUAL_TABLE_OVERSCAN = 8;
 export const MAIN_COLLECTION_VIRTUAL_ROW_HEIGHT = 48;
 export const BLOCK_LOOKUP_VIRTUAL_ROW_HEIGHT = 44;
-export const COMPACT_VIRTUAL_ROW_HEIGHT = 34;
+const COMPACT_VIRTUAL_ROW_HEIGHT = 34;
 
 interface VirtualTableRowHeightOptions {
 	compact?: boolean;

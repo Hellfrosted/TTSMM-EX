@@ -90,18 +90,17 @@ function collectRelativeRendererStateImports() {
 	return violations;
 }
 
-type LayerTier = 'main' | 'renderer' | 'shared' | 'model' | 'util' | 'scripts' | 'test-support';
+type LayerTier = 'main' | 'renderer' | 'shared' | 'model' | 'util' | 'scripts';
 type ImportTarget = LayerTier | 'src' | 'electron' | 'node' | 'react' | 'external';
 
-const layerTierList: LayerTier[] = ['main', 'renderer', 'shared', 'model', 'util', 'scripts', 'test-support'];
+const layerTierList: LayerTier[] = ['main', 'renderer', 'shared', 'model', 'util', 'scripts'];
 const layerRoots: Record<LayerTier, string> = {
 	main: path.join(root, 'src', 'main'),
 	renderer: path.join(root, 'src', 'renderer'),
 	shared: path.join(root, 'src', 'shared'),
 	model: path.join(root, 'src', 'model'),
 	util: path.join(root, 'src', 'util'),
-	scripts: path.join(root, 'scripts'),
-	'test-support': path.join(root, 'test-support')
+	scripts: path.join(root, 'scripts')
 };
 const allowedInternalTargets: Record<LayerTier, ReadonlySet<ImportTarget>> = {
 	main: new Set(['main', 'model', 'shared']),
@@ -109,8 +108,7 @@ const allowedInternalTargets: Record<LayerTier, ReadonlySet<ImportTarget>> = {
 	shared: new Set(['shared', 'model']),
 	model: new Set(['model', 'shared']),
 	util: new Set(['util', 'shared']),
-	scripts: new Set(['scripts', 'shared']),
-	'test-support': new Set(['test-support'])
+	scripts: new Set(['scripts', 'shared'])
 };
 // Narrow exception for the Rat Stack CLI projection spike: scripts/help.ts is a
 // read-only block-lookup search/stats projection and may import exactly these
@@ -229,10 +227,6 @@ function getTierForPath(filePath: string): ImportTarget {
 	return 'external';
 }
 
-function isLayerTier(target: ImportTarget): target is LayerTier {
-	return target in layerRoots;
-}
-
 function resolveAliasSpecifier(specifier: string): string | undefined {
 	if (specifier === 'model') {
 		return path.join(root, 'src', 'model', 'index.ts');
@@ -252,7 +246,7 @@ function resolveAliasSpecifier(specifier: string): string | undefined {
 	return undefined;
 }
 
-const ROOT_PREFIXED_SPECIFIERS = ['src/', 'scripts/', 'test-support/'] as const;
+const ROOT_PREFIXED_SPECIFIERS = ['src/', 'scripts/'] as const;
 
 function isRelativeSpecifier(specifier: string): boolean {
 	return ['./', '../'].some((prefix) => specifier.startsWith(prefix)) || specifier === '.' || specifier === '..';
@@ -298,7 +292,7 @@ function getImportTarget(importerFilePath: string, specifierText: string): Impor
 	return getPathImportTarget(importerFilePath, specifierText, specifier) ?? getPackageImportTarget(specifier);
 }
 
-const electronForbiddenTiers: ReadonlySet<LayerTier> = new Set(['renderer', 'shared', 'model', 'util', 'test-support']);
+const electronForbiddenTiers: ReadonlySet<LayerTier> = new Set(['renderer', 'shared', 'model', 'util']);
 const nodeForbiddenTiers: ReadonlySet<LayerTier> = new Set(['renderer', 'shared', 'model', 'util']);
 
 function getForbiddenPackageImport(importerTier: LayerTier, target: ImportTarget, isTypeOnly: boolean): boolean | undefined {
@@ -329,22 +323,6 @@ function isForbiddenLayerImport(
 	}
 	const packageResult = getForbiddenPackageImport(importerTier, target, isTypeOnly);
 	return packageResult ?? !allowedInternalTargets[importerTier].has(target);
-}
-
-interface ClassifiedImport {
-	importerTier: ImportTarget;
-	target: ImportTarget;
-	forbidden: boolean;
-}
-
-function classifyLayerImport(importerFilePath: string, specifier: string, isTypeOnly = false): ClassifiedImport {
-	const importerTier = getTierForPath(importerFilePath);
-	const target = getImportTarget(importerFilePath, specifier);
-	return {
-		importerTier,
-		target,
-		forbidden: isLayerTier(importerTier) && isForbiddenLayerImport(importerTier, target, isTypeOnly, importerFilePath, specifier)
-	};
 }
 
 function collectLayerViolations(importerTier: LayerTier): string[] {
@@ -401,101 +379,7 @@ describe('layer boundary imports', () => {
 		expect(collectLayerViolations('util')).toEqual([]);
 	});
 
-	it('scripts does not import main (outside the help.ts Rat Stack exception), renderer, model, util, or test-support', () => {
+	it('scripts does not import main (outside the help.ts Rat Stack exception), renderer, model, or util', () => {
 		expect(collectLayerViolations('scripts')).toEqual([]);
-	});
-
-	it('test-support does not import src or electron', () => {
-		expect(collectLayerViolations('test-support')).toEqual([]);
-	});
-
-	it('classifies planted boundary violations in isolation', () => {
-		const classify = (importerPath: string, specifier: string, isTypeOnly = false) =>
-			classifyLayerImport(path.join(root, importerPath), specifier, isTypeOnly);
-
-		expect(classify('src/renderer/App.tsx', '../main/main')).toMatchObject({ importerTier: 'renderer', target: 'main', forbidden: true });
-		expect(classify('src/renderer/App.tsx', '../main/main', true)).toMatchObject({ target: 'main', forbidden: true });
-		expect(classify('src/renderer/App.tsx', 'electron')).toMatchObject({ target: 'electron', forbidden: true });
-		expect(classify('src/renderer/App.tsx', 'electron/main')).toMatchObject({ target: 'electron', forbidden: true });
-		expect(classify('src/renderer/App.tsx', 'electron-log')).toMatchObject({ target: 'external', forbidden: false });
-		expect(classify('src/renderer/App.tsx', 'node:fs')).toMatchObject({ target: 'node', forbidden: true });
-		expect(classify('src/renderer/App.tsx', 'fs/promises')).toMatchObject({ target: 'node', forbidden: true });
-		expect(classify('src/renderer/App.tsx', 'fs-extra')).toMatchObject({ target: 'external', forbidden: false });
-		expect(classify('src/renderer/App.tsx', 'util/Date')).toMatchObject({ target: 'util', forbidden: false });
-		expect(classify('src/renderer/App.tsx', 'model/AppConfig')).toMatchObject({ target: 'model', forbidden: false });
-
-		expect(classify('src/main/main.ts', 'renderer/runtime')).toMatchObject({ target: 'renderer', forbidden: true });
-		expect(classify('src/main/main.ts', 'util/Date', true)).toMatchObject({ target: 'util', forbidden: true });
-		expect(classify('src/main/ipc/ipc-handler.ts', '../util')).toMatchObject({ target: 'main', forbidden: false });
-		expect(classify('src/main/main.ts', 'model/AppConfig')).toMatchObject({ target: 'model', forbidden: false });
-		expect(classify('src/main/main.ts', 'electron')).toMatchObject({ target: 'electron', forbidden: false });
-		expect(classify('src/main/main.ts', 'electron-updater')).toMatchObject({ target: 'external', forbidden: false });
-
-		expect(classify('src/model/ModCollection.ts', 'react')).toMatchObject({ target: 'react', forbidden: true });
-		expect(classify('src/model/ModCollection.ts', 'react', true)).toMatchObject({ target: 'react', forbidden: false });
-		expect(classify('src/model/ModCollection.ts', 'react/jsx-runtime')).toMatchObject({ target: 'react', forbidden: true });
-		expect(classify('src/model/ModCollection.ts', 'shared/effect-errors')).toMatchObject({ target: 'shared', forbidden: false });
-		expect(classify('src/model/collection-validator.ts', 'electron-log', true)).toMatchObject({ target: 'external', forbidden: false });
-		expect(classify('src/model/collection-validator.ts', '../renderer/runtime')).toMatchObject({ target: 'renderer', forbidden: true });
-
-		expect(classify('src/shared/ipc.ts', 'react')).toMatchObject({ target: 'react', forbidden: true });
-		expect(classify('src/shared/ipc.ts', 'react', true)).toMatchObject({ target: 'react', forbidden: false });
-		expect(classify('src/shared/electron-api.ts', 'model/AppConfig', true)).toMatchObject({ target: 'model', forbidden: false });
-		expect(classify('src/shared/ipc.ts', 'node:path')).toMatchObject({ target: 'node', forbidden: true });
-
-		expect(classify('src/util/Sleep.ts', 'shared/effect-errors')).toMatchObject({ target: 'shared', forbidden: false });
-		expect(classify('src/util/Sleep.ts', 'model/AppConfig')).toMatchObject({ target: 'model', forbidden: true });
-		expect(classify('src/util/Sleep.ts', 'renderer/runtime')).toMatchObject({ target: 'renderer', forbidden: true });
-		expect(classify('src/util/Sleep.ts', 'react', true)).toMatchObject({ target: 'react', forbidden: true });
-
-		expect(classify('scripts/package.ts', '../src/model/Mod')).toMatchObject({ target: 'model', forbidden: true });
-		expect(classify('scripts/help.ts', '../src/main/block-lookup-indexer')).toMatchObject({ target: 'main', forbidden: false });
-		expect(classify('scripts/help.ts', '../src/main/ipc/block-lookup-validation')).toMatchObject({ target: 'main', forbidden: false });
-		expect(classify('scripts/help.ts', '../src/main/user-data')).toMatchObject({ target: 'main', forbidden: false });
-		expect(classify('scripts/help.ts', '../src/main/main')).toMatchObject({ target: 'main', forbidden: true });
-		expect(classify('scripts/help.ts', '../src/main/block-lookup')).toMatchObject({ target: 'main', forbidden: true });
-		expect(classify('scripts/package.ts', '../src/main/block-lookup-indexer')).toMatchObject({ target: 'main', forbidden: true });
-		expect(classify('scripts/smoke-ui.ts', '../src/shared/ui-smoke')).toMatchObject({ target: 'shared', forbidden: false });
-		expect(classify('scripts/package.ts', '../vite.config')).toMatchObject({ target: 'external', forbidden: false });
-		expect(classify('scripts/vite-dev.ts', 'electron')).toMatchObject({ target: 'electron', forbidden: false });
-
-		expect(classify('test-support/electron-main.ts', '../src/shared/ipc')).toMatchObject({ target: 'shared', forbidden: true });
-		expect(classify('test-support/electron-main.ts', 'electron')).toMatchObject({ target: 'electron', forbidden: true });
-		expect(classify('test-support/electron-main.ts', 'vitest')).toMatchObject({ target: 'external', forbidden: false });
-
-		const snippetFile = ts.createSourceFile(
-			path.join(root, 'src', 'model', 'snippet.ts'),
-			[
-				"import { A } from 'react';",
-				"import type { B } from 'react';",
-				"import { type C } from 'react';",
-				"export { D } from '../renderer/runtime';",
-				"const loaded = require('../main/main');",
-				"const lazy = import('electron');",
-				'void loaded;',
-				'void lazy;'
-			].join('\n'),
-			ts.ScriptTarget.Latest,
-			true
-		);
-		const extracted: ImportSpecifierInfo[] = [];
-		const visitSnippet = (node: ts.Node) => {
-			const importInfo = getImportSpecifierInfo(node);
-			if (importInfo) {
-				extracted.push(importInfo);
-			}
-			ts.forEachChild(node, visitSnippet);
-		};
-		visitSnippet(snippetFile);
-
-		expect(extracted).toEqual([
-			{ specifier: 'react', isTypeOnly: false },
-			{ specifier: 'react', isTypeOnly: true },
-			{ specifier: 'react', isTypeOnly: true },
-			{ specifier: '../renderer/runtime', isTypeOnly: false },
-			{ specifier: '../main/main', isTypeOnly: false },
-			{ specifier: 'electron', isTypeOnly: false }
-		]);
-		expect(classifyLayerImport(snippetFile.fileName, '../renderer/runtime')).toMatchObject({ target: 'renderer', forbidden: true });
 	});
 });

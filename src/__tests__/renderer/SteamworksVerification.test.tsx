@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import React, { useEffect, useRef } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -183,15 +183,19 @@ describe('SteamworksVerification', () => {
 		});
 	});
 
-	it('does not schedule follow-up timers after unmount', async () => {
+	it('does not advance to collections after unmounting mid-verification', async () => {
 		vi.useFakeTimers();
-		const setTimeoutSpy = vi.spyOn(window, 'setTimeout');
 		let resolveVerification!: (value: SteamworksStatus) => void;
 		vi.mocked(window.electron.steamworksInited).mockImplementationOnce(() => {
 			return new Promise((resolve) => {
 				resolveVerification = resolve;
 			});
 		});
+
+		function LocationProbe() {
+			const location = useLocation();
+			return <div data-testid="location">{location.pathname}</div>;
+		}
 
 		const view = render(
 			<MemoryRouter initialEntries={['/loading/steamworks']}>
@@ -200,15 +204,25 @@ describe('SteamworksVerification', () => {
 				</Routes>
 			</MemoryRouter>
 		);
-		const scheduledTimeoutsBeforeUnmount = setTimeoutSpy.mock.calls.length;
+		expect(screen.getByTestId('location')).toHaveTextContent('/loading/steamworks');
 
-		view.unmount();
-		resolveVerification(steamworksStatus('ready'));
-		await Promise.resolve();
-		await Promise.resolve();
+		view.rerender(
+			<MemoryRouter initialEntries={['/loading/steamworks']}>
+				<Routes>
+					<Route path="*" element={<LocationProbe />} />
+				</Routes>
+			</MemoryRouter>
+		);
+		await act(async () => {
+			resolveVerification(steamworksStatus('ready'));
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		await act(async () => {
+			vi.advanceTimersByTime(1000);
+		});
 
-		expect(setTimeoutSpy).toHaveBeenCalledTimes(scheduledTimeoutsBeforeUnmount);
-
-		setTimeoutSpy.mockRestore();
+		expect(screen.getByTestId('location')).toHaveTextContent('/loading/steamworks');
+		expect(screen.getByTestId('location')).not.toHaveTextContent('/collections/main');
 	});
 });

@@ -10,7 +10,6 @@ import {
 	switchActiveCollectionTransition
 } from '../../main/active-collection-transition';
 import { readCollectionFile } from '../../main/collection-store';
-import { readConfigFile } from '../../main/config-store';
 import { createTempDir, createTestAppConfig, writeTestCollection } from './test-utils';
 
 describe('active collection transition', () => {
@@ -258,25 +257,5 @@ describe('active collection transition', () => {
 		});
 		expect(readCollectionFile(tempDir, 'active')).toEqual(activeCollection);
 		expect(fs.statSync(path.join(tempDir, 'collections', 'default.json')).isDirectory()).toBe(true);
-	});
-
-	it('resolves startup repair through the active collection transition', () => {
-		writeTestCollection(tempDir, { name: 'zeta', mods: [] });
-		writeTestCollection(tempDir, { name: 'alpha', mods: ['local:a'] });
-
-		const result = Effect.runSync(
-			resolveStartupActiveCollectionTransition(tempDir, {
-				config: createTestAppConfig({ activeCollection: 'missing' })
-			})
-		);
-
-		expect(result.ok).toBe(true);
-		if (!result.ok) {
-			return;
-		}
-		expect(result.activeCollection).toEqual({ name: 'alpha', mods: ['local:a'] });
-		expect(result.collectionNames).toEqual(['alpha', 'zeta']);
-		expect(result.config.activeCollection).toBe('alpha');
-		expect(readConfigFile(path.join(tempDir, 'config.json'), true)?.activeCollection).toBe('alpha');
 	});
 });

@@ -55,10 +55,6 @@ const MenuBarLazy = lazy(async () => {
 
 let initialSteamworksVerificationRequested = false;
 
-export function resetInitialSteamworksVerificationForTests() {
-	initialSteamworksVerificationRequested = false;
-}
-
 interface AppViewStageProps extends PropsWithChildren {
 	active: boolean;
 	name: 'loading' | 'collections' | 'population-pool' | 'settings' | 'block-lookup';

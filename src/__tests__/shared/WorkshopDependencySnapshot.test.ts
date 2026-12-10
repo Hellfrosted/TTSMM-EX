@@ -14,14 +14,12 @@ describe('Workshop Dependency Snapshot state', () => {
 		expect(getWorkshopDependencySnapshotState({}, now)).toMatchObject({
 			kind: 'never-checked',
 			hasKnownSnapshot: false,
-			isUnknown: false,
 			shouldRefresh: true
 		});
 
 		expect(getWorkshopDependencySnapshotState({ steamDependenciesFetchedAt: freshFetchedAt }, now)).toMatchObject({
 			kind: 'unknown',
 			hasKnownSnapshot: false,
-			isUnknown: true,
 			shouldRefresh: false
 		});
 	});
@@ -37,10 +35,7 @@ describe('Workshop Dependency Snapshot state', () => {
 			)
 		).toMatchObject({
 			kind: 'known-empty',
-			dependencyCount: 0,
 			hasKnownSnapshot: true,
-			isKnownEmpty: true,
-			isUnknown: false,
 			shouldRefresh: false
 		});
 	});
@@ -56,9 +51,7 @@ describe('Workshop Dependency Snapshot state', () => {
 			)
 		).toMatchObject({
 			kind: 'known',
-			dependencyCount: 1,
 			hasKnownSnapshot: true,
-			isKnownEmpty: false,
 			shouldRefresh: false
 		});
 	});
@@ -75,7 +68,6 @@ describe('Workshop Dependency Snapshot state', () => {
 		).toMatchObject({
 			kind: 'stale-known',
 			hasKnownSnapshot: true,
-			isStale: true,
 			shouldRefresh: true
 		});
 		expect(
@@ -89,15 +81,11 @@ describe('Workshop Dependency Snapshot state', () => {
 		).toMatchObject({
 			kind: 'stale-known-empty',
 			hasKnownSnapshot: true,
-			isKnownEmpty: true,
-			isStale: true,
 			shouldRefresh: true
 		});
 		expect(getWorkshopDependencySnapshotState({ steamDependenciesFetchedAt: staleFetchedAt }, now)).toMatchObject({
 			kind: 'stale-unknown',
 			hasKnownSnapshot: false,
-			isStale: true,
-			isUnknown: true,
 			shouldRefresh: true
 		});
 	});

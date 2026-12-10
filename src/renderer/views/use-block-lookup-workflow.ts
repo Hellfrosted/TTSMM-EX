@@ -12,7 +12,6 @@ import {
 import {
 	collectBlockLookupModSources,
 	createBlockLookupBuildRequest,
-	createBlockLookupSearchRequest,
 	createBlockLookupWorkspaceSessionState,
 	reduceBlockLookupWorkspaceSession
 } from 'renderer/block-lookup-workspace';
@@ -83,8 +82,7 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 			searchRequestIdRef.current = requestId;
 			dispatchSessionEvent({ type: 'search-started', requestId });
 			try {
-				const request = createBlockLookupSearchRequest(nextQuery);
-				const result = await measurePerfAsync('blockLookup.search.ipc', () => fetchBlockLookupSearch(request), {
+				const result = await measurePerfAsync('blockLookup.search.ipc', () => fetchBlockLookupSearch({ query: nextQuery }), {
 					queryLength: nextQuery.length
 				});
 				dispatchSessionEvent({ type: 'search-completed', requestId, result });

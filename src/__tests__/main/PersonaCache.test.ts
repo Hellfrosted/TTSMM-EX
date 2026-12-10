@@ -68,7 +68,7 @@ describe('steam persona resolution', () => {
 		await vi.waitFor(() => {
 			expect(mockSteamworks.requestUserInformation).toHaveBeenCalledTimes(1);
 		});
-		vi.advanceTimersByTime(5000);
+		vi.advanceTimersByTime(60_000);
 
 		await expect(lookup).resolves.toBe('456');
 	});

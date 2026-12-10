@@ -126,14 +126,6 @@ describe('useCollections', () => {
 				})
 			);
 		});
-		expect(onActiveDraftEdited).toHaveBeenCalledWith(
-			expect.objectContaining({
-				nextDraft: {
-					name: 'default',
-					mods: [`local:mod-a`, `workshop:${DEFAULT_CONFIG.workshopID}`]
-				}
-			})
-		);
 		expect(appState.activeCollection?.mods).toEqual([]);
 		expect(appState.allCollections.get('archived')).toBe(archivedCollection);
 		expect(result.current.madeEdits).toBe(true);

@@ -199,11 +199,14 @@ describe('mod handlers', () => {
 		expect(result).toEqual({ status: 'unknown' });
 		expect(send).toHaveBeenCalledOnce();
 		expect(send.mock.calls[0]).toEqual([ValidChannel.MOD_METADATA_UPDATE, 'workshop:10', expect.any(Object)]);
-		expect(send.mock.calls[0]?.[2]).toStrictEqual({
-			steamDependencies: undefined,
-			steamDependencyNames: undefined,
-			steamDependenciesFetchedAt: 1777777777777
-		});
+		const payload = send.mock.calls[0]?.[2] as {
+			steamDependencies: unknown;
+			steamDependencyNames: unknown;
+			steamDependenciesFetchedAt: unknown;
+		};
+		expect(payload.steamDependencies).toBeUndefined();
+		expect(payload.steamDependencyNames).toBeUndefined();
+		expect(payload.steamDependenciesFetchedAt).toBe(1777777777777);
 	});
 
 	it('does not publish metadata updates when workshop dependency lookups fail', async () => {
@@ -431,7 +434,17 @@ describe('mod handlers', () => {
 			await vi.advanceTimersByTimeAsync(31_000);
 			finish(EResult.k_EResultOK);
 			await vi.advanceTimersByTimeAsync(0);
-			expect(send).toHaveBeenCalled();
+			expect(send).toHaveBeenLastCalledWith(
+				ValidChannel.MOD_METADATA_UPDATE,
+				'workshop:124',
+				expect.objectContaining({
+					id: 'test',
+					name: 'Test',
+					subscribed: false,
+					installed: false,
+					needsUpdate: false
+				})
+			);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -456,9 +469,14 @@ describe('mod handlers', () => {
 	it('scans mod metadata after validating metadata requests', async () => {
 		const scanInventory = vi.fn(() => Effect.succeed([]));
 
-		await createReadModMetadataHandler(scanInventory)({ sender: {} as never }, 'C:\\mods', []);
+		await createReadModMetadataHandler(scanInventory)({ sender: {} as never }, 'C:\\mods', [
+			'workshop:42',
+			'local:BundleId',
+			'workshop:not-a-number'
+		]);
 
 		expect(scanInventory).toHaveBeenCalledTimes(1);
+		expect(scanInventory).toHaveBeenCalledWith(expect.objectContaining({ knownWorkshopMods: [42n], localPath: 'C:\\mods' }));
 	});
 
 	it('preserves Steam metadata when refreshing workshop state from the context menu', async () => {

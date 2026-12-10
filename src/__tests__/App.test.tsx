@@ -1,14 +1,27 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import App, { AppShell, AppViewStage, resetInitialSteamworksVerificationForTests } from '../renderer/App';
-import { DEFAULT_CONFIG } from '../renderer/Constants';
-import ViewStageLoadingFallback from '../renderer/components/loading/ViewStageLoadingFallback';
-import { setConfigCacheData } from '../renderer/config-cache';
-import { setModMetadataCacheData } from '../renderer/mod-metadata-cache';
-import { AppRoutes } from '../renderer/routes';
-import { AppStateProvider, useAppStateSelector } from '../renderer/state/app-state';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type AppModule = typeof import('../renderer/App');
+type AppRoutesModule = typeof import('../renderer/routes');
+type AppStateModule = typeof import('../renderer/state/app-state');
+type ConstantsModule = typeof import('../renderer/Constants');
+type ConfigCacheModule = typeof import('../renderer/config-cache');
+type ModMetadataCacheModule = typeof import('../renderer/mod-metadata-cache');
+
+// Fresh module graph per test (see beforeEach): every App-surface binding used
+// below comes from the same dynamically imported graph so the app-state store
+// and React copy match the rendered App.
+let App!: AppModule['default'];
+let AppShell!: AppModule['AppShell'];
+let AppViewStage!: AppModule['AppViewStage'];
+let AppRoutes!: AppRoutesModule['AppRoutes'];
+let AppStateProvider!: AppStateModule['AppStateProvider'];
+let useAppStateSelector!: AppStateModule['useAppStateSelector'];
+let DEFAULT_CONFIG!: ConstantsModule['DEFAULT_CONFIG'];
+let setConfigCacheData!: ConfigCacheModule['setConfigCacheData'];
+let setModMetadataCacheData!: ModMetadataCacheModule['setModMetadataCacheData'];
 
 const STARTUP_ROUTE_TIMEOUT_MS = 25000;
 const STARTUP_ROUTE_TEST_TIMEOUT_MS = 30000;
@@ -70,11 +83,32 @@ async function expectStartupCollectionWorkspaceReady() {
 	expect(document.querySelector('.CollectionViewLayout')).toBeInTheDocument();
 }
 
+beforeEach(async () => {
+	vi.resetModules();
+	const [appModule, routesModule, appStateModule, constantsModule, configCacheModule, modMetadataCacheModule] = await Promise.all([
+		import('../renderer/App'),
+		import('../renderer/routes'),
+		import('../renderer/state/app-state'),
+		import('../renderer/Constants'),
+		import('../renderer/config-cache'),
+		import('../renderer/mod-metadata-cache')
+	]);
+
+	App = appModule.default;
+	AppShell = appModule.AppShell;
+	AppViewStage = appModule.AppViewStage;
+	AppRoutes = routesModule.AppRoutes;
+	AppStateProvider = appStateModule.AppStateProvider;
+	useAppStateSelector = appStateModule.useAppStateSelector;
+	DEFAULT_CONFIG = constantsModule.DEFAULT_CONFIG;
+	setConfigCacheData = configCacheModule.setConfigCacheData;
+	setModMetadataCacheData = modMetadataCacheModule.setModMetadataCacheData;
+});
+
 afterEach(() => {
 	cleanup();
 	setConfigCacheData(undefined);
 	setModMetadataCacheData(new Map());
-	resetInitialSteamworksVerificationForTests();
 });
 
 describe('App', () => {
@@ -100,26 +134,14 @@ describe('App', () => {
 		});
 	});
 
-	it('renders an accessible view-stage loading fallback', () => {
-		render(<ViewStageLoadingFallback title="Loading settings" detail="Preparing controls." />);
-
-		const status = screen.getByRole('status');
-		expect(status).toHaveAttribute('aria-live', 'polite');
-		expect(status).toHaveAttribute('aria-busy', 'true');
-		expect(screen.getByText('Loading settings')).toBeInTheDocument();
-		expect(screen.getByText('Preparing controls.')).toBeInTheDocument();
-	});
-
 	it('registers app-level refresh handlers and flips loading state on mod refresh', async () => {
 		let modRefreshHandler: (() => void) | undefined;
-		let reloadSteamworksHandler: (() => void) | undefined;
 
 		vi.mocked(window.electron.onModRefreshRequested).mockImplementation((callback) => {
 			modRefreshHandler = callback;
 			return vi.fn();
 		});
-		vi.mocked(window.electron.onReloadSteamworks).mockImplementation((callback) => {
-			reloadSteamworksHandler = callback;
+		vi.mocked(window.electron.onReloadSteamworks).mockImplementation(() => {
 			return vi.fn();
 		});
 
@@ -147,8 +169,6 @@ describe('App', () => {
 			expect(screen.getAllByTestId('loading-mods').at(-1)).toHaveTextContent('true');
 			expect(screen.getByTestId('force-reload-mods')).toHaveTextContent('true');
 		});
-
-		expect(reloadSteamworksHandler).toEqual(expect.any(Function));
 	});
 
 	it('does not force Steamworks verification again when the shell remounts after config startup initialized', async () => {

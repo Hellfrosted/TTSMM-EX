@@ -5,7 +5,7 @@ import { normalizePathValue, parseSteamLibraryFolders } from '../../main/path-ut
 describe('path normalization', () => {
 	it('preserves network paths supplied by the user', () => {
 		const networkPath = String.raw`\\server\share\Steam`;
-		expect(normalizePathValue(networkPath)).toBe(path.normalize(networkPath));
+		expect(normalizePathValue(networkPath)).toBe('\\\\server\\share\\Steam');
 	});
 
 	it('decodes escaped backslashes in Steam library folders', () => {

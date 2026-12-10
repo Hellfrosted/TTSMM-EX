@@ -236,12 +236,6 @@ export function reduceBlockLookupWorkspaceSession(
 	}
 }
 
-export function createBlockLookupSearchRequest(query: string) {
-	return {
-		query
-	};
-}
-
 export function getBlockLookupRecordKey(record: BlockLookupSearchRow) {
 	return `${record.sourcePath}:${record.internalName}:${record.blockName}:${record.blockId}`;
 }
@@ -380,10 +374,7 @@ function createBlockLookupIndexRunFailureStatus(message: string, forceRebuild: b
 	};
 }
 
-export function createBlockLookupBootstrapState(
-	settings: BlockLookupSettings,
-	stats: BlockLookupIndexStats | null
-): BlockLookupSettingsState {
+function createBlockLookupBootstrapState(settings: BlockLookupSettings, stats: BlockLookupIndexStats | null): BlockLookupSettingsState {
 	return {
 		renderedPreviewsEnabled: settings.renderedPreviewsEnabled,
 		settings,
@@ -392,14 +383,14 @@ export function createBlockLookupBootstrapState(
 	};
 }
 
-export function createBlockLookupSettingsSaveState(
+function createBlockLookupSettingsSaveState(
 	settings: BlockLookupSettings,
 	currentStats: BlockLookupIndexStats | null
 ): BlockLookupSettingsState {
 	return createBlockLookupBootstrapState(settings, currentStats);
 }
 
-export function createBlockLookupBuildIndexState(
+function createBlockLookupBuildIndexState(
 	result: BlockLookupBuildResult,
 	settings: BlockLookupSettings = { workshopRoot: '', renderedPreviewsEnabled: false }
 ): BlockLookupSettingsState {
@@ -409,12 +400,6 @@ export function createBlockLookupBuildIndexState(
 		stats: result.stats,
 		workshopRoot: settings.workshopRoot
 	};
-}
-
-export function createBlockLookupBootstrapCacheProjection(
-	state: Pick<BlockLookupWorkspaceSessionState, 'settings' | 'stats'>
-): readonly [BlockLookupSettings, BlockLookupIndexStats | null] {
-	return [state.settings, state.stats] as const;
 }
 
 function getBlockLookupSortValue(record: BlockLookupSearchRow, sortKey: BlockLookupColumnKey) {

@@ -10,10 +10,7 @@ const alias = {
 	model: resolvePath('src/model'),
 	renderer: resolvePath('src/renderer'),
 	shared: resolvePath('src/shared'),
-	util: resolvePath('src/util'),
-	'electron/main': resolvePath('test-support/electron-main.ts'),
-	'electron/common': resolvePath('test-support/electron-common.ts'),
-	'electron/renderer': resolvePath('test-support/electron-renderer.ts')
+	util: resolvePath('src/util')
 };
 
 export default defineConfig({

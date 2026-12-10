@@ -55,13 +55,11 @@ describe('main-collection-header', () => {
 		);
 
 		fireEvent.click(screen.getByRole('button', { name: /Name/ }));
-		const [sortUpdater] = onSortStateChange.mock.calls[0];
 
 		expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending');
 		expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveStyle({
 			width: '180px'
 		});
-		expect(sortUpdater({ columnTitle: 'Name', order: 'ascend' })).toEqual({ columnTitle: 'Name', order: 'descend' });
 	});
 
 	it('reports keyboard resize previews and resize completion', () => {

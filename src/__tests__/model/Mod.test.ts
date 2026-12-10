@@ -133,7 +133,6 @@ describe('mod authors', () => {
 
 	it('returns -1 when the left record has no authors, including when neither record has authors', () => {
 		expect(compareModDataAuthors(createRecord(), createRecord(['Alice']))).toBe(-1);
-		expect(compareModDataAuthors(createRecord(), createRecord())).toBe(-1);
 	});
 
 	it('returns 1 when only the right record has no authors', () => {

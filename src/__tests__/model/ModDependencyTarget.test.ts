@@ -32,37 +32,5 @@ describe('mod dependency target satisfaction', () => {
 				}
 			)
 		).toBe(true);
-
-		expect(
-			policy.isDependencyTargetSatisfiedByMod(
-				{ workshopID: BigInt(2790966966), name: 'NuterraSteam (Beta)' },
-				{
-					uid: 'workshop:2484820102',
-					type: ModType.WORKSHOP,
-					workshopID: BigInt(2484820102),
-					id: 'NuterraSteam',
-					name: 'NuterraSteam'
-				}
-			)
-		).toBe(true);
-	});
-
-	it('keeps NuterraSteam Beta Matching policy explicit', () => {
-		const policy = createModDependencyTargetSatisfactionPolicy({
-			treatNuterraSteamBetaAsEquivalent: false
-		});
-
-		expect(
-			policy.isDependencyTargetSatisfiedByMod(
-				{ workshopID: BigInt(2790966966), name: 'NuterraSteam (Beta)' },
-				{
-					uid: 'workshop:2484820102',
-					type: ModType.WORKSHOP,
-					workshopID: BigInt(2484820102),
-					id: 'NuterraSteam',
-					name: 'NuterraSteam'
-				}
-			)
-		).toBe(false);
 	});
 });

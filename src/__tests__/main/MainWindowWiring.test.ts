@@ -94,7 +94,7 @@ describe('main window wiring', () => {
 	});
 
 	it('creates the BrowserWindow with hardened renderer settings and app shell wiring', async () => {
-		const { createMainWindow, MAIN_WINDOW_DEFAULT_BOUNDS } = await import('../../main/window');
+		const { createMainWindow } = await import('../../main/window');
 		const onDidFinishLoad = vi.fn();
 
 		const mainWindow = await createMainWindow({ isDevelopment: false, onDidFinishLoad });
@@ -104,8 +104,11 @@ describe('main window wiring', () => {
 		expect(electronMock.instances[0].options).toEqual(
 			expect.objectContaining({
 				show: false,
-				...MAIN_WINDOW_DEFAULT_BOUNDS,
-				autoHideMenuBar: process.platform !== 'darwin',
+				width: 1280,
+				height: 820,
+				minWidth: 720,
+				minHeight: 600,
+				autoHideMenuBar: true,
 				webPreferences: {
 					contextIsolation: true,
 					sandbox: true,

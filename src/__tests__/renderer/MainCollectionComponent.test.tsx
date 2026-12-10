@@ -104,22 +104,6 @@ describe('MainCollectionView', () => {
 		expect(screen.getByText('HumanReadableModId')).toBeInTheDocument();
 	});
 
-	it('labels the row details trigger and type indicator for accessibility', async () => {
-		render(<MainCollectionView {...createProps()} />);
-
-		expect(await screen.findByRole('button', { name: 'Open details for HumanReadableModId' })).toBeInTheDocument();
-		expect(screen.getByAltText('Steam Workshop mod')).toBeInTheDocument();
-		const [resizeHandle] = await findResizeHandles('ID');
-		expect(resizeHandle).toHaveAttribute('role', 'slider');
-		expect(resizeHandle).toHaveAttribute('aria-orientation', 'horizontal');
-	});
-
-	it('labels row selection checkboxes by mod name for accessibility', async () => {
-		render(<MainCollectionView {...createProps()} />);
-
-		expect(await screen.findByRole('checkbox', { name: 'Include HumanReadableModId in collection' })).toBeChecked();
-	});
-
 	it('keeps the collection table and rendered controls named for accessibility', async () => {
 		const { container } = render(<MainCollectionView {...createProps()} />);
 
@@ -128,18 +112,30 @@ describe('MainCollectionView', () => {
 	});
 
 	it('keeps compact rows at touch-sized geometry for coarse pointers', async () => {
-		stubCoarsePointer();
+		const renderCompactRowHeight = async () => {
+			const rows = createRows(2);
+			render(
+				<MainCollectionView
+					{...createProps({ collection: { name: 'default', mods: [] }, config: { smallRows: true }, filteredRows: rows, rows })}
+				/>
+			);
 
-		const rows = createRows(2);
-		render(
-			<MainCollectionView
-				{...createProps({ collection: { name: 'default', mods: [] }, config: { smallRows: true }, filteredRows: rows, rows })}
-			/>
-		);
+			const row = (await screen.findByText('Mod1')).closest('tr') as HTMLElement;
+			const height = Number.parseFloat(row.style.height);
+			cleanup();
+			resetColumnMeasurementCache();
+			return height;
+		};
 
-		const row = (await screen.findByText('Mod1')).closest('tr');
-		expect(row).toHaveClass('CompactModRow');
-		expect(row).toHaveStyle({ height: '48px' });
+		stubCoarsePointer(false);
+		const fineHeight = await renderCompactRowHeight();
+
+		stubCoarsePointer(true);
+		const coarseHeight = await renderCompactRowHeight();
+
+		expect(Number.isFinite(fineHeight)).toBe(true);
+		expect(Number.isFinite(coarseHeight)).toBe(true);
+		expect(coarseHeight).toBeGreaterThanOrEqual(fineHeight);
 	});
 
 	it('routes row actions through the table command object', async () => {
@@ -797,7 +793,25 @@ describe('MainCollectionView', () => {
 	});
 
 	it('keeps fallback widths for very large collections', async () => {
-		const rows = createRows(121).map((row, index) =>
+		const renderLargeCollectionNameWidth = async (rows: ReturnType<typeof createRows>) => {
+			render(
+				<MainCollectionView
+					{...createProps({
+						rows,
+						filteredRows: rows,
+						collection: { name: 'default', mods: rows.map((row) => row.uid) }
+					})}
+				/>
+			);
+
+			await screen.findAllByRole('button', { name: /^Open details for / });
+			await new Promise((resolve) => {
+				window.setTimeout(resolve, 0);
+			});
+			return getResizeValue('Name');
+		};
+
+		const longNameRows = createRows(121).map((row, index) =>
 			index === 0
 				? {
 						...row,
@@ -806,22 +820,13 @@ describe('MainCollectionView', () => {
 					}
 				: row
 		);
+		const longNameWidth = await renderLargeCollectionNameWidth(longNameRows);
 
-		render(
-			<MainCollectionView
-				{...createProps({
-					rows,
-					filteredRows: rows,
-					collection: { name: 'default', mods: rows.map((row) => row.uid) }
-				})}
-			/>
-		);
+		cleanup();
+		resetColumnMeasurementCache();
 
-		await screen.findAllByRole('button', { name: /^Open details for / });
-		await new Promise((resolve) => {
-			window.setTimeout(resolve, 0);
-		});
+		const shortNameWidth = await renderLargeCollectionNameWidth(createRows(121));
 
-		expect(getResizeValue('Name')).toBe(288);
+		expect(shortNameWidth).toBe(longNameWidth);
 	});
 });

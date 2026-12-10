@@ -29,13 +29,7 @@ function recordPageProgress(
 
 export function createEmptyWorkshopInventoryScanOutcome(): WorkshopInventoryScanOutcome {
 	return {
-		mods: [],
-		stats: {
-			dependencyItems: 0,
-			knownItems: 0,
-			subscribedItems: 0
-		},
-		unresolvedWorkshopItems: []
+		mods: []
 	};
 }
 
@@ -103,7 +97,7 @@ export const scanWorkshopInventoryExpansion = Effect.fnUntraced(function* ({
 		);
 	}
 
-	const dependencyItems = yield* expandPendingWorkshopDependencies(expansion, {
+	yield* expandPendingWorkshopDependencies(expansion, {
 		adapters: {
 			getDetailsForWorkshopModList,
 			keepUnknownWorkshopItem: () => true,
@@ -112,9 +106,5 @@ export const scanWorkshopInventoryExpansion = Effect.fnUntraced(function* ({
 		onProgressEffect
 	});
 
-	return expansion.createScanOutcome({
-		dependencyItems,
-		knownItems: explicitKnownWorkshopMods.size,
-		subscribedItems
-	});
+	return expansion.createScanOutcome();
 });
