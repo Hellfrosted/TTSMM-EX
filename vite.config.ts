@@ -201,18 +201,19 @@ export default defineConfig(({ command }) => ({
 		// Correctness/suspicious/perf categories run as warnings (visible debt,
 		// green gate); explicit rules below keep their severities and override
 		// them. Promote a rule to error here as its warning count reaches zero.
-		// Style/restriction also run as warn by explicit decision: measured at
-		// ~24k findings (one-var, no-magic-numbers, sort-keys…), surfaced as
-		// non-blocking debt signals rather than gate errors. Pedantic/nursery
-		// stay off: false positives / unstable rules.
-		// unstable rules.
+		// Style/restriction are off: they encode conventions this codebase
+		// never adopted (one-var, no-magic-numbers, sort-keys, no-ternary,
+		// no-async-await…) measuring ~13k findings of pure style noise.
+		// Burn-down targets correctness/suspicious/perf plus explicit rules
+		// below; promote each to error as its count reaches zero. Pedantic/
+		// nursery stay off: false positives / unstable rules.
 		categories: {
 			correctness: 'warn',
 			suspicious: 'warn',
 			pedantic: 'off',
 			perf: 'warn',
-			style: 'warn',
-			restriction: 'warn',
+			style: 'off',
+			restriction: 'off',
 			nursery: 'off'
 		},
 		jsPlugins: ['@shadcn/lint'],
@@ -263,7 +264,18 @@ export default defineConfig(({ command }) => ({
 			// Fixed at promotion time; keep as errors.
 			'no-unsafe-optional-chaining': 'error',
 			'no-unsafe-finally': 'error',
-			'no-control-regex': 'error'
+			'no-control-regex': 'error',
+			// Repo convention is explicit vitest imports (globals are not
+			// enabled); these stylistic vitest rules contradict it or encode
+			// whitespace/assertion-shape preferences the suite never adopted.
+			'vitest/no-importing-vitest-globals': 'off',
+			'vitest/prefer-expect-assertions': 'off',
+			'vitest/require-test-timeout': 'off',
+			'vitest/padding-around-all': 'off',
+			'vitest/padding-around-expect-groups': 'off',
+			'vitest/prefer-strict-equal': 'off',
+			'vitest/prefer-to-be-truthy': 'off',
+			'vitest/prefer-to-be-falsy': 'off'
 		}
 	}
 }));
