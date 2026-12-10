@@ -4,6 +4,8 @@ import { TextDecoder, TextEncoder } from 'node:util';
 import { beforeEach, vi } from 'vitest';
 import type { AppConfig, ModCollection } from './src/model';
 import { SessionMods } from './src/model';
+import type { CollectionLifecycleResult } from './src/shared/collection-lifecycle';
+import type { ElectronApi } from './src/shared/electron-api';
 import type { SteamworksStatus } from './src/shared/ipc';
 
 const electronLogMock = vi.hoisted(() => {
@@ -38,7 +40,11 @@ vi.mock('electron-log', () => ({
 
 const noop = () => undefined;
 
-function lifecycleSuccess(config: AppConfig, activeCollection: ModCollection, collections: ModCollection[] = [activeCollection]) {
+function lifecycleSuccess(
+	config: AppConfig,
+	activeCollection: ModCollection,
+	collections: ModCollection[] = [activeCollection]
+): CollectionLifecycleResult {
 	return {
 		ok: true,
 		activeCollection,
@@ -64,6 +70,7 @@ function steamworksReadyStatus(): SteamworksStatus {
 function createElectronMock() {
 	return {
 		platform: 'win32',
+		uiSmokeMode: false,
 		log: {
 			info: noop,
 			debug: noop,
@@ -72,15 +79,16 @@ function createElectronMock() {
 			silly: noop,
 			verbose: noop
 		},
-		close: noop,
-		exit: noop,
 		updateLogLevel: noop,
 		getUserDataPath: vi.fn(async () => ''),
 		readConfig: vi.fn(async () => null),
 		updateConfig: vi.fn(async (config) => config),
 		readCollection: vi.fn(async () => null),
 		readCollectionsList: vi.fn(async () => []),
-		updateCollection: vi.fn(async (request) => ({ ok: true, collection: { name: request.collectionName, mods: [...request.mods] } })),
+		updateCollection: vi.fn(async (request) => ({
+			ok: true as const,
+			collection: { name: request.collectionName, mods: [...request.mods] }
+		})),
 		createCollectionLifecycle: vi.fn(async (request) =>
 			lifecycleSuccess(request.config, {
 				name: request.name,
@@ -132,16 +140,23 @@ function createElectronMock() {
 				blocks: 0,
 				updatedBlocks: 0,
 				renderedPreviewsEnabled: false,
+				renderedPreviews: 0,
+				unavailablePreviews: 0,
 				builtAt: new Date(0).toISOString()
 			}
 		})),
 		searchBlockLookup: vi.fn(async () => ({ rows: [], stats: null })),
 		getBlockLookupStats: vi.fn(async () => null),
 		autoDetectBlockLookupWorkshopRoot: vi.fn(async () => null),
+		scanPopulationPool: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [] })),
+		disablePopulationEntry: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [], operationStatus: '' })),
+		restorePopulationEntry: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [], operationStatus: '' })),
+		addStablePopulationEntry: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [], operationStatus: '' })),
+		createWorkshopPopulationRequest: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [] })),
 		launchGame: vi.fn(async () => true),
 		isGameRunning: vi.fn(async () => false),
 		readModMetadata: vi.fn(async () => new SessionMods('', [])),
-		fetchWorkshopDependencies: vi.fn(async () => true),
+		fetchWorkshopDependencies: vi.fn(async () => ({ status: 'unknown' }) as const),
 		steamworksInited: vi.fn(async () => steamworksReadyStatus()),
 		downloadMod: vi.fn(async () => true),
 		subscribeMod: vi.fn(async () => true),
@@ -154,7 +169,7 @@ function createElectronMock() {
 		onModMetadataUpdate: vi.fn(() => noop),
 		onModRefreshRequested: vi.fn(() => noop),
 		onReloadSteamworks: vi.fn(() => noop)
-	};
+	} satisfies ElectronApi;
 }
 
 Object.defineProperty(globalThis, 'TextEncoder', {

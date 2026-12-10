@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Duration, Effect } from 'effect';
 import log from 'electron-log';
 import type { ModData } from '../model';
 import { createWorkshopPlaceholderMod } from '../model';
@@ -13,6 +13,8 @@ export function chunkWorkshopIds(workshopIDs: bigint[]): bigint[][] {
 		workshopIDs.slice(i * MAX_MODS_PER_PAGE, i * MAX_MODS_PER_PAGE + MAX_MODS_PER_PAGE)
 	);
 }
+
+const WORKSHOP_DETAILS_TIMEOUT = Duration.seconds(30);
 
 export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 	workshopIDs: bigint[]
@@ -36,7 +38,13 @@ export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 				);
 			}),
 		catch: (error) => new WorkshopMetadataLookupFailure(workshopIDs, error)
-	});
+	}).pipe(
+		Effect.timeoutOrElse({
+			duration: WORKSHOP_DETAILS_TIMEOUT,
+			orElse: () =>
+				Effect.fail(new WorkshopMetadataLookupFailure(workshopIDs, new Error('Steam Workshop metadata lookup timed out after 30 seconds')))
+		})
+	);
 });
 
 export function createWorkshopPotentialMod(workshopID: bigint): ModData {

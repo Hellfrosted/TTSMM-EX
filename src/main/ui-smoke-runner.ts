@@ -12,6 +12,7 @@ import {
 	UI_SMOKE_SCREENSHOT_DIR_PLAIN_ARG
 } from 'shared/ui-smoke';
 import zlib from 'zlib';
+import { snapshotIpcCallRecordings } from './ipc/ipc-handler';
 import { isDialogTransitionRenderable, isRetriableCapturePageError, isToolbarDropdownRenderable } from './ui-smoke-policy';
 
 interface UiSmokeCheckpoint {
@@ -747,14 +748,22 @@ export async function runUiSmoke(window: BrowserWindow, env: NodeJS.ProcessEnv =
 			results.push(await captureCheckpoint(window, checkpoint, screenshotDir));
 		}
 		const interactions = await runInteractionChecks(window, screenshotDir);
-		writeOutput(outputPath, { results, interactions, consoleMessages, lifecycle, packaged: app.isPackaged });
+		writeOutput(outputPath, {
+			results,
+			interactions,
+			consoleMessages,
+			lifecycle,
+			packaged: app.isPackaged,
+			ipcCalls: snapshotIpcCallRecordings()
+		});
 		app.quit();
 	} catch (error) {
 		writeOutput(outputPath, {
 			error: error instanceof Error ? error.stack || error.message : String(error),
 			consoleMessages,
 			lifecycle,
-			packaged: app.isPackaged
+			packaged: app.isPackaged,
+			ipcCalls: snapshotIpcCallRecordings()
 		});
 		app.exit(1);
 	}

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkNativeDependencies, runNativeDependencyCheckCli } from '../../../scripts/check-native-dep';
+import { fenceMessage } from '../../../scripts/lib/terminal-style';
 
 describe('check-native-dep', () => {
 	let tempDir: string;
@@ -79,6 +80,21 @@ describe('check-native-dep', () => {
 				}) as typeof fs.readFileSync
 			})
 		).toBe(1);
-		expect(log).toHaveBeenCalledWith('Native dependencies could not be checked');
+		expect(log).toHaveBeenCalledWith(expect.stringContaining('Fix:'));
+		expect(log).toHaveBeenCalledWith(expect.stringContaining('read failed'));
+	});
+});
+
+describe('fenceMessage', () => {
+	it('joins what, why, and fix without doubling trailing periods', () => {
+		expect(fenceMessage('Port is already in use.', 'Another process is listening.', 'use another port.')).toBe(
+			'Port is already in use. Another process is listening. Fix: use another port'
+		);
+	});
+
+	it('adds periods when the parts have none', () => {
+		expect(fenceMessage('Port is already in use', 'Another process is listening', 'use another port')).toBe(
+			'Port is already in use. Another process is listening. Fix: use another port'
+		);
 	});
 });

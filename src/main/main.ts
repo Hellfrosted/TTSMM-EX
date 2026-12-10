@@ -5,6 +5,7 @@ import { registerBlockLookupHandlers } from './ipc/block-lookup-handlers';
 import { registerCollectionHandlers } from './ipc/collection-handlers';
 import { registerConfigHandlers } from './ipc/config-handlers';
 import { registerGameHandlers } from './ipc/game-handlers';
+import { configureIpcCallRecorder } from './ipc/ipc-handler';
 import { registerModHandlers } from './ipc/mod-handlers';
 import { registerPopulationPoolHandlers } from './ipc/population-pool-handlers';
 import { registerPreviewProtocol } from './preview-protocol';
@@ -105,6 +106,7 @@ app.on('window-all-closed', () => {
 	}
 });
 
+configureIpcCallRecorder(isDevelopment || isUiSmokeRun());
 registerConfigHandlers(ipcMain, isDevelopment);
 registerBlockLookupHandlers(ipcMain, {
 	getUserDataPath: () => app.getPath('userData')

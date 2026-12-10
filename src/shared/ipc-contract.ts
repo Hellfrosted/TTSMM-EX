@@ -1,4 +1,4 @@
-import type { ElectronApi } from './electron-api';
+import type { ElectronApi, Unsubscribe } from './electron-api';
 import { ValidChannel } from './ipc';
 
 type IpcInvokeMethod = Exclude<
@@ -7,13 +7,18 @@ type IpcInvokeMethod = Exclude<
 	}[keyof ElectronApi],
 	never
 >;
-type IpcSendMethod = 'openModBrowser' | 'openModContextMenu' | 'openModSteam' | 'updateLogLevel';
-type IpcSubscriptionMethod =
-	| 'onBlockLookupIndexProgress'
-	| 'onModMetadataUpdate'
-	| 'onModRefreshRequested'
-	| 'onProgressChange'
-	| 'onReloadSteamworks';
+type IpcSubscriptionMethod = Exclude<
+	{
+		[K in keyof ElectronApi]: ElectronApi[K] extends (...args: never[]) => Unsubscribe ? K : never;
+	}[keyof ElectronApi],
+	never
+>;
+type IpcSendMethod = Exclude<
+	{
+		[K in keyof ElectronApi]: ElectronApi[K] extends (...args: never[]) => void ? K : never;
+	}[keyof ElectronApi],
+	IpcInvokeMethod | IpcSubscriptionMethod
+>;
 
 export const ipcInvokeChannels = {
 	autoDetectBlockLookupWorkshopRoot: ValidChannel.BLOCK_LOOKUP_AUTODETECT_WORKSHOP_ROOT,

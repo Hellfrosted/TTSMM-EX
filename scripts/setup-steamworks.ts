@@ -1,11 +1,15 @@
-import { terminalStyle } from './lib/terminal-style';
+import { fenceMessage, terminalStyle } from './lib/terminal-style';
 import { resolveSteamworksSdkPath, setupSteamworksNativeDeps } from './steamworks-setup';
 
 try {
 	const steamworksSdkPath = resolveSteamworksSdkPath();
 	if (!steamworksSdkPath) {
 		throw new Error(
-			'Steamworks SDK path is not configured. Set STEAMWORKS_SDK_PATH or create a .steamworks-sdk-path file in the repo root.'
+			fenceMessage(
+				'The Steamworks SDK path is not configured',
+				'Setup cannot locate the source SDK to stage into Greenworks',
+				'set `STEAMWORKS_SDK_PATH` or create a `.steamworks-sdk-path` file in the repo root'
+			)
 		);
 	}
 
@@ -14,11 +18,6 @@ try {
 	setupSteamworksNativeDeps(steamworksSdkPath);
 	console.log(terminalStyle.success('Steamworks native dependencies are ready.'));
 } catch (error) {
-	console.error(terminalStyle.error('Steamworks native dependency setup failed.'));
-	console.error(
-		terminalStyle.error(
-			'Ensure the Steamworks SDK files required by the greenworks fork are available before running "pnpm run setup:steamworks".'
-		)
-	);
+	console.error(terminalStyle.error(error instanceof Error ? error.message : String(error)));
 	throw error;
 }

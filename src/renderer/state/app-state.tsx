@@ -4,6 +4,7 @@ import type { ModCollection } from 'model/ModCollection';
 import { SessionMods } from 'model/SessionMods';
 import type { PropsWithChildren } from 'react';
 import { createContext, use, useEffect, useState, useSyncExternalStore } from 'react';
+import api from 'renderer/Api';
 import { DEFAULT_CONFIG } from 'renderer/Constants';
 import { DEFAULT_COLLECTIONS_PATH } from 'shared/app-route-policy';
 
@@ -47,7 +48,7 @@ export const setActiveCollection = (payload?: ModCollection): AppAction => ({
 });
 
 function createInitialAppState(): AppStateData {
-	if (window.electron.uiSmokeMode) {
+	if (api.uiSmokeMode) {
 		const activeCollection: ModCollection = {
 			name: 'default',
 			mods: []

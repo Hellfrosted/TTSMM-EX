@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { terminalStyle } from './lib/terminal-style';
+import { fenceMessage, terminalStyle } from './lib/terminal-style';
 import { resolveSteamworksSdkPath, setupSteamworksNativeDeps } from './steamworks-setup';
 
 const run = (command: string) => {
@@ -12,7 +12,13 @@ if (process.env.TTSMM_SETUP_STEAMWORKS === '1') {
 	console.log(terminalStyle.cyan('Setting up native Steamworks dependencies.'));
 	const steamworksSdkPath = resolveSteamworksSdkPath();
 	if (!steamworksSdkPath) {
-		throw new Error('TTSMM_SETUP_STEAMWORKS=1 requires STEAMWORKS_SDK_PATH or .steamworks-sdk-path to be configured.');
+		throw new Error(
+			fenceMessage(
+				'`TTSMM_SETUP_STEAMWORKS=1` requires `STEAMWORKS_SDK_PATH` or `.steamworks-sdk-path` to be configured',
+				'Postinstall cannot stage the Steamworks SDK without a source SDK path',
+				'set `STEAMWORKS_SDK_PATH` or create `.steamworks-sdk-path` in the repo root, then rerun install'
+			)
+		);
 	}
 	setupSteamworksNativeDeps(steamworksSdkPath);
 } else {

@@ -201,6 +201,30 @@ function createExtractorSourceBatches(sourcePaths: readonly string[]): string[][
 	return batches;
 }
 
+const extractBlockLookupBundleOutcomesBatches = Effect.fn('BlockLookupExtractor.extractBlockLookupBundleOutcomes')(function* (
+	extractorPath: string,
+	sourcePaths: readonly string[],
+	options: BlockLookupBundleExtractionOptions,
+	previewMatchNamesFile: { directory: string; filePath: string } | null
+): Effect.fn.Return<ExtractorOutput[], unknown> {
+	const outputs: ExtractorOutput[] = [];
+	for (const batch of createExtractorSourceBatches(sourcePaths)) {
+		const { stdout, stderr } = yield* runBlockLookupBundleExtractor(extractorPath, batch, {
+			...options,
+			...(previewMatchNamesFile ? { previewMatchNamesFile: previewMatchNamesFile.filePath } : {})
+		});
+		if (stderr.trim()) {
+			log.warn(`Block Lookup native extractor stderr: ${stderr.trim()}`);
+		}
+		const output = yield* Effect.try({
+			try: () => parseExtractorOutput(stdout),
+			catch: (error) => toEffectOperationError('parse block lookup extractor output', error)
+		});
+		outputs.push(output);
+	}
+	return outputs;
+});
+
 export const extractBlockLookupBundleOutcomes = Effect.fnUntraced(function* (
 	sourcePaths: readonly string[],
 	options: BlockLookupBundleExtractionOptions = {}
@@ -211,31 +235,8 @@ export const extractBlockLookupBundleOutcomes = Effect.fnUntraced(function* (
 	}
 
 	const previewMatchNamesFile = yield* createPreviewMatchNamesFile(options.previewMatchNames);
-	const outputs = yield* Effect.gen(function* () {
-		const outputs: ExtractorOutput[] = [];
-		for (const batch of createExtractorSourceBatches(sourcePaths)) {
-			const { stdout, stderr } = yield* runBlockLookupBundleExtractor(extractorPath, batch, {
-				...options,
-				...(previewMatchNamesFile ? { previewMatchNamesFile: previewMatchNamesFile.filePath } : {})
-			});
-			if (stderr.trim()) {
-				log.warn(`Block Lookup native extractor stderr: ${stderr.trim()}`);
-			}
-			const output = yield* Effect.try({
-				try: () => parseExtractorOutput(stdout),
-				catch: (error) => toEffectOperationError('parse block lookup extractor output', error)
-			});
-			outputs.push(output);
-		}
-		return outputs;
-	}).pipe(
-		Effect.ensuring(
-			Effect.gen(function* () {
-				if (previewMatchNamesFile) {
-					yield* removePreviewMatchNamesDirectory(previewMatchNamesFile.directory);
-				}
-			})
-		),
+	const outputs = yield* extractBlockLookupBundleOutcomesBatches(extractorPath, sourcePaths, options, previewMatchNamesFile).pipe(
+		Effect.ensuring(previewMatchNamesFile ? removePreviewMatchNamesDirectory(previewMatchNamesFile.directory) : Effect.void),
 		Effect.catch((error) => {
 			log.warn('Block Lookup native extractor failed.');
 			log.warn(error);

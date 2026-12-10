@@ -33,7 +33,6 @@ export interface BlockLookupIndexRunStatus {
 interface BlockLookupWorkspaceSessionState extends BlockLookupSettingsState {
 	activeSearchRequestId: number;
 	availableModFilters: string[];
-	buildingIndex: boolean;
 	copyRowKeys: string[];
 	filteredRows: BlockLookupSearchRow[];
 	loadingResults: boolean;
@@ -52,7 +51,6 @@ type BlockLookupWorkspaceSessionEvent =
 	| { type: 'bootstrap-loaded'; settings: BlockLookupSettings; stats: BlockLookupIndexStats | null }
 	| { type: 'build-index-completed'; forceRebuild: boolean; result: BlockLookupBuildResult }
 	| { type: 'build-index-failed'; forceRebuild: boolean; message: string }
-	| { type: 'build-index-finished' }
 	| { type: 'build-index-progressed'; progress: BlockLookupIndexProgress }
 	| { type: 'build-index-status-cleared' }
 	| { type: 'build-index-started'; forceRebuild: boolean }
@@ -73,7 +71,6 @@ export function createBlockLookupWorkspaceSessionState(): BlockLookupWorkspaceSe
 	return {
 		activeSearchRequestId: 0,
 		availableModFilters: [],
-		buildingIndex: false,
 		copyRowKeys: [],
 		filteredRows: [],
 		loadingResults: false,
@@ -126,13 +123,8 @@ export function reduceBlockLookupWorkspaceSession(
 				...state,
 				indexRunStatus: createBlockLookupIndexRunFailureStatus(event.message, event.forceRebuild)
 			};
-		case 'build-index-finished':
-			return {
-				...state,
-				buildingIndex: false
-			};
 		case 'build-index-progressed':
-			if (!state.buildingIndex || state.indexRunStatus?.phase !== 'running') {
+			if (state.indexRunStatus?.phase !== 'running') {
 				return state;
 			}
 			return {
@@ -147,7 +139,6 @@ export function reduceBlockLookupWorkspaceSession(
 		case 'build-index-started':
 			return {
 				...state,
-				buildingIndex: true,
 				indexRunStatus: createBlockLookupIndexRunProgressStatus(event.forceRebuild)
 			};
 		case 'query-changed':

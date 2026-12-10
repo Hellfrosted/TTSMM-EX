@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from 'effect';
 import type { ModData } from '../model';
 import { createModInventoryContext, fetchModInventory } from './mod-fetcher';
-import { type SteamPersonaCache, SteamPersonaCacheLive } from './steam-persona-cache';
+import { SteamPersonaCache } from './steam-persona-cache';
 
 interface ProgressSender {
 	send: (channel: string, ...args: unknown[]) => void;
@@ -20,16 +20,20 @@ export class ModInventoryScanner extends Context.Service<
 	{
 		readonly scan: (request: ModInventoryScanRequest) => Effect.Effect<ModData[], unknown, SteamPersonaCache>;
 	}
->()('ttsmm/ModInventoryScanner') {}
+>()('ttsmm/ModInventoryScanner') {
+	static readonly layer = Layer.succeed(ModInventoryScanner)({
+		scan: Effect.fn('ModInventoryScanner.scan')(function* (
+			request: ModInventoryScanRequest
+		): Effect.fn.Return<ModData[], unknown, SteamPersonaCache> {
+			const context = createModInventoryContext(request.progressSender, request.localPath, request.knownWorkshopMods, request.platform, {
+				treatNuterraSteamBetaAsEquivalent: request.treatNuterraSteamBetaAsEquivalent
+			});
+			return yield* fetchModInventory(context);
+		})
+	});
+}
 
-export const ModInventoryScannerLive = Layer.succeed(ModInventoryScanner)({
-	scan: (request) => {
-		const context = createModInventoryContext(request.progressSender, request.localPath, request.knownWorkshopMods, request.platform, {
-			treatNuterraSteamBetaAsEquivalent: request.treatNuterraSteamBetaAsEquivalent
-		});
-		return fetchModInventory(context);
-	}
-});
+export const ModInventoryScannerLive = ModInventoryScanner.layer;
 
 export const scanModInventoryProgram = Effect.fnUntraced(function* (
 	request: ModInventoryScanRequest
@@ -39,5 +43,5 @@ export const scanModInventoryProgram = Effect.fnUntraced(function* (
 });
 
 export function scanModInventory(request: ModInventoryScanRequest): Effect.Effect<ModData[], unknown> {
-	return scanModInventoryProgram(request).pipe(Effect.provide(Layer.merge(ModInventoryScannerLive, SteamPersonaCacheLive)));
+	return scanModInventoryProgram(request).pipe(Effect.provide(Layer.merge(ModInventoryScanner.layer, SteamPersonaCache.layer)));
 }

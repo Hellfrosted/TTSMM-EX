@@ -4,6 +4,7 @@ import {
 	type CollectionStatusTag,
 	CollectionViewProps,
 	CorpType,
+	compareModDataAuthors,
 	compareModDataDisplayId,
 	compareModDataDisplayName,
 	DisplayModData,
@@ -548,35 +549,7 @@ const MAIN_COLUMN_SCHEMA: ColumnSchema[] = [
 		title: MainColumnTitles.AUTHORS,
 		dataIndex: 'authors',
 		width: getDefaultMainColumnWidth(MainColumnTitles.AUTHORS),
-		sorter: (a, b) => {
-			const v1 = a;
-			const v2 = b;
-			if (v1.authors) {
-				if (v2.authors) {
-					const l1 = v1.authors.length;
-					const l2 = v2.authors.length;
-					let ind = 0;
-					while (ind < l1 && ind < l2) {
-						if (v1.authors[ind] > v2.authors[ind]) {
-							return 1;
-						}
-						if (v1.authors[ind] < v2.authors[ind]) {
-							return -1;
-						}
-						ind += 1;
-					}
-					if (l1 > l2) {
-						return 1;
-					}
-					if (l1 < l2) {
-						return -1;
-					}
-					return 0;
-				}
-				return 1;
-			}
-			return -1;
-		},
+		sorter: compareModDataAuthors,
 		renderSetup: () => {
 			return (authors: string[] | undefined) => {
 				return (authors || []).map((author) => <MainCollectionTag key={author}>{author}</MainCollectionTag>);

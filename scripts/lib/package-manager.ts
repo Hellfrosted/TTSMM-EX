@@ -1,12 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from './paths';
+import { fenceMessage } from './terminal-style';
 
 const packageManagerExecPath = process.env.npm_execpath;
 
 const getPackageManagerCommand = (args: string[]) => {
 	if (!packageManagerExecPath) {
-		throw new Error('The package-manager exec path is not set. Run this script via "pnpm run".');
+		throw new Error(
+			fenceMessage(
+				'The package-manager exec path is not set',
+				'pnpm only sets `npm_execpath` when scripts run through it',
+				'run this script via `pnpm run`'
+			)
+		);
 	}
 
 	const extension = path.extname(packageManagerExecPath).toLowerCase();

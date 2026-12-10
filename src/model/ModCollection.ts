@@ -1,4 +1,4 @@
-import { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { MainCollectionConfig, MainColumnTitles } from './MainCollectionView';
 import { ModData } from './Mod';
 

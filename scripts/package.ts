@@ -1,11 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { copyGreenworksRuntime } from './lib/greenworks-runtime';
+import { copyGreenworksRuntime, formatMissingSteamworksFilesMessage } from './lib/greenworks-runtime';
 import { capturePackageManager, runPackageManager } from './lib/package-manager';
-import { repoRoot } from './lib/paths';
-import { cleanReleaseArtifacts } from './lib/release';
-import { terminalStyle } from './lib/terminal-style';
+import { releaseAppDistPath, releaseBuildPath, repoRoot } from './lib/paths';
+import { fenceMessage, terminalStyle } from './lib/terminal-style';
 
 type PublishMode = 'never' | 'onTagOrDraft';
 
@@ -33,18 +32,9 @@ const runElectronBuilder = (args: string[]) => {
 	});
 };
 
-const removeIfExists = (targetPath: string) => {
-	fs.rmSync(targetPath, { force: true, recursive: true });
-};
-
 const linkDirectory = (sourcePath: string, targetPath: string) => {
-	removeIfExists(targetPath);
+	fs.rmSync(targetPath, { force: true, recursive: true });
 	fs.symlinkSync(sourcePath, targetPath, 'junction');
-};
-
-const copyFile = (sourcePath: string, targetPath: string) => {
-	fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-	fs.copyFileSync(sourcePath, targetPath);
 };
 
 const sanitizePackageAppLock = () => {
@@ -85,11 +75,11 @@ const assertSteamworksNativeDepsReady = () => {
 	}
 
 	throw new Error(
-		[
-			'Steamworks SDK headers are missing from release/app Greenworks.',
-			'Run "pnpm run setup:steamworks" after configuring STEAMWORKS_SDK_PATH or .steamworks-sdk-path, then run packaging again.',
-			`Missing: ${path.relative(repoRoot, steamApiHeaderPath)}`
-		].join('\n')
+		formatMissingSteamworksFilesMessage(
+			'Steamworks SDK headers are missing from release/app Greenworks',
+			'The `steam_api.h` header was not staged with the Greenworks dependency, so the native build cannot compile against the Steamworks SDK',
+			[`Missing: ${path.relative(repoRoot, steamApiHeaderPath)}`]
+		)
 	);
 };
 
@@ -98,10 +88,13 @@ const stagePackageApp = () => {
 	const sourceNodeModulesPath = path.join(releaseAppPath, 'node_modules');
 	const targetNodeModulesPath = path.join(packageAppPath, 'node_modules');
 
-	removeIfExists(packageAppPath);
-	copyFile(path.join(releaseAppPath, 'package.json'), path.join(packageAppPath, 'package.json'));
-	copyFile(path.join(releaseAppPath, 'pnpm-lock.yaml'), path.join(packageAppPath, 'pnpm-lock.yaml'));
-	copyFile(releaseAppWorkspacePath, path.join(packageAppPath, 'pnpm-workspace.yaml'));
+	fs.rmSync(packageAppPath, { force: true, recursive: true });
+	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'package.json')), { recursive: true });
+	fs.copyFileSync(path.join(releaseAppPath, 'package.json'), path.join(packageAppPath, 'package.json'));
+	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-lock.yaml')), { recursive: true });
+	fs.copyFileSync(path.join(releaseAppPath, 'pnpm-lock.yaml'), path.join(packageAppPath, 'pnpm-lock.yaml'));
+	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-workspace.yaml')), { recursive: true });
+	fs.copyFileSync(releaseAppWorkspacePath, path.join(packageAppPath, 'pnpm-workspace.yaml'));
 	linkDirectory(path.join(releaseAppPath, 'dist'), path.join(packageAppPath, 'dist'));
 	fs.cpSync(path.join(releaseAppPath, 'bin'), path.join(packageAppPath, 'bin'), { recursive: true });
 	runPackageManager(['--dir', 'release/package-app', 'install', '--prod', '--ignore-scripts']);
@@ -166,7 +159,11 @@ for (let index = 0; index < cliArgs.length; index += 1) {
 if (requiredPlatform && process.platform !== requiredPlatform) {
 	console.error(
 		terminalStyle.error(
-			`This command requires ${requiredPlatform}. Current platform: ${process.platform}. Run it from a matching environment.`
+			fenceMessage(
+				`This command requires ${requiredPlatform}`,
+				`The current platform is ${process.platform}`,
+				'run it from a matching environment'
+			)
 		)
 	);
 	process.exit(1);
@@ -191,7 +188,9 @@ if (requiredPlatform === 'linux') {
 }
 
 assertSteamworksNativeDepsReady();
-cleanReleaseArtifacts();
+[releaseAppDistPath, releaseBuildPath].forEach((targetPath) => {
+	fs.rmSync(targetPath, { force: true, recursive: true });
+});
 runPackageManager(['run', 'build:block-lookup']);
 runPackageManager(['run', 'build']);
 stagePackageApp();

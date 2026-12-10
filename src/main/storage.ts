@@ -87,30 +87,96 @@ function createAtomicWritePaths(filepath: string) {
 	};
 }
 
+function sweepStaleAtomicTempFiles(filepath: string) {
+	const directory = path.dirname(filepath);
+	const baseName = path.basename(filepath);
+	let entries: string[];
+	try {
+		entries = fs.readdirSync(directory);
+	} catch {
+		return;
+	}
+	for (const entry of entries) {
+		if (!entry.startsWith(`${baseName}.`) || !entry.endsWith('.tmp')) {
+			continue;
+		}
+		try {
+			fs.unlinkSync(path.join(directory, entry));
+		} catch (error) {
+			log.error(`Failed to sweep stale temp file ${path.join(directory, entry)}`);
+			log.error(error);
+		}
+	}
+}
+
+function fsyncParentDirectory(filepath: string) {
+	try {
+		const fd = fs.openSync(path.dirname(filepath), 'r');
+		try {
+			fs.fsyncSync(fd);
+		} finally {
+			try {
+				fs.closeSync(fd);
+			} catch {
+				return;
+			}
+		}
+	} catch {
+		return;
+	}
+}
+
+function writeFileAtomicSync(filepath: string, contents: string | Uint8Array) {
+	fs.mkdirSync(path.dirname(filepath), { recursive: true });
+	sweepStaleAtomicTempFiles(filepath);
+
+	const { tempPath } = createAtomicWritePaths(filepath);
+	let fd: number | undefined;
+	let tempCreated = false;
+	try {
+		fd = fs.openSync(tempPath, 'wx');
+		tempCreated = true;
+		fs.writeFileSync(fd, contents);
+		fs.fsyncSync(fd);
+		fs.closeSync(fd);
+		fd = undefined;
+		fs.renameSync(tempPath, filepath);
+	} catch (error) {
+		if (fd !== undefined) {
+			try {
+				fs.closeSync(fd);
+			} catch {
+				// Best-effort close before reporting the original write failure.
+			}
+		}
+		if (tempCreated && fs.existsSync(tempPath)) {
+			try {
+				fs.unlinkSync(tempPath);
+			} catch (cleanupError) {
+				log.error(`Failed to clean up temp file ${tempPath}`);
+				log.error(cleanupError);
+			}
+		}
+		throw error;
+	}
+	fsyncParentDirectory(filepath);
+}
+
 export function writeUtf8FileAtomicEffect(filepath: string, contents: string): Effect.Effect<void, MainStorageError> {
 	return Effect.try({
 		try: () => {
-			fs.mkdirSync(path.dirname(filepath), { recursive: true });
-
-			const { tempPath } = createAtomicWritePaths(filepath);
-
-			try {
-				fs.writeFileSync(tempPath, contents, { encoding: 'utf8', flag: 'wx' });
-
-				fs.renameSync(tempPath, filepath);
-			} catch (error) {
-				if (fs.existsSync(tempPath)) {
-					try {
-						fs.unlinkSync(tempPath);
-					} catch (cleanupError) {
-						log.error(`Failed to clean up temp file ${tempPath}`);
-						log.error(cleanupError);
-					}
-				}
-				throw error;
-			}
+			writeFileAtomicSync(filepath, contents);
 		},
 		catch: (error) => new MainStorageError('atomic-write-utf8-file', filepath, error)
+	});
+}
+
+export function writeBytesFileAtomicEffect(filepath: string, contents: Uint8Array): Effect.Effect<void, MainStorageError> {
+	return Effect.try({
+		try: () => {
+			writeFileAtomicSync(filepath, contents);
+		},
+		catch: (error) => new MainStorageError('atomic-write-bytes-file', filepath, error)
 	});
 }
 

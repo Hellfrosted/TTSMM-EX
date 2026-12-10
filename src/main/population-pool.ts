@@ -267,7 +267,15 @@ function getSubscribedTechPage(pageNum: number, timeoutMs: number) {
 			return;
 		}
 		workshopQueryPending = true;
-		const timeout = setTimeout(() => reject(new Error('Workshop discovery timed out')), timeoutMs);
+		let settled = false;
+		const timeout = setTimeout(() => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			workshopQueryPending = false;
+			reject(new Error('Workshop discovery timed out'));
+		}, timeoutMs);
 		try {
 			Steamworks.ugcGetUserItems({
 				options: {
@@ -279,17 +287,29 @@ function getSubscribedTechPage(pageNum: number, timeoutMs: number) {
 				ugc_list: UserUGCList.Subscribed,
 				ugc_list_sort_order: UserUGCListSortOrder.SubscriptionDateDesc,
 				success_callback: (result) => {
+					if (settled) {
+						return;
+					}
+					settled = true;
 					workshopQueryPending = false;
 					clearTimeout(timeout);
 					resolve(result);
 				},
 				error_callback: (error) => {
+					if (settled) {
+						return;
+					}
+					settled = true;
 					workshopQueryPending = false;
 					clearTimeout(timeout);
 					reject(error);
 				}
 			});
 		} catch (error) {
+			if (settled) {
+				return;
+			}
+			settled = true;
 			workshopQueryPending = false;
 			clearTimeout(timeout);
 			reject(error);

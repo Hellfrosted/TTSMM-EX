@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { isExecutedDirectly } from './lib/is-main';
 import { repoRoot } from './lib/paths';
+import { fenceMessage } from './lib/terminal-style';
 
 type DownloadArtifact = (options: {
 	readonly artifactName: 'electron';
@@ -110,12 +111,24 @@ export async function ensureElectronBinary({
 	const extractCommand = createExtractCommand(process.platform, zipPath, paths.distDir);
 	const result = runCommand(extractCommand.command, extractCommand.args, { stdio: 'inherit' });
 	if (result.status !== 0) {
-		throw new Error(`Electron artifact extraction failed with exit code ${result.status ?? 'unknown'}.`);
+		throw new Error(
+			fenceMessage(
+				`Electron artifact extraction failed with exit code ${result.status ?? 'unknown'}`,
+				'The downloaded Electron archive could not be extracted into the Electron package directory',
+				'rerun `pnpm run ensure:electron`'
+			)
+		);
 	}
 
 	fs.writeFileSync(paths.pathFile, paths.executableName);
 	if (!isElectronBinaryReady(paths)) {
-		throw new Error(`Electron executable was not found after installation: ${paths.executablePath}`);
+		throw new Error(
+			fenceMessage(
+				`Electron executable was not found after installation: ${paths.executablePath}`,
+				'Extraction did not produce the expected Electron binary',
+				'rerun `pnpm run ensure:electron`'
+			)
+		);
 	}
 
 	return 0;
@@ -125,7 +138,15 @@ export async function runEnsureElectronBinaryCli() {
 	try {
 		return await ensureElectronBinary();
 	} catch (error) {
-		console.error(error instanceof Error ? error.message : 'Electron binary could not be installed.');
+		console.error(
+			error instanceof Error
+				? error.message
+				: fenceMessage(
+						'Electron binary could not be installed',
+						`The failure was not an Error: ${String(error)}`,
+						'rerun `pnpm run ensure:electron`'
+					)
+		);
 		return 1;
 	}
 }

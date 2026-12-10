@@ -5,11 +5,13 @@ import { Effect } from 'effect';
 import log from 'electron-log';
 import { toEffectOperationError } from 'shared/effect-errors';
 import type { BlockLookupBundlePreviewAsset } from './block-lookup-bundle-text-assets';
+import { writeBytesFileAtomicEffect, writeUtf8FileAtomicEffect } from './storage';
 
 const BLOCKPEDIA_URL = 'https://terratechgame.com/blockpedia/';
 const BLOCKPEDIA_CACHE_DIR = 'blockpedia';
 const BLOCKPEDIA_MANIFEST_FILENAME = 'manifest.json';
 const BLOCKPEDIA_MANIFEST_VERSION = 1;
+const BLOCKPEDIA_PREVIEW_DOWNLOAD_DEADLINE_MS = 30_000;
 
 interface BlockpediaPreviewEntry {
 	assetName: string;
@@ -166,9 +168,7 @@ function readCachedManifest(previewCacheDir: string): BlockpediaPreviewManifest 
 }
 
 function writeManifest(previewCacheDir: string, manifest: BlockpediaPreviewManifest) {
-	const manifestPath = getManifestPath(previewCacheDir);
-	fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-	fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+	return writeUtf8FileAtomicEffect(getManifestPath(previewCacheDir), JSON.stringify(manifest, null, 2));
 }
 
 const downloadBlockpediaPreviewImages = Effect.fnUntraced(function* (
@@ -177,11 +177,17 @@ const downloadBlockpediaPreviewImages = Effect.fnUntraced(function* (
 	fetchImpl: BlockpediaPreviewFetch
 ): Effect.fn.Return<BlockpediaPreviewEntry[]> {
 	const cachedEntries: BlockpediaPreviewEntry[] = [];
+	const deadline = Date.now() + BLOCKPEDIA_PREVIEW_DOWNLOAD_DEADLINE_MS;
 	for (const entry of entries) {
 		const cachePath = path.join(previewCacheDir, entry.cacheRelativePath);
 		if (!fs.existsSync(cachePath)) {
+			const remaining = deadline - Date.now();
+			if (remaining <= 0) {
+				log.warn('Blockpedia preview download deadline exceeded; returning previews cached so far.');
+				break;
+			}
 			const imageResponse = yield* Effect.tryPromise({
-				try: () => fetchImpl(entry.imageUrl, { signal: AbortSignal.timeout(15_000), redirect: 'error' }),
+				try: () => fetchImpl(entry.imageUrl, { signal: AbortSignal.timeout(Math.min(15_000, remaining)), redirect: 'error' }),
 				catch: (error) => toEffectOperationError('fetch Blockpedia preview image', error)
 			}).pipe(
 				Effect.catch((error) => {
@@ -206,14 +212,9 @@ const downloadBlockpediaPreviewImages = Effect.fnUntraced(function* (
 			if (!imageBytes) {
 				continue;
 			}
-			const cached = yield* Effect.try({
-				try: () => {
-					fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-					fs.writeFileSync(cachePath, Buffer.from(imageBytes));
-					return true;
-				},
-				catch: (error) => toEffectOperationError(`cache Blockpedia preview ${entry.imageUrl}`, error)
-			}).pipe(
+			const cached = yield* writeBytesFileAtomicEffect(cachePath, Buffer.from(imageBytes)).pipe(
+				Effect.mapError((error) => toEffectOperationError(`cache Blockpedia preview ${entry.imageUrl}`, error)),
+				Effect.as(true),
 				Effect.catch((error) => {
 					log.warn(`Failed to cache Blockpedia preview ${entry.imageUrl}`);
 					log.warn(error);
@@ -288,19 +289,16 @@ export const loadBlockpediaVanillaPreviewAssets = Effect.fnUntraced(function* (
 					if (entries.length === 0 || cachedEntries.length !== entries.length) {
 						return Effect.succeed(toPreviewAssets(cachedEntries));
 					}
-					return Effect.try({
-						try: () => {
-							const manifest: BlockpediaPreviewManifest = {
-								entries: cachedEntries,
-								fetchedAt: new Date().toISOString(),
-								sourceUrl: BLOCKPEDIA_URL,
-								version: BLOCKPEDIA_MANIFEST_VERSION
-							};
-							writeManifest(previewCacheDir, manifest);
-							return toPreviewAssets(manifest.entries);
-						},
-						catch: (error) => toEffectOperationError('write Blockpedia preview manifest', error)
-					});
+					const manifest: BlockpediaPreviewManifest = {
+						entries: cachedEntries,
+						fetchedAt: new Date().toISOString(),
+						sourceUrl: BLOCKPEDIA_URL,
+						version: BLOCKPEDIA_MANIFEST_VERSION
+					};
+					return writeManifest(previewCacheDir, manifest).pipe(
+						Effect.mapError((error) => toEffectOperationError('write Blockpedia preview manifest', error)),
+						Effect.as(toPreviewAssets(manifest.entries))
+					);
 				})
 			)
 		),

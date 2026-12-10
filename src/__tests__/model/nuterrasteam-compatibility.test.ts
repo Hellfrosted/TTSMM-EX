@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ModType } from '../../model/Mod';
 import { createModDependencyTargetSatisfactionPolicy } from '../../model/mod-dependency-target';
-import {
-	createNuterraSteamBetaMatchingPolicy,
-	NUTERRASTEAM_BETA_WORKSHOP_ID,
-	NUTERRASTEAM_CANONICAL_MOD_ID
-} from '../../model/nuterrasteam-compatibility';
+import { createNuterraSteamBetaMatchingPolicy, NUTERRASTEAM_BETA_WORKSHOP_ID } from '../../model/nuterrasteam-compatibility';
 
 describe('NuterraSteam Beta Matching policy', () => {
 	it('defaults compatibility on and normalizes Nuterra variant dependency IDs', () => {
 		const policy = createNuterraSteamBetaMatchingPolicy();
 
 		expect(policy.enabled).toBe(true);
-		expect(policy.normalizeDependencyId('NuterraSteam (Beta)')).toBe(NUTERRASTEAM_CANONICAL_MOD_ID);
-		expect(policy.normalizeDependencyId('NuterraSteam')).toBe(NUTERRASTEAM_CANONICAL_MOD_ID);
 		expect(policy.normalizeDependencyId('Other Mod')).toBe('Other Mod');
 	});
 

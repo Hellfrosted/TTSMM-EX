@@ -1,7 +1,7 @@
 import net from 'node:net';
 import os from 'node:os';
 import { isExecutedDirectly } from './lib/is-main';
-import { terminalStyle } from './lib/terminal-style';
+import { fenceMessage, terminalStyle } from './lib/terminal-style';
 
 interface PortCheckOptions {
 	hosts?: Array<string | undefined>;
@@ -30,7 +30,11 @@ export function assertPortAvailable(port: number, host: string | undefined) {
 			if (error.code === 'EADDRINUSE') {
 				reject(
 					new Error(
-						terminalStyle.danger(`Port "${port}" on "localhost" is already in use. Please use another port. ex: PORT=4343 pnpm run dev`)
+						fenceMessage(
+							`Port "${port}" on "localhost" is already in use`,
+							'Another process is already listening on that port',
+							'use another port, for example `PORT=4343 pnpm run dev`'
+						)
 					)
 				);
 				return;
@@ -71,7 +75,7 @@ export async function runCheckPortInUseCli(options: PortCheckOptions = {}) {
 		await assertConfiguredPortAvailable(options);
 		return 0;
 	} catch (error) {
-		console.error((error as Error).message);
+		console.error(terminalStyle.danger(error instanceof Error ? error.message : String(error)));
 		return 1;
 	}
 }

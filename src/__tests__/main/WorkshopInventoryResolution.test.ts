@@ -1,15 +1,18 @@
 import { it } from '@effect/vitest';
 import { Duration, Effect } from 'effect';
 import { afterEach, describe, expect, vi, it as vitestIt } from 'vitest';
+import { createActor } from 'xstate';
 import { ModInventoryProgress } from '../../main/mod-inventory-progress';
 import { buildWorkshopModBatch, scanWorkshopInventory } from '../../main/mod-workshop-inventory';
 import Steamworks from '../../main/steamworks';
+import { workshopDependencyExpansionMachine } from '../../main/workshop-dependency-chunk-resolution';
 import { WorkshopPagingStalled } from '../../main/workshop-errors';
 import {
 	applyWorkshopInventorySubscribedPageTransition,
 	createWorkshopInventorySubscribedPageTransition,
 	expandPendingWorkshopDependencies,
 	scanWorkshopInventoryExpansion,
+	type WorkshopDependencyExpansionAdapters,
 	WorkshopInventoryExpansion,
 	type WorkshopInventoryProgressEffect
 } from '../../main/workshop-inventory-expansion';
@@ -19,6 +22,11 @@ import { createWorkshopDetails } from './test-utils';
 describe('WorkshopInventoryExpansion', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+	});
+
+	const createMachineAdapters = (knownWorkshopMods: Set<bigint> = new Set()): WorkshopDependencyExpansionAdapters => ({
+		getDetailsForWorkshopModList: () => Effect.succeed([]),
+		knownWorkshopMods
 	});
 
 	vitestIt('tracks resolved workshop mods and queues missing dependencies', () => {
@@ -330,23 +338,163 @@ describe('WorkshopInventoryExpansion', () => {
 		})
 	);
 
-	vitestIt('turns chunk observations into failure, duplicate, progress, and completion effects', () => {
+	vitestIt('completes immediately when the machine starts with no pending workshop mods', () => {
+		const progressEffects: WorkshopInventoryProgressEffect[] = [];
+		const emptyActor = createActor(workshopDependencyExpansionMachine, {
+			input: {
+				adapters: createMachineAdapters(),
+				expansion: new WorkshopInventoryExpansion(),
+				onProgressEffect: (effect) => progressEffects.push(effect)
+			}
+		}).start();
+
+		expect(emptyActor.getSnapshot().value).toBe('completed');
+		expect(emptyActor.getSnapshot().status).toBe('done');
+		expect(emptyActor.getSnapshot().context.dependencyItems).toBe(0);
+		expect(emptyActor.getSnapshot().context.currentChunk).toEqual([]);
+		expect(progressEffects).toEqual([]);
+
+		const resolvedWorkshopID = BigInt(80);
+		const resolvedExpansion = new WorkshopInventoryExpansion(new Set([resolvedWorkshopID]));
+		resolvedExpansion.addResolvedMod({
+			uid: `workshop:${resolvedWorkshopID}`,
+			id: 'Resolved',
+			type: ModType.WORKSHOP,
+			workshopID: resolvedWorkshopID
+		});
+		const resolvedActor = createActor(workshopDependencyExpansionMachine, {
+			input: { adapters: createMachineAdapters(), expansion: resolvedExpansion }
+		}).start();
+
+		expect(resolvedActor.getSnapshot().value).toBe('completed');
+		expect(resolvedActor.getSnapshot().context.dependencyItems).toBe(0);
+		expect(resolvedExpansion.getPendingWorkshopMods()).toEqual(new Set());
+	});
+
+	vitestIt('applies a single chunk observation through the machine and completes', () => {
+		expect(workshopDependencyExpansionMachine.config.states).toHaveProperty('applyingChunk');
 		const first = BigInt(90);
 		const missing = BigInt(91);
 		const expansion = new WorkshopInventoryExpansion(new Set([first, missing]));
-		expect(expansion.startDependencyExpansion()).toEqual([
-			{ type: 'increment-workshop-total', count: 2 },
-			{ type: 'fetch-dependency-chunk', workshopIDs: [first, missing] }
-		]);
+		const progressEffects: WorkshopInventoryProgressEffect[] = [];
+		const actor = createActor(workshopDependencyExpansionMachine, {
+			input: {
+				adapters: createMachineAdapters(),
+				expansion,
+				onProgressEffect: (effect) => progressEffects.push(effect)
+			}
+		}).start();
+
+		expect(actor.getSnapshot().value).toBe('fetchingChunk');
+		expect(actor.getSnapshot().context.currentChunk).toEqual([first, missing]);
+		expect(actor.getSnapshot().context.remainingChunks).toEqual([]);
+		expect(actor.getSnapshot().context.dependencyItems).toBe(2);
+		expect(progressEffects).toEqual([{ type: 'increment-workshop-total', count: 2 }]);
+
 		const mod: ModData = { uid: `workshop:${first}`, id: 'Installed', type: ModType.WORKSHOP, workshopID: first };
-		expect(expansion.observeDependencyChunk({ type: 'success', mods: [mod, mod] }, new Set())).toEqual([
-			{ type: 'dependency-expansion-complete', dependencyItems: 2 }
-		]);
+		actor.send({ type: 'chunk-observed', observation: { type: 'success', mods: [mod, mod] } });
+
+		expect(actor.getSnapshot().value).toBe('completed');
+		expect(actor.getSnapshot().status).toBe('done');
+		expect(actor.getSnapshot().context.dependencyItems).toBe(2);
+		expect(progressEffects).toEqual([{ type: 'increment-workshop-total', count: 2 }]);
 		expect(expansion.getUnresolvedWorkshopItems()).toEqual([
 			{ workshopID: first, reason: 'duplicate' },
 			{ workshopID: missing, reason: 'hydration-failed' }
 		]);
 		expect(expansion.getWorkshopMods()).toEqual([mod]);
+	});
+
+	vitestIt('starts a new pass for dependencies discovered in the previous pass', () => {
+		const parentWorkshopID = BigInt(22);
+		const dependencyWorkshopID = BigInt(23);
+		const expansion = new WorkshopInventoryExpansion(new Set([parentWorkshopID]));
+		const progressEffects: WorkshopInventoryProgressEffect[] = [];
+		const actor = createActor(workshopDependencyExpansionMachine, {
+			input: {
+				adapters: createMachineAdapters(new Set([parentWorkshopID])),
+				expansion,
+				onProgressEffect: (effect) => progressEffects.push(effect)
+			}
+		}).start();
+
+		expect(actor.getSnapshot().value).toBe('fetchingChunk');
+		expect(actor.getSnapshot().context.currentChunk).toEqual([parentWorkshopID]);
+		expect(actor.getSnapshot().context.dependencyItems).toBe(1);
+
+		actor.send({
+			type: 'chunk-observed',
+			observation: {
+				type: 'success',
+				mods: [
+					{
+						uid: `workshop:${parentWorkshopID}`,
+						id: 'Parent',
+						type: ModType.WORKSHOP,
+						workshopID: parentWorkshopID,
+						steamDependencies: [dependencyWorkshopID],
+						steamDependencyNames: { [dependencyWorkshopID.toString()]: 'Dependency' }
+					}
+				]
+			}
+		});
+
+		expect(actor.getSnapshot().value).toBe('fetchingChunk');
+		expect(actor.getSnapshot().context.currentChunk).toEqual([dependencyWorkshopID]);
+		expect(actor.getSnapshot().context.dependencyItems).toBe(2);
+		expect(progressEffects).toEqual([
+			{ type: 'increment-workshop-total', count: 1 },
+			{ type: 'increment-workshop-total', count: 1 }
+		]);
+
+		actor.send({
+			type: 'chunk-observed',
+			observation: {
+				type: 'success',
+				mods: [
+					{
+						uid: `workshop:${dependencyWorkshopID}`,
+						id: 'Dependency',
+						type: ModType.WORKSHOP,
+						workshopID: dependencyWorkshopID
+					}
+				]
+			}
+		});
+
+		expect(actor.getSnapshot().value).toBe('completed');
+		expect(actor.getSnapshot().status).toBe('done');
+		expect(actor.getSnapshot().context.dependencyItems).toBe(2);
+		expect(expansion.getWorkshopMods()).toEqual([
+			expect.objectContaining({ id: 'Parent', workshopID: parentWorkshopID }),
+			expect.objectContaining({ id: 'Dependency', workshopID: dependencyWorkshopID })
+		]);
+		expect(expansion.getPendingWorkshopMods()).toEqual(new Set());
+		expect(expansion.getUnresolvedWorkshopItems()).toEqual([]);
+	});
+
+	vitestIt('records metadata failures as observations and continues the machine to completion', () => {
+		const failedWorkshopID = BigInt(25);
+		const expansion = new WorkshopInventoryExpansion(new Set([failedWorkshopID]));
+		const progressEffects: WorkshopInventoryProgressEffect[] = [];
+		const actor = createActor(workshopDependencyExpansionMachine, {
+			input: {
+				adapters: createMachineAdapters(),
+				expansion,
+				onProgressEffect: (effect) => progressEffects.push(effect)
+			}
+		}).start();
+
+		actor.send({ type: 'chunk-observed', observation: { type: 'metadata-failed' } });
+
+		expect(actor.getSnapshot().value).toBe('completed');
+		expect(actor.getSnapshot().status).toBe('done');
+		expect(actor.getSnapshot().context.dependencyItems).toBe(1);
+		expect(progressEffects).toEqual([
+			{ type: 'increment-workshop-total', count: 1 },
+			{ type: 'increment-loaded-mods', count: 1 }
+		]);
+		expect(expansion.getUnresolvedWorkshopItems()).toEqual([{ workshopID: failedWorkshopID, reason: 'metadata-failed' }]);
 	});
 
 	it.effect('finishes each chunk before scheduling filtered discoveries in the next pass', () =>

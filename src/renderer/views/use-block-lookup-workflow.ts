@@ -31,7 +31,6 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	const [sessionState, dispatchSessionEvent] = useReducer(reduceBlockLookupWorkspaceSession, createBlockLookupWorkspaceSessionState());
 	const {
 		availableModFilters,
-		buildingIndex,
 		filteredRows,
 		loadingResults,
 		query,
@@ -46,6 +45,7 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 		workshopRoot,
 		indexRunStatus
 	} = sessionState;
+	const buildingIndex = indexRunStatus?.phase === 'running';
 	const { config: appConfig, mods } = appState;
 	const { gameExec } = appConfig;
 	const searchRequestIdRef = useRef(0);
@@ -320,8 +320,6 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 					},
 					'error'
 				);
-			} finally {
-				dispatchSessionEvent({ type: 'build-index-finished' });
 			}
 		},
 		[buildIndexMutation, buildRequest, modSources.length, openNotification, query, refreshResults]

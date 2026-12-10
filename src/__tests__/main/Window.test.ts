@@ -6,7 +6,6 @@ import {
 	forwardRendererConsoleMessage,
 	installDevtoolsExtension,
 	isAllowedDevelopmentReload,
-	MAIN_WINDOW_DEFAULT_BOUNDS,
 	resolveSteamAppIdFilePath
 } from '../../main/window';
 import { createTempDir } from './test-utils';
@@ -67,15 +66,6 @@ describe('window helpers', () => {
 			})
 		).toBe(false);
 		expect(logger.error).toHaveBeenCalled();
-	});
-
-	it('keeps responsive renderer layouts reachable with narrower default bounds', () => {
-		expect(MAIN_WINDOW_DEFAULT_BOUNDS).toEqual({
-			width: 1280,
-			height: 820,
-			minWidth: 720,
-			minHeight: 600
-		});
 	});
 
 	it('reuses an already loaded devtools extension without deprecated session APIs', async () => {

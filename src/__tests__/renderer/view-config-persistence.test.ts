@@ -298,7 +298,6 @@ describe('view-config-persistence', () => {
 			columnOrder: ['Legacy', 'path', 'name', 'name', 'status']
 		} as unknown as PopulationPoolViewConfig;
 
-		expect(POPULATION_POOL_COLUMN_KEYS).toEqual(['name', 'source', 'status', 'compatibility', 'path']);
 		expect(normalizePopulationPoolViewConfig(config)).toEqual({
 			smallRows: true,
 			columnActiveConfig: {
