@@ -42,6 +42,7 @@
 		"package:linux": "node --import=tsx ./scripts/package.ts --platform linux",
 		"rebuild:electron": "electron-rebuild --parallel --types prod,dev,optional --module-dir release/app",
 		"smoke:steamworks": "node --import=tsx ./scripts/smoke-steamworks.ts",
+		"ship:workshop-data": "node --import=tsx ./scripts/ship-workshop-data.ts",
 		"smoke:ui": "pnpm run build && pnpm run smoke:ui:built",
 		"smoke:ui:built": "node --import=tsx ./scripts/smoke-ui.ts",
 		"smoke:ui:packaged": "pnpm run package && pnpm run smoke:ui:built -- --packaged",
