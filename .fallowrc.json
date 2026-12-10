@@ -2,8 +2,11 @@
 	"$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
 	"entry": [
 		"scripts/after-pack-set-win-icon.cjs",
+		"scripts/block-lookup-search-workload.mts",
 		"scripts/check-native-dep.ts",
 		"scripts/electron-rebuild.ts",
+		"scripts/fast-anything-hooks.mjs",
+		"scripts/fast-anything-register.mjs",
 		"scripts/link-modules.ts",
 		"scripts/vite-dev.ts",
 		"src/__benchmarks__/**/*.ts",

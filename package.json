@@ -49,6 +49,8 @@
 		"test": "vitest run",
 		"bench": "vitest bench --run --config vitest.bench.config.mts",
 		"bench:route-switch": "cross-env TTSMM_ROUTE_BENCH=1 vitest run src/__tests__/renderer/route-switch-latency.test.tsx",
+		"bench:block-lookup-search": "node --import=./scripts/fast-anything-register.mjs ./scripts/block-lookup-search-workload.mts",
+		"fast-anything:scan": "fast-anything scan -- node --import=./scripts/fast-anything-register.mjs ./scripts/block-lookup-search-workload.mts",
 		"typecheck": "tsc -b",
 		"validate": "pnpm run lint && pnpm run check:fallow && pnpm run typecheck && pnpm run check:effect && pnpm run ensure:electron && pnpm run test && pnpm run build",
 		"validate:agent-ci": "pnpm run validate:agent-ci:linux",
