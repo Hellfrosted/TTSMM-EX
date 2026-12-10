@@ -9,7 +9,7 @@ interface SteamPersonaApi {
 }
 
 interface PersonaLookup {
-	deferred: Deferred.Deferred<string>;
+	deferred: Deferred.Deferred<string | undefined>;
 	isNew: boolean;
 }
 
@@ -28,17 +28,18 @@ function tryGetPersonaName(steamworks: SteamPersonaApi, steamID: string): string
 export class SteamPersonaCache extends Context.Service<
 	SteamPersonaCache,
 	{
-		readonly resolve: (steamID: string, timeoutMs?: number) => Effect.Effect<string>;
+		readonly resolve: (steamID: string, timeoutMs?: number) => Effect.Effect<string | undefined>;
 	}
 >()('ttsmm/SteamPersonaCache') {
 	static make = (steamworks: SteamPersonaApi) =>
 		Effect.gen(function* () {
-			const pendingLookups = yield* Ref.make(new Map<string, Deferred.Deferred<string>>());
+			const pendingLookups = yield* Ref.make(new Map<string, Deferred.Deferred<string | undefined>>());
 			const listeningForPersonaChanges = yield* Ref.make(false);
+			const resolvedNames = yield* Ref.make(new Map<string, string>());
 			const services = yield* Effect.context<never>();
 			const runFork = Effect.runForkWith(services);
 
-			const resolveLookup = (steamID: string, resolvedName: string, expectedLookup?: Deferred.Deferred<string>) =>
+			const resolveLookup = (steamID: string, resolvedName: string | undefined, expectedLookup?: Deferred.Deferred<string | undefined>) =>
 				Ref.modify(pendingLookups, (currentLookups) => {
 					const pendingLookup = currentLookups.get(steamID);
 					if (!pendingLookup || (expectedLookup && pendingLookup !== expectedLookup)) {
@@ -53,31 +54,47 @@ export class SteamPersonaCache extends Context.Service<
 					)
 				);
 
+			const recordPersonaName = (steamID: string, resolvedName: string) =>
+				Ref.update(resolvedNames, (currentNames) => new Map(currentNames).set(steamID, resolvedName)).pipe(
+					Effect.andThen(resolveLookup(steamID, resolvedName))
+				);
+
 			const ensurePersonaChangeListener = Ref.modify(listeningForPersonaChanges, (isListening) => [!isListening, true] as const).pipe(
 				Effect.flatMap((shouldListen) =>
 					shouldListen
 						? Effect.sync(() => {
 								steamworks.on(ValidGreenworksChannels.PERSONA_STATE_CHANGE, (steamID: string) => {
-									const resolvedName = tryGetPersonaName(steamworks, steamID) || steamID;
-									runFork(resolveLookup(steamID, resolvedName));
+									const resolvedName = tryGetPersonaName(steamworks, steamID);
+									if (resolvedName) {
+										runFork(recordPersonaName(steamID, resolvedName));
+									}
 								});
 							})
 						: Effect.void
 				)
 			);
 
-			const resolve = Effect.fn('SteamPersonaCache.resolve')(function* (steamID: string, timeoutMs = 5000): Effect.fn.Return<string> {
+			const resolve = Effect.fn('SteamPersonaCache.resolve')(function* (
+				steamID: string,
+				timeoutMs = 5000
+			): Effect.fn.Return<string | undefined> {
+				const cachedName = yield* Ref.get(resolvedNames).pipe(Effect.map((currentNames) => currentNames.get(steamID)));
+				if (cachedName !== undefined) {
+					return cachedName;
+				}
+
 				yield* ensurePersonaChangeListener;
 
 				const currentPersonaName = tryGetPersonaName(steamworks, steamID);
 				if (currentPersonaName) {
+					yield* Ref.update(resolvedNames, (currentNames) => new Map(currentNames).set(steamID, currentPersonaName));
 					return currentPersonaName;
 				}
 
-				const deferred = yield* Deferred.make<string>();
+				const deferred = yield* Deferred.make<string | undefined>();
 				const lookup = yield* Ref.modify(
 					pendingLookups,
-					(currentLookups): readonly [PersonaLookup, Map<string, Deferred.Deferred<string>>] => {
+					(currentLookups): readonly [PersonaLookup, Map<string, Deferred.Deferred<string | undefined>>] => {
 						const pendingLookup = currentLookups.get(steamID);
 						if (pendingLookup) {
 							return [{ deferred: pendingLookup, isNew: false }, currentLookups] as const;
@@ -90,17 +107,18 @@ export class SteamPersonaCache extends Context.Service<
 
 				if (lookup.isNew) {
 					yield* Effect.sleep(`${timeoutMs} millis`).pipe(
-						Effect.andThen(resolveLookup(steamID, steamID, lookup.deferred)),
+						Effect.andThen(resolveLookup(steamID, undefined, lookup.deferred)),
 						Effect.forkDetach({ startImmediately: true })
 					);
 					yield* Effect.sync(() => {
 						try {
 							const requestStarted = steamworks.requestUserInformation(steamID, true);
 							if (!requestStarted) {
-								runFork(resolveLookup(steamID, tryGetPersonaName(steamworks, steamID) || steamID, lookup.deferred));
+								const currentName = tryGetPersonaName(steamworks, steamID);
+								runFork(currentName ? recordPersonaName(steamID, currentName) : resolveLookup(steamID, undefined, lookup.deferred));
 							}
 						} catch {
-							runFork(resolveLookup(steamID, steamID, lookup.deferred));
+							runFork(resolveLookup(steamID, undefined, lookup.deferred));
 						}
 					});
 				}
