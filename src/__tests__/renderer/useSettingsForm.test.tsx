@@ -213,7 +213,7 @@ describe('useSettingsForm', () => {
 				userOverrides: new Map()
 			}
 		});
-		const updateLogLevel = vi.fn();
+		const updateLogLevel = vi.fn<typeof window.electron.updateLogLevel>();
 		window.electron.updateLogLevel = updateLogLevel;
 		vi.mocked(window.electron.updateConfig)
 			.mockResolvedValueOnce(null)

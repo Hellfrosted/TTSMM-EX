@@ -34,9 +34,9 @@ function collection(mods: string[]): ModCollection {
 	};
 }
 
-function validationResult(collection: ModCollection, success = true): CollectionWorkspaceValidationResult {
+function validationResult(validatedCollection: ModCollection, success = true): CollectionWorkspaceValidationResult {
 	const result = createCollectionWorkspaceValidationResult({
-		collection,
+		collection: validatedCollection,
 		config: DEFAULT_CONFIG,
 		success,
 		summary
@@ -153,12 +153,8 @@ describe('collection-workspace-session', () => {
 
 		expect(session.launchReadiness.ready).toBe(false);
 		expect(session.launchReadiness.blockers).toContain(blocker);
-		if (blocker === 'saving-draft') {
-			expect(session.savingDraft).toBe(true);
-		}
-		if (blocker === 'validating-draft') {
-			expect(session.validatingDraft).toBe(true);
-		}
+		expect(session.savingDraft).toBe(blocker === 'saving-draft');
+		expect(session.validatingDraft).toBe(blocker === 'validating-draft');
 	});
 
 	it('keeps launch command available when launch can validate the current draft first', () => {

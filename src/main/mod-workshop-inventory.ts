@@ -69,7 +69,7 @@ const scanLinuxWorkshopInventory = Effect.fnUntraced(function* ({
 	const explicitKnownWorkshopMods = new Set(knownWorkshopMods);
 	const workshopIDs = new Set<bigint>([...allSubscribedItems, ...explicitKnownWorkshopMods]);
 
-	log.debug(`All subscribed items: [${allSubscribedItems}]`);
+	log.debug(`All subscribed items: [${allSubscribedItems.join(',')}]`);
 	const workshopDetailsMap = yield* getWorkshopDetailsMap(workshopIDs);
 
 	return yield* scanWorkshopInventoryExpansion({
@@ -131,7 +131,7 @@ export const scanWorkshopInventory = Effect.fnUntraced(function* ({
 				return Effect.succeed<bigint[]>([]);
 			})
 		);
-		log.debug(`All subscribed items: [${allSubscribedItems}]`);
+		log.debug(`All subscribed items: [${allSubscribedItems.join(',')}]`);
 	}
 
 	return yield* scanWorkshopInventoryExpansion({

@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { EResult } from '../../main/steamworks/types';
+import { EResult, type SteamUGCDetails } from '../../main/steamworks/types';
 import {
 	applyWorkshopDependencySnapshotResult,
 	createWorkshopDependencySnapshot,
@@ -56,7 +56,7 @@ describe('workshop dependency snapshots', () => {
 	});
 
 	it('resolves dependency names from Steamworks child details', async () => {
-		const getDetails = vi.fn((workshopIDs: bigint[]) => {
+		const getDetails = vi.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>((workshopIDs: bigint[]) => {
 			expect(workshopIDs).toEqual([BigInt(11), BigInt(22)]);
 			return Effect.succeed([
 				createWorkshopDetails({ publishedFileId: BigInt(11), title: 'Harmony (2.2.2)' }),
@@ -86,7 +86,7 @@ describe('workshop dependency snapshots', () => {
 	});
 
 	it('ignores failed dependency details when resolving dependency names', async () => {
-		const getDetails = vi.fn(() =>
+		const getDetails = vi.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>(() =>
 			Effect.succeed([
 				createWorkshopDetails({
 					publishedFileId: BigInt(11),
@@ -115,7 +115,7 @@ describe('workshop dependency snapshots', () => {
 
 	it('ingests known, known-empty, unknown, and failed dependency snapshots as one batch', async () => {
 		const fetchedAt = 1777777777777;
-		const getDetails = vi.fn((workshopIDs: bigint[]) => {
+		const getDetails = vi.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>((workshopIDs: bigint[]) => {
 			expect(workshopIDs).toEqual([BigInt(11)]);
 			return Effect.succeed([createWorkshopDetails({ publishedFileId: BigInt(11), title: 'Harmony (2.2.2)' })]);
 		});
@@ -207,7 +207,7 @@ describe('workshop dependency snapshots', () => {
 
 	it('fetches explicit dependency snapshots through Steamworks details only', async () => {
 		const getDetails = vi
-			.fn()
+			.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>()
 			.mockReturnValueOnce(
 				Effect.succeed([
 					createWorkshopDetails({
@@ -234,7 +234,7 @@ describe('workshop dependency snapshots', () => {
 	});
 
 	it('returns unknown when Steamworks omits dependency children', async () => {
-		const getDetails = vi.fn().mockReturnValueOnce(
+		const getDetails = vi.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>().mockReturnValueOnce(
 			Effect.succeed([
 				createWorkshopDetails({
 					publishedFileId: BigInt(77),
@@ -251,13 +251,15 @@ describe('workshop dependency snapshots', () => {
 	});
 
 	it('returns failed when Steamworks details are unavailable', async () => {
-		const getDetails = vi.fn().mockReturnValueOnce(Effect.fail(new Error('Steamworks unavailable')));
+		const getDetails = vi
+			.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>()
+			.mockReturnValueOnce(Effect.fail(new Error('Steamworks unavailable')));
 
 		await expect(Effect.runPromise(fetchWorkshopDependencySnapshot(BigInt(77), getDetails))).resolves.toEqual({ status: 'failed' });
 	});
 
 	it('returns failed when Steamworks returns a non-success item result', async () => {
-		const getDetails = vi.fn().mockReturnValueOnce(
+		const getDetails = vi.fn<(workshopIDs: bigint[]) => Effect.Effect<SteamUGCDetails[], unknown>>().mockReturnValueOnce(
 			Effect.succeed([
 				createWorkshopDetails({
 					publishedFileId: BigInt(77),

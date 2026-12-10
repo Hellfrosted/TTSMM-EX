@@ -12,6 +12,7 @@ import {
 	scanPopulationPool
 } from '../../main/population-pool';
 import type { SteamUGCDetails } from '../../main/steamworks';
+import { EResult, UGCItemVisibility } from '../../main/steamworks/types';
 import Steamworks from '../../main/steamworks';
 
 let tempDir = '';
@@ -36,7 +37,7 @@ afterEach(() => {
 it('preserves corrupt Workshop request data and reports the read error', () => {
 	const requestPath = path.join(tempDir, 'population-pool-workshop-requests.json');
 	fs.writeFileSync(requestPath, '{invalid');
-	expect(() => readWorkshopPopulationRequests(tempDir)).toThrow();
+	expect(() => readWorkshopPopulationRequests(tempDir)).toThrow(SyntaxError);
 	expect(fs.readFileSync(requestPath, 'utf8')).toBe('{invalid');
 });
 
@@ -46,8 +47,8 @@ function createWorkshopDetails(overrides: Partial<SteamUGCDetails>): SteamUGCDet
 		banned: false,
 		tagsTruncated: false,
 		fileType: 0,
-		result: 1,
-		visibility: 0,
+		result: EResult.k_EResultOK,
+		visibility: UGCItemVisibility.Public,
 		score: 0,
 		file: '',
 		fileName: '',
@@ -83,7 +84,7 @@ describe('population pool scanner', () => {
 
 		const result = await scanPopulationPool(tempDir, { localDir });
 
-		expect(result.rows.map((row) => [row.name, row.source, row.compatibility]).sort()).toEqual([
+		expect(result.rows.map((row) => [row.name, row.source, row.compatibility]).toSorted()).toEqual([
 			['Readme', 'active', 'compatible'],
 			['Scout', 'active', 'compatible']
 		]);
@@ -97,8 +98,10 @@ describe('population pool scanner', () => {
 		fs.mkdirSync(disabledPath, { recursive: true });
 		fs.writeFileSync(path.join(disabledPath, 'Other.rawtech'), '{"blocks":[]}');
 		const originalReaddir = fs.readdirSync;
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the spy impl receives the readdirSync options union; forwarding it verbatim needs the overload cast.
 		vi.spyOn(fs, 'readdirSync').mockImplementation(((folder, options) => {
 			if (folder === path.dirname(activePath)) throw new Error('access denied');
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forwarding the readdirSync options union verbatim needs the never cast.
 			return originalReaddir(folder, options as never);
 		}) as typeof fs.readdirSync);
 		const result = await scanPopulationPool(tempDir, { localDir });
@@ -159,6 +162,7 @@ describe('population pool scanner', () => {
 			disablePopulationEntry(tempDir, {
 				row: activeRow!,
 				localDir,
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- malformed guard flag: string where boolean true is required.
 				confirmedWhileGameRunning: 'false' as never
 			})
 		).rejects.toThrow('Population Pool writes require running-game guard confirmation.');
@@ -192,7 +196,7 @@ describe('population pool scanner', () => {
 				localDir,
 				confirmedWhileGameRunning: true
 			})
-		).rejects.toThrow();
+		).rejects.toThrow(/ENOENT|outside its expected folder/);
 	});
 
 	it('adds a scanned saved snapshot to the active population folder', async () => {
@@ -235,7 +239,7 @@ describe('population pool scanner', () => {
 			const contents = fs
 				.readdirSync(path.dirname(activePath))
 				.map((name) => fs.readFileSync(path.join(path.dirname(activePath), name), 'utf8'));
-			expect(contents.sort()).toEqual(['{"version":1}', '{"version":2}', '{"version":3}']);
+			expect(contents.toSorted()).toEqual(['{"version":1}', '{"version":2}', '{"version":3}']);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -305,7 +309,7 @@ describe('population pool scanner', () => {
 		const result = await scanPopulationPool(tempDir, { localDir });
 		const savedRows = result.rows.filter((row) => row.source === 'saved-candidate');
 
-		expect(savedRows.map((row) => [row.name, row.canStableAdd, row.compatibility]).sort()).toEqual([
+		expect(savedRows.map((row) => [row.name, row.canStableAdd, row.compatibility]).toSorted()).toEqual([
 			['Plain Snapshot', false, 'unavailable'],
 			['RawTech Snapshot', true, 'compatible']
 		]);
@@ -409,7 +413,7 @@ describe('population pool scanner', () => {
 								response: {
 									publishedfiledetails: [
 										{
-											result: 1,
+											result: EResult.k_EResultOK,
 											publishedfileid: '101',
 											consumer_app_id: 285920,
 											title: 'Fallback Tech',
@@ -428,7 +432,7 @@ describe('population pool scanner', () => {
 			expect(query).toHaveBeenCalledTimes(1);
 			const second = scanPopulationPool(tempDir, {});
 			expect(query).toHaveBeenCalledTimes(2);
-			finishers[0]!();
+			finishers[0]();
 			const third = await scanPopulationPool(tempDir, {});
 			expect(query).toHaveBeenCalledTimes(2);
 			expect(third.rows.filter((row) => row.source === 'workshop-candidate')).toMatchObject([{ workshopId: '101', name: 'Fallback Tech' }]);

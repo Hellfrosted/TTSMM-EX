@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { VirtualTableRow } from 'renderer/components/virtual-table-primitives';
 import { formatDateStr } from 'util/Date';
+import { toRenderableValue } from './mod-details-presentation';
 import { DEFAULT_SELECTION_COLUMN_WIDTH, getMainCollectionVirtualColumnStyle } from './main-collection-table-layout';
 
 interface MainCollectionCellRenderContext {
@@ -73,16 +74,17 @@ function getMainCollectionCellContent(
 	rowIndex: number,
 	context: MainCollectionCellRenderContext
 ): ReactNode {
-	const value = record[column.dataIndex as keyof DisplayModData];
+	const value = Object.prototype.hasOwnProperty.call(record, column.dataIndex)
+		? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hasOwnProperty check proves dataIndex names an own DisplayModData field for these schema columns.
+			record[column.dataIndex as keyof DisplayModData]
+		: undefined;
 	if (column.render) {
 		return column.render(value, record, rowIndex, context);
 	}
-
 	if (value instanceof Date) {
 		return formatDateStr(value);
 	}
-
-	return value as ReactNode;
+	return toRenderableValue(value);
 }
 
 function getBodyCellProps(column: MainCollectionRowColumn, record: DisplayModData) {
@@ -215,7 +217,7 @@ export const MainCollectionVirtualRow = memo(function MainCollectionVirtualRow({
 						className={`MainCollectionVirtualCell MainCollectionVirtualCell--align-${alignment} ${column.className || ''}`}
 						data-column-title={column.title}
 						style={{
-							...(bodyCellProps?.style || {}),
+							...bodyCellProps?.style,
 							...getMainCollectionVirtualColumnStyle(widthStyle || 120),
 							textAlign: alignment
 						}}

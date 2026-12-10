@@ -30,7 +30,7 @@ import { DetailIconButton, ModDetailsFooterHeader, ModDetailsPreview } from './m
 import { ModTypeIcon } from './mod-type-presentation';
 
 interface DetailDescriptionItem {
-	label: ReactNode;
+	label: string;
 	children: ReactNode;
 	span?: number;
 }
@@ -61,11 +61,7 @@ function DetailDescriptions({ column = 1, items }: { column?: number; items: Det
 	return (
 		<div className={`ModDetailDescriptions ModDetailDescriptions--columns-${column}`}>
 			{items.map((item) => (
-				<div
-					key={String(item.label)}
-					className="ModDetailDescriptionsItem"
-					style={{ gridColumn: item.span ? `span ${item.span}` : undefined }}
-				>
+				<div key={item.label} className="ModDetailDescriptionsItem" style={{ gridColumn: item.span ? `span ${item.span}` : undefined }}>
 					<div className="ModDetailDescriptionsLabel">{item.label}</div>
 					<div className="ModDetailDescriptionsValue">{item.children}</div>
 				</div>
@@ -182,7 +178,11 @@ function dependencyLookupReducer(state: DependencyLookupState, action: Dependenc
 			return { ...state, loadingDependencies: false };
 		case 'record-changed':
 		case 'tab-left':
-			return { ...state, dependencyLookupError: undefined, dependencyLookupNotice: undefined };
+			return {
+				...state,
+				dependencyLookupError: undefined,
+				dependencyLookupNotice: undefined
+			};
 		case 'retry-requested':
 			return {
 				...state,
@@ -218,6 +218,7 @@ function getWorkshopDependencyEmptyText(recordType: ModType, snapshotState: Work
 		case 'stale-known':
 			return 'No Workshop dependencies are known for this mod.';
 	}
+	return undefined;
 }
 
 const NAME_SCHEMA: DetailColumn = {
@@ -386,7 +387,7 @@ function useModDetailsFooterContent({
 			requestedDependencyLookupUidRef.current === currentRecordUid ||
 			!!dependencyLookupError
 		) {
-			return;
+			return undefined;
 		}
 
 		let cancelled = false;
@@ -457,7 +458,7 @@ function useModDetailsFooterContent({
 
 	const getIgnoredRenderer = useCallback(
 		(type: DependenciesTableType) => {
-			const { uid: currentRecordUid } = currentRecord;
+			const { uid: ignoredRecordUid } = currentRecord;
 			const ignoreBadValidation = appConfig.ignoredValidationErrors;
 
 			let errorType: ModErrorType | undefined;
@@ -475,8 +476,8 @@ function useModDetailsFooterContent({
 			}
 
 			return (_: unknown, record: DisplayModData) => {
-				const ignoredErrors = ignoreBadValidation.get(errorType as ModErrorType);
-				const myIgnoredErrors = ignoredErrors ? ignoredErrors[currentRecordUid] || [] : [];
+				const ignoredErrors = ignoreBadValidation.get(errorType);
+				const myIgnoredErrors = ignoredErrors ? ignoredErrors[ignoredRecordUid] || [] : [];
 				const dependencyKey = getModDataDependencyIgnoreKey(record);
 				const { name: recordName, type: recordType, uid: recordUid } = record;
 				const recordDisplayName = recordName || getModDataDisplayName(record) || recordUid;
@@ -491,19 +492,19 @@ function useModDetailsFooterContent({
 						disabled={recordType !== ModType.DESCRIPTOR && type === DependenciesTableType.REQUIRED}
 						onChange={(checked) => {
 							const nextConfig = structuredClone(appConfig);
-							let nextIgnoredErrors = nextConfig.ignoredValidationErrors.get(errorType as ModErrorType);
+							let nextIgnoredErrors = nextConfig.ignoredValidationErrors.get(errorType);
 							if (!nextIgnoredErrors) {
 								nextIgnoredErrors = {};
-								nextConfig.ignoredValidationErrors.set(errorType as ModErrorType, nextIgnoredErrors);
+								nextConfig.ignoredValidationErrors.set(errorType, nextIgnoredErrors);
 							}
 
-							const existingValues = nextIgnoredErrors[currentRecordUid] || [];
+							const existingValues = nextIgnoredErrors[ignoredRecordUid] || [];
 							const targetValue = type === DependenciesTableType.REQUIRED ? dependencyKey : recordUid;
 							if (!targetValue) {
 								return;
 							}
 
-							nextIgnoredErrors[currentRecordUid] = checked
+							nextIgnoredErrors[ignoredRecordUid] = checked
 								? [...new Set([...existingValues, targetValue])]
 								: existingValues.filter((ignoredID) => ignoredID !== targetValue);
 
@@ -708,8 +709,14 @@ function useModDetailsFooterContent({
 						: []),
 					{ label: 'Author', children: currentRecord.authors },
 					{ label: 'Tags', children: steamTags.concat(userTags) },
-					{ label: 'Created', children: formatDateStr(currentRecord.dateCreated) },
-					{ label: 'Installed', children: formatDateStr(currentRecord.dateAdded) },
+					{
+						label: 'Created',
+						children: formatDateStr(currentRecord.dateCreated)
+					},
+					{
+						label: 'Installed',
+						children: formatDateStr(currentRecord.dateAdded)
+					},
 					{
 						label: 'Description',
 						span: descriptionColumns,
@@ -726,7 +733,7 @@ function useModDetailsFooterContent({
 	};
 
 	const renderInspectTab = () => {
-		const { activeCollection, mods } = appState;
+		const { activeCollection: inspectActiveCollection, mods } = appState;
 		const modDescriptor = getDescriptor(mods, currentRecord);
 
 		return (
@@ -785,7 +792,14 @@ function useModDetailsFooterContent({
 										label: 'Tags',
 										children: currentRecord.tags ? currentRecord.tags.join(', ') : null
 									},
-									...(currentRecord?.overrides?.tags ? [{ label: 'User Tags', children: currentRecord.overrides.tags.join(', ') }] : []),
+									...(currentRecord?.overrides?.tags
+										? [
+												{
+													label: 'User Tags',
+													children: currentRecord.overrides.tags.join(', ')
+												}
+											]
+										: []),
 									{ label: 'Description', children: currentRecord.description }
 								]}
 							/>
@@ -820,10 +834,22 @@ function useModDetailsFooterContent({
 											: null
 									},
 									{ label: 'Requires RR', children: 'UNKNOWN' },
-									{ label: 'Has Code', children: (!!currentRecord.hasCode).toString() },
-									{ label: 'Date Added', children: formatDateStr(currentRecord.dateAdded) },
-									{ label: 'Date Created', children: formatDateStr(currentRecord.dateCreated) },
-									{ label: 'Date Updated', children: formatDateStr(currentRecord.lastUpdate) },
+									{
+										label: 'Has Code',
+										children: (!!currentRecord.hasCode).toString()
+									},
+									{
+										label: 'Date Added',
+										children: formatDateStr(currentRecord.dateAdded)
+									},
+									{
+										label: 'Date Created',
+										children: formatDateStr(currentRecord.dateCreated)
+									},
+									{
+										label: 'Date Updated',
+										children: formatDateStr(currentRecord.lastUpdate)
+									},
 									{ label: 'Image', children: currentRecord.preview },
 									{ label: 'Path', children: currentRecord.path },
 									{ label: 'Size', children: currentRecord.size },
@@ -846,17 +872,29 @@ function useModDetailsFooterContent({
 						children: (
 							<DetailDescriptions
 								items={[
-									{ label: 'Subscribed', children: (!!currentRecord.subscribed).toString() },
-									{ label: 'Downloading', children: (!!currentRecord.downloading).toString() },
+									{
+										label: 'Subscribed',
+										children: (!!currentRecord.subscribed).toString()
+									},
+									{
+										label: 'Downloading',
+										children: (!!currentRecord.downloading).toString()
+									},
 									{
 										label: 'Download Pending',
 										children: (!!currentRecord.downloadPending).toString()
 									},
-									{ label: 'Needs Update', children: (!!currentRecord.needsUpdate).toString() },
-									{ label: 'Is Installed', children: (!!currentRecord.installed).toString() },
+									{
+										label: 'Needs Update',
+										children: (!!currentRecord.needsUpdate).toString()
+									},
+									{
+										label: 'Is Installed',
+										children: (!!currentRecord.installed).toString()
+									},
 									{
 										label: 'Is Active',
-										children: (!!activeCollection && activeCollection.mods.includes(currentRecord.uid)).toString()
+										children: (!!inspectActiveCollection && inspectActiveCollection.mods.includes(currentRecord.uid)).toString()
 									}
 								]}
 							/>
@@ -909,21 +947,12 @@ function useModDetailsFooterContent({
 	const { conflictingModData, dependentModData, requiredModData } = useMemo(() => {
 		return createModDependencyProjection(mods, currentRecord);
 	}, [currentRecord, mods]);
-	const requiredDependencyColumns = useMemo(() => getDependenciesSchema(DependenciesTableType.REQUIRED), [getDependenciesSchema]);
-	const dependentDependencyColumns = useMemo(() => getDependenciesSchema(DependenciesTableType.DEPENDENT), [getDependenciesSchema]);
-	const conflictingDependencyColumns = useMemo(() => getDependenciesSchema(DependenciesTableType.CONFLICT), [getDependenciesSchema]);
-	const requiredDependencyRowSelection = useMemo(
-		() => getDependenciesRowSelection(DependenciesTableType.REQUIRED, requiredModData),
-		[getDependenciesRowSelection, requiredModData]
-	);
-	const dependentDependencyRowSelection = useMemo(
-		() => getDependenciesRowSelection(DependenciesTableType.DEPENDENT, dependentModData),
-		[getDependenciesRowSelection, dependentModData]
-	);
-	const conflictingDependencyRowSelection = useMemo(
-		() => getDependenciesRowSelection(DependenciesTableType.CONFLICT, conflictingModData),
-		[getDependenciesRowSelection, conflictingModData]
-	);
+	const requiredDependencyColumns = getDependenciesSchema(DependenciesTableType.REQUIRED);
+	const dependentDependencyColumns = getDependenciesSchema(DependenciesTableType.DEPENDENT);
+	const conflictingDependencyColumns = getDependenciesSchema(DependenciesTableType.CONFLICT);
+	const requiredDependencyRowSelection = getDependenciesRowSelection(DependenciesTableType.REQUIRED, requiredModData);
+	const dependentDependencyRowSelection = getDependenciesRowSelection(DependenciesTableType.DEPENDENT, dependentModData);
+	const conflictingDependencyRowSelection = getDependenciesRowSelection(DependenciesTableType.CONFLICT, conflictingModData);
 
 	const currentRecordID = getModDataDisplayId(currentRecord);
 	const tabItems = [

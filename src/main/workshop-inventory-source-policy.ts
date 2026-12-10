@@ -1,7 +1,7 @@
 import type { ModData } from '../model';
 import type { WorkshopInventoryItemSource, WorkshopInventoryResolvedRecord } from './workshop-inventory-types';
 
-function getWorkshopInventorySourceRank(source: WorkshopInventoryItemSource) {
+function getWorkshopInventorySourceRank(source: WorkshopInventoryItemSource): number {
 	switch (source) {
 		case 'known':
 			return 3;
@@ -9,6 +9,8 @@ function getWorkshopInventorySourceRank(source: WorkshopInventoryItemSource) {
 			return 2;
 		case 'dependency':
 			return 1;
+		default:
+			return 0;
 	}
 }
 

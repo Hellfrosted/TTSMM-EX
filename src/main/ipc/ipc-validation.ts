@@ -13,7 +13,7 @@ interface ParseEffectIpcPayloadOptions {
 	readonly onExcessProperty?: 'error' | 'ignore';
 }
 
-export function parseEffectIpcPayload<S extends Schema.Decoder<unknown, never>>(
+export function parseEffectIpcPayload<S extends Schema.Decoder<unknown>>(
 	channel: ValidChannel,
 	schema: S,
 	payload: unknown,
@@ -31,8 +31,10 @@ export function parseEffectIpcPayload<S extends Schema.Decoder<unknown, never>>(
 		return Schema.decodeUnknownSync(schema)(payload, decodeOptions);
 	} catch (error) {
 		if (Schema.isSchemaError(error)) {
-			throw new Error(formatInvalidEffectPayloadMessage(channel, error));
+			throw new Error(formatInvalidEffectPayloadMessage(channel, error), {
+				cause: error
+			});
 		}
-		throw new Error(`Invalid IPC payload for ${channel}: ${getErrorMessage(error)}`);
+		throw new Error(`Invalid IPC payload for ${channel}: ${getErrorMessage(error)}`, { cause: error });
 	}
 }

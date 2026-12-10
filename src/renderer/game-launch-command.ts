@@ -23,9 +23,10 @@ export function createGameLaunchCommand(input: {
 	pureVanilla?: boolean;
 	workshopID: string | bigint;
 }): GameLaunchCommand {
-	const workshopIDText = input.workshopID.toString();
+	const workshopID = typeof input.workshopID === 'bigint' ? input.workshopID : BigInt(input.workshopID);
+	const workshopIDText = workshopID.toString();
 	const actualMods = input.modList.flatMap((modData) =>
-		modData && modData.workshopID !== BigInt(workshopIDText) ? [`[${modData.uid.toString().replaceAll(' ', ':/%20')}]`] : []
+		modData && modData.workshopID !== workshopID ? [`[${modData.uid.replaceAll(' ', ':/%20')}]`] : []
 	);
 	let args: string[] = [];
 	let passedWorkshopID: string | null = workshopIDText;

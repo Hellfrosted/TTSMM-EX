@@ -28,7 +28,7 @@ describe('useModMetadata', () => {
 		});
 		setupDescriptors(mods, appState.config.userOverrides);
 
-		const onMetadataUpdate = vi.fn();
+		const onMetadataUpdate = vi.fn<Parameters<typeof useModMetadata>[1]>();
 		renderHook(() => useModMetadata(appState, onMetadataUpdate));
 
 		const metadataCallback = vi.mocked(window.electron.onModMetadataUpdate).mock.calls[0]?.[0];
@@ -79,7 +79,7 @@ describe('useModMetadata', () => {
 		});
 		setupDescriptors(mods, appState.config.userOverrides);
 
-		const onMetadataUpdate = vi.fn();
+		const onMetadataUpdate = vi.fn<Parameters<typeof useModMetadata>[1]>();
 		renderHook(() => useModMetadata(appState, onMetadataUpdate));
 
 		const metadataCallback = vi.mocked(window.electron.onModMetadataUpdate).mock.calls[0]?.[0];

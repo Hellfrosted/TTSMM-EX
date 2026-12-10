@@ -99,7 +99,9 @@ export async function ensureElectronBinary({
 	}
 
 	const electronRequire = createRequire(path.join(packageDir, 'package.json'));
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses the installed electron package.json from node_modules at this boundary.
 	const electronPackage = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')) as { readonly version: string };
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- @electron/get ships no types for this require boundary; the asserted shape is exactly the surface used below.
 	const { downloadArtifact } = electronRequire('@electron/get') as {
 		readonly downloadArtifact: DownloadArtifact;
 	};
@@ -115,7 +117,9 @@ export async function ensureElectronBinary({
 
 	fs.mkdirSync(paths.distDir, { recursive: true });
 	const extractCommand = createExtractCommand(process.platform, zipPath, paths.distDir);
-	const result = runCommand(extractCommand.command, extractCommand.args, { stdio: 'inherit' });
+	const result = runCommand(extractCommand.command, extractCommand.args, {
+		stdio: 'inherit'
+	});
 	if (result.status !== 0) {
 		throw new Error(
 			fenceMessage(

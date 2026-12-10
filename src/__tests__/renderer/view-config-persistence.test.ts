@@ -4,8 +4,7 @@ import {
 	type BlockLookupViewConfig,
 	type MainCollectionConfig,
 	MainColumnTitles,
-	POPULATION_POOL_COLUMN_KEYS,
-	type PopulationPoolViewConfig
+	POPULATION_POOL_COLUMN_KEYS
 } from '../../model';
 import { blockLookupColumnsToConfig, getConfiguredBlockLookupColumns } from '../../renderer/block-lookup-column-config';
 import type { BlockLookupColumnConfig } from '../../renderer/block-lookup-column-definitions';
@@ -256,19 +255,15 @@ describe('view-config-persistence', () => {
 	});
 
 	it('omits default-equivalent block lookup widths', () => {
-		const columns = createDefaultBlockLookupColumns().map((column) => ({
-			...column,
-			width: column.defaultWidth
-		}));
+		const columns = createDefaultBlockLookupColumns().map((column) => Object.assign(column, { width: column.defaultWidth }));
 
 		expect(blockLookupColumnsToConfig(columns).columnWidthConfig).toBeUndefined();
 	});
 
 	it('updates block lookup draft visibility without hiding the final visible column', () => {
-		const columns = getConfiguredBlockLookupColumns().map((column) => ({
-			...column,
-			visible: column.title === BlockLookupColumnTitles.BLOCK
-		}));
+		const columns = getConfiguredBlockLookupColumns().map((column) =>
+			Object.assign(column, { visible: column.title === BlockLookupColumnTitles.BLOCK })
+		);
 
 		expect(setBlockLookupDraftColumnVisibility(columns, 'blockName', false)).toBe(columns);
 		expect(
@@ -293,10 +288,9 @@ describe('view-config-persistence', () => {
 	});
 
 	it('marks only the final visible block lookup draft column as not hideable', () => {
-		const columns = getConfiguredBlockLookupColumns().map((column) => ({
-			...column,
-			visible: column.title === BlockLookupColumnTitles.BLOCK
-		}));
+		const columns = getConfiguredBlockLookupColumns().map((column) =>
+			Object.assign(column, { visible: column.title === BlockLookupColumnTitles.BLOCK })
+		);
 
 		expect(getBlockLookupDraftColumnStates(columns).flatMap((state) => (state.cannotHide ? [state.column.title] : []))).toEqual([
 			BlockLookupColumnTitles.BLOCK
@@ -331,7 +325,7 @@ describe('view-config-persistence', () => {
 				Legacy: 999
 			},
 			columnOrder: ['Legacy', 'path', 'name', 'name', 'status']
-		} as unknown as PopulationPoolViewConfig;
+		};
 
 		expect(normalizePopulationPoolViewConfig(config)).toEqual({
 			smallRows: true,

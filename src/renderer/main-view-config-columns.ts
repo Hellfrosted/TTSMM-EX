@@ -12,7 +12,7 @@ export function setMainCollectionColumnWidth(config: AppConfig, column: MainColu
 	const nextConfig = structuredClone(config);
 	const nextMainConfig = normalizeMainCollectionConfig(nextConfig.viewConfigs.main);
 	nextMainConfig.columnWidthConfig = {
-		...(nextMainConfig.columnWidthConfig || {}),
+		...nextMainConfig.columnWidthConfig,
 		[column]: normalizedWidth
 	};
 	nextConfig.viewConfigs.main = nextMainConfig;
@@ -25,14 +25,14 @@ export function setMainCollectionColumnVisibility(config: AppConfig, column: Mai
 		return undefined;
 	}
 
-	const currentlyVisible = currentColumnActiveConfig[column] !== false;
+	const currentlyVisible = currentColumnActiveConfig[column] ?? true;
 	if (currentlyVisible === visible) {
 		return undefined;
 	}
 
 	const nextConfig = structuredClone(config);
 	const nextMainConfig = normalizeMainCollectionConfig(nextConfig.viewConfigs.main);
-	const nextColumnActiveConfig = { ...(nextMainConfig.columnActiveConfig || {}) };
+	const nextColumnActiveConfig = { ...nextMainConfig.columnActiveConfig };
 	if (visible) {
 		delete nextColumnActiveConfig[column];
 	} else {

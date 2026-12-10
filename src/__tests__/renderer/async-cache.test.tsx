@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { AppConfig } from '../../model';
+import { type AppConfig, ModType } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import type { ElectronApi } from '../../shared/electron-api';
 
@@ -113,7 +113,7 @@ describe('renderer async cache', () => {
 			userOverrides
 		});
 		const equivalentRequest = createModMetadataScanRequest({
-			allCollections: new Map([...allCollections].reverse()),
+			allCollections: new Map([...allCollections].toReversed()),
 			workshopID: DEFAULT_CONFIG.workshopID,
 			forceReload: false,
 			userOverrides: equivalentOverrides
@@ -235,7 +235,7 @@ describe('renderer async cache', () => {
 			ignoredValidationErrors: new Map(),
 			userOverrides: new Map()
 		};
-		const commit = vi.fn();
+		const commit = vi.fn<(nextConfig: AppConfig) => void>();
 
 		await writeConfig(nextConfig);
 		expect(window.electron.updateConfig).toHaveBeenCalledWith(nextConfig);
@@ -287,7 +287,7 @@ describe('renderer async cache', () => {
 			forceReload: false,
 			userOverrides
 		});
-		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' }]);
+		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
 		vi.mocked(window.electron.readModMetadata).mockResolvedValue(refreshedMods);
 
 		await expect(
@@ -477,7 +477,19 @@ describe('renderer async cache', () => {
 
 		const oldRequest = fetchBlockLookupBootstrap();
 		await vi.waitFor(() => expect(finishOld).toBeDefined());
-		vi.mocked(window.electron.buildBlockLookupIndex).mockResolvedValueOnce({} as never);
+		vi.mocked(window.electron.buildBlockLookupIndex).mockResolvedValueOnce({
+			stats: {
+				sources: 0,
+				scanned: 0,
+				skipped: 0,
+				removed: 0,
+				blocks: 0,
+				updatedBlocks: 0,
+				renderedPreviewsEnabled: false,
+				renderedPreviews: 0,
+				unavailablePreviews: 0
+			}
+		});
 		const { result } = renderHook(() => useBuildBlockLookupIndexMutation());
 		await act(async () => {
 			await result.current.mutateAsync({});

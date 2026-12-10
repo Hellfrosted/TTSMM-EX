@@ -2,9 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite-plus';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const resolvePath = (...segments: string[]) => path.resolve(__dirname, ...segments);
+const currentFilePath = fileURLToPath(import.meta.url);
+const currentDirPath = path.dirname(currentFilePath);
+const resolvePath = (...segments: string[]) => path.resolve(currentDirPath, ...segments);
 
 const alias = {
 	model: resolvePath('src/model'),

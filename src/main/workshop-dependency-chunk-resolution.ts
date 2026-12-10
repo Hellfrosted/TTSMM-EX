@@ -32,8 +32,11 @@ export type WorkshopDependencyChunkResolutionInput = Omit<
 
 export const workshopDependencyExpansionMachine = setup({
 	types: {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input shapes.
 		context: {} as WorkshopDependencyChunkResolutionContext,
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input shapes.
 		events: {} as WorkshopDependencyChunkResolutionEvent,
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input shapes.
 		input: {} as WorkshopDependencyChunkResolutionInput
 	},
 	actions: {
@@ -113,7 +116,11 @@ export const workshopDependencyExpansionMachine = setup({
 		},
 		applyingChunk: {
 			always: [
-				{ target: 'fetchingChunk', guard: 'hasNextChunk', actions: 'advanceChunk' },
+				{
+					target: 'fetchingChunk',
+					guard: 'hasNextChunk',
+					actions: 'advanceChunk'
+				},
 				{ target: 'startingPass', actions: 'completeDependencyQueuePass' }
 			]
 		},

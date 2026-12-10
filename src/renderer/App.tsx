@@ -85,7 +85,7 @@ export function AppViewStage({ active, children, name, overflow = 'hidden' }: Ap
 			data-active={active ? 'true' : 'false'}
 			data-view-stage={name}
 			onBlurCapture={(event) => {
-				if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+				if (!event.currentTarget.contains(event.relatedTarget)) {
 					setContainsFocus(false);
 				}
 			}}
@@ -236,6 +236,7 @@ export function AppShell() {
 		settings: initialRouteKind === 'settings'
 	});
 	const effectivePathname = previewPathname ?? currentPathname;
+	const [previousStagePathname, setPreviousStagePathname] = useState(effectivePathname);
 	const appShell = createAppShellViewModel({
 		activeCollection,
 		configErrorCount,
@@ -243,8 +244,13 @@ export function AppShell() {
 		loadingMods: !!loadingMods,
 		madeConfigEdits: !!madeConfigEdits,
 		pathname: effectivePathname,
-		savingConfig: !!savingConfig
+		savingConfig
 	});
+	if (!appShell.isLoadingRoute && previousStagePathname !== effectivePathname) {
+		const stageKey = getWorkspaceStageKey(effectivePathname);
+		setPreviousStagePathname(effectivePathname);
+		setMountedStages((current) => (current[stageKey] ? current : { ...current, [stageKey]: true }));
+	}
 	const navigateToSteamworks = useEffectEvent(() => {
 		navigateApp(APP_ROUTES.loadingSteamworks);
 	});
@@ -295,22 +301,15 @@ export function AppShell() {
 		setPreviewPathname(null);
 	}, [currentPathname]);
 
-	useLayoutEffect(() => {
-		if (appShell.isLoadingRoute) {
-			return;
-		}
-
-		const stageKey = getWorkspaceStageKey(effectivePathname);
-		setMountedStages((current) => (current[stageKey] ? current : { ...current, [stageKey]: true }));
-	}, [appShell.isLoadingRoute, effectivePathname]);
-
 	useEffect(() => {
 		if (appShell.isLoadingRoute) {
 			return undefined;
 		}
 
 		if (typeof window.requestIdleCallback === 'function') {
-			const idleId = window.requestIdleCallback(preloadWorkspaceRoutes, { timeout: 1000 });
+			const idleId = window.requestIdleCallback(preloadWorkspaceRoutes, {
+				timeout: 1000
+			});
 			return () => {
 				window.cancelIdleCallback(idleId);
 			};

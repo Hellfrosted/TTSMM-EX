@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { filterCollectionRowsByTags, getCollectionRowFilterTags } from '../collection-mod-row-filter';
 import type { useCollectionWorkspace } from './use-collection-workspace';
 
@@ -23,16 +23,20 @@ export function useCollectionRowFilters({
 		baseRows.forEach((row) => {
 			getCollectionRowFilterTags(row).forEach((tag) => tags.add(tag));
 		});
-		return Array.from(tags).sort((left, right) => left.localeCompare(right));
+		return Array.from(tags).toSorted((left, right) => left.localeCompare(right));
 	}, [baseRows]);
-	useEffect(() => {
-		if (selectedFilterTags.length === 0) return;
-		const availableTagSet = new Set(availableFilterTags);
-		setSelectedFilterTags((currentTags) => {
-			const retainedTags = currentTags.filter((tag) => availableTagSet.has(tag));
-			return retainedTags.length === currentTags.length ? currentTags : retainedTags;
-		});
-	}, [availableFilterTags, selectedFilterTags.length]);
+	const availableFilterTagsKey = availableFilterTags.join('\u0000');
+	const [previousAvailableFilterTagsKey, setPreviousAvailableFilterTagsKey] = useState(availableFilterTagsKey);
+	if (previousAvailableFilterTagsKey !== availableFilterTagsKey) {
+		setPreviousAvailableFilterTagsKey(availableFilterTagsKey);
+		if (selectedFilterTags.length > 0) {
+			const availableTagSet = new Set(availableFilterTags);
+			setSelectedFilterTags((currentTags) => {
+				const retainedTags = currentTags.filter((tag) => availableTagSet.has(tag));
+				return retainedTags.length === currentTags.length ? currentTags : retainedTags;
+			});
+		}
+	}
 	const visibleRows = useMemo(
 		() => filterCollectionRowsByTags(filteredRows || rows, selectedFilterTags),
 		[filteredRows, rows, selectedFilterTags]

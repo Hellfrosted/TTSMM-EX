@@ -53,7 +53,14 @@ export function normalizeMainCollectionConfig(config?: MainCollectionConfig): Ma
 		defaultWidth: getDefaultMainColumnWidth
 	});
 	const active = normalizedConfig.columnActiveConfig;
-	if (active?.[MainColumnTitles.NAME] === false && active[MainColumnTitles.ID] === false) delete active[MainColumnTitles.NAME];
+	if (
+		active?.[MainColumnTitles.NAME] === false &&
+		active !== undefined &&
+		Object.hasOwn(active, MainColumnTitles.ID) &&
+		!active[MainColumnTitles.ID]
+	) {
+		delete active[MainColumnTitles.NAME];
+	}
 	if (isFiniteNumber(config?.detailsOverlayWidth)) {
 		normalizedConfig.detailsOverlayWidth = Math.max(MAIN_DETAILS_OVERLAY_MIN_WIDTH, Math.round(config.detailsOverlayWidth));
 	}

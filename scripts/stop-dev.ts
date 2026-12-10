@@ -6,8 +6,8 @@ import psList, { type ProcessDescriptor } from 'ps-list';
 import { isExecutedDirectly } from './lib/is-main';
 
 const execFileAsync = promisify(execFile);
-const __filename = fileURLToPath(import.meta.url);
-const repoRoot = path.resolve(path.dirname(__filename), '..');
+const currentFilePath = fileURLToPath(import.meta.url);
+const repoRoot = path.resolve(path.dirname(currentFilePath), '..');
 const devScriptPath = path.join(repoRoot, 'scripts', 'vite-dev.ts');
 const cleanElectronEnvScriptPath = path.join(repoRoot, 'scripts', 'run-with-clean-electron-env.ts');
 
@@ -45,6 +45,7 @@ export function parseWindowsProcessList(rawOutput: string): ProcessDescriptor[] 
 		return [];
 	}
 
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses PowerShell ConvertTo-Json output at this boundary; fields are read defensively with ?? and entries without a pid are dropped below.
 	const parsed = JSON.parse(trimmedOutput) as WindowsProcessDescriptor | WindowsProcessDescriptor[];
 	const processes = Array.isArray(parsed) ? parsed : [parsed];
 	return processes.flatMap((processInfo) => {

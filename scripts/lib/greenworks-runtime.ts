@@ -37,6 +37,7 @@ export const copyGreenworksRuntime = (sourcePath: string, targetPath: string, pl
 	}
 
 	fs.rmSync(targetPath, { force: true, recursive: true });
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses the staged greenworks package.json at this boundary; the listed keys are deleted regardless of the remaining shape.
 	const packageJson = JSON.parse(fs.readFileSync(path.join(sourcePath, 'package.json'), 'utf8')) as {
 		dependencies?: Record<string, string>;
 		devDependencies?: Record<string, string>;

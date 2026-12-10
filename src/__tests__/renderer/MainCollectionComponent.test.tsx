@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { CollectionViewProps, MainColumnTitles, ModType } from '../../model';
+import { CollectionViewProps, type MainCollectionTableCommands, MainColumnTitles, ModType } from '../../model';
 import { MainCollectionView } from '../../renderer/components/collections/MainCollectionComponent';
 import { createDataTransfer } from './test-utils';
 
@@ -10,16 +10,26 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+function getMainCollectionScrollPane(): HTMLDivElement {
+	const scrollPane = document.querySelector('.MainCollectionVirtualScroll');
+	if (!(scrollPane instanceof HTMLDivElement)) {
+		throw new Error('Main collection virtual scroll pane not found');
+	}
+	return scrollPane;
+}
+
 function stubCoarsePointer(matches = true) {
 	Object.defineProperty(window, 'matchMedia', {
 		configurable: true,
 		writable: true,
-		value: vi.fn((query: string) => ({
-			matches: query === '(pointer: coarse)' ? matches : false,
-			media: query,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn()
-		}))
+		value: vi.fn<(query: string) => { matches: boolean; media: string; addEventListener: () => void; removeEventListener: () => void }>(
+			(query: string) => ({
+				matches: query === '(pointer: coarse)' ? matches : false,
+				media: query,
+				addEventListener: vi.fn<() => void>(),
+				removeEventListener: vi.fn<() => void>()
+			})
+		)
 	});
 }
 
@@ -73,11 +83,11 @@ function createProps(overrides: Partial<CollectionViewProps> = {}): CollectionVi
 		filteredRows: rows,
 		collection: { name: 'default', mods: [rows[0].uid] },
 		config: {},
-		setEnabledModsCallback: vi.fn(),
-		setEnabledCallback: vi.fn(),
-		setDisabledCallback: vi.fn(),
-		setMainColumnWidthCallback: vi.fn(),
-		getModDetails: vi.fn(),
+		setEnabledModsCallback: vi.fn<NonNullable<CollectionViewProps['setEnabledModsCallback']>>(),
+		setEnabledCallback: vi.fn<NonNullable<CollectionViewProps['setEnabledCallback']>>(),
+		setDisabledCallback: vi.fn<NonNullable<CollectionViewProps['setDisabledCallback']>>(),
+		setMainColumnWidthCallback: vi.fn<NonNullable<CollectionViewProps['setMainColumnWidthCallback']>>(),
+		getModDetails: vi.fn<NonNullable<CollectionViewProps['getModDetails']>>(),
 		...overrides
 	};
 }
@@ -92,6 +102,28 @@ function createRows(count: number) {
 		subscribed: true,
 		installed: true
 	}));
+}
+
+async function renderCompactRowHeight() {
+	const rows = createRows(2);
+	render(
+		<MainCollectionView
+			{...createProps({
+				collection: { name: 'default', mods: [] },
+				config: { smallRows: true },
+				filteredRows: rows,
+				rows
+			})}
+		/>
+	);
+
+	const row = (await screen.findByText('Mod1')).closest('tr');
+	if (!row) {
+		throw new Error('Mod1 row not found');
+	}
+	const height = Number.parseFloat(row.style.height);
+	cleanup();
+	return height;
 }
 
 describe('MainCollectionView', () => {
@@ -110,25 +142,6 @@ describe('MainCollectionView', () => {
 	});
 
 	it('keeps compact rows at touch-sized geometry for coarse pointers', async () => {
-		const renderCompactRowHeight = async () => {
-			const rows = createRows(2);
-			render(
-				<MainCollectionView
-					{...createProps({
-						collection: { name: 'default', mods: [] },
-						config: { smallRows: true },
-						filteredRows: rows,
-						rows
-					})}
-				/>
-			);
-
-			const row = (await screen.findByText('Mod1')).closest('tr') as HTMLElement;
-			const height = Number.parseFloat(row.style.height);
-			cleanup();
-			return height;
-		};
-
 		stubCoarsePointer(false);
 		const fineHeight = await renderCompactRowHeight();
 
@@ -141,8 +154,8 @@ describe('MainCollectionView', () => {
 	});
 
 	it('routes row actions through the table command object', async () => {
-		const setDisabled = vi.fn();
-		const getModDetails = vi.fn();
+		const setDisabled = vi.fn<MainCollectionTableCommands['setDisabled']>();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -154,8 +167,8 @@ describe('MainCollectionView', () => {
 					tableCommands: {
 						getModDetails,
 						setDisabled,
-						setEnabled: vi.fn(),
-						setEnabledMods: vi.fn()
+						setEnabled: vi.fn<MainCollectionTableCommands['setEnabled']>(),
+						setEnabledMods: vi.fn<MainCollectionTableCommands['setEnabledMods']>()
 					}
 				})}
 			/>
@@ -166,7 +179,10 @@ describe('MainCollectionView', () => {
 		});
 		fireEvent.click(detailsButton);
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Include HumanReadableModId in collection' }));
-		const row = screen.getByText('3264187221').closest('tr') as HTMLTableRowElement;
+		const row = screen.getByText('3264187221').closest('tr');
+		if (!row) {
+			throw new Error('3264187221 row not found');
+		}
 		fireEvent.click(row);
 		fireEvent.doubleClick(row);
 
@@ -178,9 +194,9 @@ describe('MainCollectionView', () => {
 
 	it('moves the active details row with arrow keys without changing collection inclusion', async () => {
 		const rows = createRows(3);
-		const getModDetails = vi.fn();
-		const setEnabled = vi.fn();
-		const setDisabled = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
+		const setEnabled = vi.fn<NonNullable<CollectionViewProps['setEnabledCallback']>>();
+		const setDisabled = vi.fn<MainCollectionTableCommands['setDisabled']>();
 
 		render(
 			<MainCollectionView
@@ -205,7 +221,7 @@ describe('MainCollectionView', () => {
 		const firstDetailsButton = screen.getByRole('button', { name: 'Open details for Mod1' });
 		fireEvent.click(firstDetailsButton);
 		firstDetailsButton.focus();
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		fireEvent.scroll(scrollPane);
 		expect(scrollPane).toHaveFocus();
 		fireEvent.keyDown(scrollPane, { key: 'ArrowDown' });
@@ -220,7 +236,7 @@ describe('MainCollectionView', () => {
 
 	it('does not reactivate stale mod name buttons with Space after manual scrolling', async () => {
 		const rows = createRows(2);
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -236,7 +252,7 @@ describe('MainCollectionView', () => {
 
 		await screen.findByText('Mod2');
 		const firstDetailsButton = screen.getByRole('button', { name: 'Open details for Mod1' });
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		fireEvent.click(firstDetailsButton);
 		firstDetailsButton.focus();
 		expect(getModDetails).toHaveBeenCalledWith(rows[0].uid, expect.objectContaining({ uid: rows[0].uid }));
@@ -251,7 +267,7 @@ describe('MainCollectionView', () => {
 
 	it.each(['Enter', ' '])('opens the highlighted mod details with %s from the scrolled table focus', async (key) => {
 		const rows = createRows(2);
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -267,7 +283,7 @@ describe('MainCollectionView', () => {
 
 		await screen.findByText('Mod2');
 		const firstDetailsButton = screen.getByRole('button', { name: 'Open details for Mod1' });
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		fireEvent.click(firstDetailsButton);
 		firstDetailsButton.focus();
 		fireEvent.scroll(scrollPane);
@@ -280,7 +296,7 @@ describe('MainCollectionView', () => {
 
 	it('ignores non-navigation keys on an initially unhighlighted mod row', async () => {
 		const rows = createRows(2);
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -296,7 +312,7 @@ describe('MainCollectionView', () => {
 
 		await screen.findByText('Mod2');
 		const firstDetailsButton = screen.getByRole('button', { name: 'Open details for Mod1' });
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		firstDetailsButton.focus();
 
 		fireEvent.keyDown(firstDetailsButton, { key: 'Tab' });
@@ -308,7 +324,7 @@ describe('MainCollectionView', () => {
 
 	it('moves focus to the table pane after arrowing between visible mod rows', async () => {
 		const rows = createRows(2);
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -324,7 +340,7 @@ describe('MainCollectionView', () => {
 
 		await screen.findByText('Mod2');
 		const firstDetailsButton = screen.getByRole('button', { name: 'Open details for Mod1' });
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		fireEvent.click(firstDetailsButton);
 		firstDetailsButton.focus();
 
@@ -352,7 +368,7 @@ describe('MainCollectionView', () => {
 		await screen.findByText('Mod3');
 		const secondDetailsButton = screen.getByRole('button', { name: 'Open details for Mod2' });
 		const thirdRow = screen.getByText('Mod3').closest('tr');
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		secondDetailsButton.focus();
 
 		fireEvent.keyDown(secondDetailsButton, { key: 'ArrowDown' });
@@ -363,7 +379,7 @@ describe('MainCollectionView', () => {
 
 	it('keeps the details panel open when arrow navigation is clamped at the list boundary', async () => {
 		const rows = createRows(2);
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -379,7 +395,7 @@ describe('MainCollectionView', () => {
 
 		await screen.findByText('Mod2');
 		const lastDetailsButton = screen.getByRole('button', { name: 'Open details for Mod2' });
-		const scrollPane = document.querySelector('.MainCollectionVirtualScroll') as HTMLDivElement;
+		const scrollPane = getMainCollectionScrollPane();
 		fireEvent.click(lastDetailsButton);
 		lastDetailsButton.focus();
 		fireEvent.scroll(scrollPane);
@@ -393,9 +409,9 @@ describe('MainCollectionView', () => {
 
 	it('does not navigate mod rows from focused collection inclusion checkboxes', async () => {
 		const rows = createRows(2);
-		const getModDetails = vi.fn();
-		const setEnabled = vi.fn();
-		const setDisabled = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
+		const setEnabled = vi.fn<NonNullable<CollectionViewProps['setEnabledCallback']>>();
+		const setDisabled = vi.fn<MainCollectionTableCommands['setDisabled']>();
 
 		render(
 			<MainCollectionView
@@ -420,7 +436,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('opens row details when the highlighted row details icon is clicked', async () => {
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 
 		render(
 			<MainCollectionView
@@ -428,9 +444,9 @@ describe('MainCollectionView', () => {
 					getModDetails: undefined,
 					tableCommands: {
 						getModDetails,
-						setDisabled: vi.fn(),
-						setEnabled: vi.fn(),
-						setEnabledMods: vi.fn()
+						setDisabled: vi.fn<MainCollectionTableCommands['setDisabled']>(),
+						setEnabled: vi.fn<MainCollectionTableCommands['setEnabled']>(),
+						setEnabledMods: vi.fn<MainCollectionTableCommands['setEnabledMods']>()
 					}
 				})}
 			/>
@@ -449,7 +465,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('switches visible mod details when another mod is clicked', async () => {
-		const getModDetails = vi.fn();
+		const getModDetails = vi.fn<NonNullable<CollectionViewProps['getModDetails']>>();
 		const rows = [
 			{
 				uid: 'workshop:3264187221',
@@ -480,9 +496,9 @@ describe('MainCollectionView', () => {
 					getModDetails: undefined,
 					tableCommands: {
 						getModDetails,
-						setDisabled: vi.fn(),
-						setEnabled: vi.fn(),
-						setEnabledMods: vi.fn()
+						setDisabled: vi.fn<MainCollectionTableCommands['setDisabled']>(),
+						setEnabled: vi.fn<MainCollectionTableCommands['setEnabled']>(),
+						setEnabledMods: vi.fn<MainCollectionTableCommands['setEnabledMods']>()
 					}
 				})}
 			/>
@@ -581,7 +597,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('allows resizing a column and reports the persisted width', async () => {
-		const setMainColumnWidthCallback = vi.fn();
+		const setMainColumnWidthCallback = vi.fn<NonNullable<CollectionViewProps['setMainColumnWidthCallback']>>();
 
 		render(
 			<MainCollectionView
@@ -607,7 +623,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('updates the column preview during mouse drag without persisting on mousemove', async () => {
-		const setMainColumnWidthCallback = vi.fn();
+		const setMainColumnWidthCallback = vi.fn<NonNullable<CollectionViewProps['setMainColumnWidthCallback']>>();
 
 		render(
 			<MainCollectionView
@@ -630,7 +646,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('offers column options that can hide the current column and restore hidden columns', async () => {
-		const setMainColumnVisibilityCallback = vi.fn();
+		const setMainColumnVisibilityCallback = vi.fn<NonNullable<CollectionViewProps['setMainColumnVisibilityCallback']>>();
 		const { rerender } = render(
 			<MainCollectionView
 				{...createProps({
@@ -664,7 +680,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('renders tag filtering from the Tags column header', async () => {
-		const onSelectedTagsChange = vi.fn();
+		const onSelectedTagsChange = vi.fn<NonNullable<CollectionViewProps['onSelectedTagsChange']>>();
 		const rows = [
 			{
 				uid: 'workshop:1',
@@ -712,7 +728,7 @@ describe('MainCollectionView', () => {
 	});
 
 	it('reorders columns by dragging collection table headers', async () => {
-		const setMainColumnOrderCallback = vi.fn();
+		const setMainColumnOrderCallback = vi.fn<NonNullable<CollectionViewProps['setMainColumnOrderCallback']>>();
 		const { container } = render(
 			<MainCollectionView
 				{...createProps({
@@ -726,11 +742,14 @@ describe('MainCollectionView', () => {
 		const nameHeader = container.querySelector('th[data-column-title="Name"]');
 		expect(idHeader).toBeDefined();
 		expect(nameHeader).toBeDefined();
+		if (!idHeader || !nameHeader) {
+			throw new Error('Collection table headers not found');
+		}
 
 		const dataTransfer = createDataTransfer();
-		fireEvent.dragStart(idHeader as Element, { dataTransfer });
-		fireEvent.dragOver(nameHeader as Element, { dataTransfer });
-		fireEvent.drop(nameHeader as Element, { dataTransfer });
+		fireEvent.dragStart(idHeader, { dataTransfer });
+		fireEvent.dragOver(nameHeader, { dataTransfer });
+		fireEvent.drop(nameHeader, { dataTransfer });
 
 		expect(setMainColumnOrderCallback).toHaveBeenCalledWith(MainColumnTitles.ID, MainColumnTitles.NAME);
 	});
@@ -817,15 +836,13 @@ describe('MainCollectionView', () => {
 			return getResizeValue('Name');
 		};
 
-		const longNameRows = createRows(121).map((row, index) =>
-			index === 0
-				? {
-						...row,
-						id: 'Very Long Workshop Identifier That Would Need A Wider Name Column If Measured',
-						name: 'Very Long Workshop Identifier That Would Need A Wider Name Column If Measured'
-					}
-				: row
-		);
+		const longNameRows = createRows(121).map((row, index) => {
+			if (index === 0) {
+				row.id = 'Very Long Workshop Identifier That Would Need A Wider Name Column If Measured';
+				row.name = 'Very Long Workshop Identifier That Would Need A Wider Name Column If Measured';
+			}
+			return row;
+		});
 		const longNameWidth = await renderLargeCollectionNameWidth(longNameRows);
 
 		cleanup();

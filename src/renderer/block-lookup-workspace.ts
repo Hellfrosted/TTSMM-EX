@@ -48,18 +48,34 @@ interface BlockLookupWorkspaceSessionState extends BlockLookupSettingsState {
 }
 
 type BlockLookupWorkspaceSessionEvent =
-	| { type: 'bootstrap-loaded'; settings: BlockLookupSettings; stats: BlockLookupIndexStats | null }
-	| { type: 'build-index-completed'; forceRebuild: boolean; result: BlockLookupBuildResult }
+	| {
+			type: 'bootstrap-loaded';
+			settings: BlockLookupSettings;
+			stats: BlockLookupIndexStats | null;
+	  }
+	| {
+			type: 'build-index-completed';
+			forceRebuild: boolean;
+			result: BlockLookupBuildResult;
+	  }
 	| { type: 'build-index-failed'; forceRebuild: boolean; message: string }
 	| { type: 'build-index-progressed'; progress: BlockLookupIndexProgress }
 	| { type: 'build-index-status-cleared' }
 	| { type: 'build-index-started'; forceRebuild: boolean }
 	| { type: 'query-changed'; query: string }
-	| { type: 'search-completed'; requestId: number; result: BlockLookupSearchResult }
+	| {
+			type: 'search-completed';
+			requestId: number;
+			result: BlockLookupSearchResult;
+	  }
 	| { type: 'search-finished'; requestId: number }
 	| { type: 'search-started'; requestId: number }
 	| { type: 'selected-filter-mods-changed'; selectedMods: string[] }
-	| { type: 'settings-saved'; settings: BlockLookupSettings; requested?: BlockLookupSettings }
+	| {
+			type: 'settings-saved';
+			settings: BlockLookupSettings;
+			requested?: BlockLookupSettings;
+	  }
 	| { type: 'selection-all-requested'; orderedRowKeys: string[] }
 	| { type: 'selection-copy-order-changed'; orderedRowKeys: string[] }
 	| {
@@ -70,7 +86,10 @@ type BlockLookupWorkspaceSessionEvent =
 			toggle: boolean;
 	  }
 	| { type: 'selection-single-requested'; rowKey?: string }
-	| { type: 'rendered-previews-enabled-changed'; renderedPreviewsEnabled: boolean }
+	| {
+			type: 'rendered-previews-enabled-changed';
+			renderedPreviewsEnabled: boolean;
+	  }
 	| { type: 'workshop-root-changed'; workshopRoot: string };
 
 export function createBlockLookupWorkspaceSessionState(): BlockLookupWorkspaceSessionState {
@@ -288,7 +307,7 @@ export function createBlockLookupBuildRequest(
 }
 
 export function getAvailableBlockLookupModFilters(rows: BlockLookupSearchRow[]) {
-	return Array.from(new Set(rows.flatMap((record) => (record.modTitle.trim() ? [record.modTitle] : [])))).sort((leftMod, rightMod) =>
+	return Array.from(new Set(rows.flatMap((record) => (record.modTitle.trim() ? [record.modTitle] : [])))).toSorted((leftMod, rightMod) =>
 		leftMod.localeCompare(rightMod)
 	);
 }
@@ -398,7 +417,10 @@ function createBlockLookupSettingsSaveState(
 
 function createBlockLookupBuildIndexState(
 	result: BlockLookupBuildResult,
-	settings: BlockLookupSettings = { workshopRoot: '', renderedPreviewsEnabled: false }
+	settings: BlockLookupSettings = {
+		workshopRoot: '',
+		renderedPreviewsEnabled: false
+	}
 ): BlockLookupSettingsState {
 	return {
 		renderedPreviewsEnabled: settings.renderedPreviewsEnabled,
@@ -432,7 +454,10 @@ function compareBlockLookupSortValues(leftValue: string, rightValue: string) {
 		return leftNumber - rightNumber;
 	}
 
-	return leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: 'base' });
+	return leftValue.localeCompare(rightValue, undefined, {
+		numeric: true,
+		sensitivity: 'base'
+	});
 }
 
 export function sortBlockLookupRecords(rows: BlockLookupSearchRow[], sortKey: BlockLookupSortKey, sortDirection: BlockLookupSortDirection) {
@@ -441,7 +466,7 @@ export function sortBlockLookupRecords(rows: BlockLookupSearchRow[], sortKey: Bl
 	}
 
 	const directionMultiplier = sortDirection === 'ascend' ? 1 : -1;
-	return Array.from(rows).sort((leftRecord, rightRecord) => {
+	return Array.from(rows).toSorted((leftRecord, rightRecord) => {
 		const compared = compareBlockLookupSortValues(
 			getBlockLookupSortValue(leftRecord, sortKey),
 			getBlockLookupSortValue(rightRecord, sortKey)

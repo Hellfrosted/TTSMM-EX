@@ -74,7 +74,7 @@ export function ensureSteamAppIdFile(options: SteamAppIdFileOptions = {}) {
 	try {
 		if (fsImpl.existsSync(steamAppIdPath)) {
 			const appID = fsImpl.readFileSync(steamAppIdPath, 'utf8');
-			if (appID.toString().trim() !== TERRATECH_STEAM_APP_ID) {
+			if (appID.trim() !== TERRATECH_STEAM_APP_ID) {
 				fsImpl.writeFileSync(steamAppIdPath, STEAM_APP_ID, 'utf8');
 			}
 		} else {
@@ -102,7 +102,9 @@ export async function installDevtoolsExtension({
 		return installedExtension;
 	}
 
-	const extensionFolder = await downloadChromeExtension(chromeStoreId, { forceDownload });
+	const extensionFolder = await downloadChromeExtension(chromeStoreId, {
+		forceDownload
+	});
 
 	if (installedExtension?.id) {
 		const unloadPromise = new Promise<void>((resolve) => {
@@ -166,7 +168,7 @@ function isBrokenPipeError(error: unknown) {
 		return false;
 	}
 
-	const errorCode = 'code' in error ? (error as NodeJS.ErrnoException).code : undefined;
+	const errorCode = 'code' in error ? error.code : undefined;
 	return errorCode === 'EPIPE' || error.message.toLowerCase().includes('broken pipe');
 }
 
@@ -273,7 +275,7 @@ export async function createMainWindow({ isDevelopment, onDidFinishLoad }: Windo
 		ensureSteamAppIdFile();
 		onDidFinishLoad();
 		if (!isDevelopment && process.env.TTSMM_EX_DISABLE_AUTO_UPDATES !== '1') {
-			void import('./updater').then(({ checkForStartupUpdates }) => checkForStartupUpdates()).catch(log.error);
+			void import('./updater').then(({ checkForStartupUpdates }) => checkForStartupUpdates()).catch((error) => log.error(error));
 		}
 	});
 
