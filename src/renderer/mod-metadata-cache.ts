@@ -62,10 +62,6 @@ export function createModMetadataScanRequest({
 	};
 }
 
-export function setModMetadataCacheData(cache: Map<string, ModMetadataCacheData>) {
-	modMetadataCacheRef.set(new Map(cache));
-}
-
 function getModMetadataCacheKey({ localDir, scanRequest, attempt, treatNuterraSteamBetaAsEquivalent }: ModMetadataQueryOptionsInput) {
 	return JSON.stringify([
 		localDir ?? null,

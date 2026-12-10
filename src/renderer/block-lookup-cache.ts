@@ -19,12 +19,12 @@ export function getBlockLookupBootstrapCacheData() {
 	return blockLookupBootstrapCacheRef.value;
 }
 
-export function setBlockLookupBootstrapCacheData(data: BlockLookupBootstrapQueryData | undefined) {
+function setBlockLookupBootstrapCacheData(data: BlockLookupBootstrapQueryData | undefined) {
 	bootstrapCacheGeneration++;
 	blockLookupBootstrapCacheRef.set(data);
 }
 
-export function setBlockLookupSearchCacheData(data: Map<string, BlockLookupSearchCacheData>) {
+function setBlockLookupSearchCacheData(data: Map<string, BlockLookupSearchCacheData>) {
 	searchCacheGeneration++;
 	blockLookupSearchCacheRef.set(new Map(data));
 }

@@ -1,29 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type AppConfig, SessionMods } from '../../model';
-import {
-	fetchBlockLookupBootstrap,
-	fetchBlockLookupSearch,
-	getBlockLookupBootstrapCacheData,
-	invalidateBlockLookupSearchQueries,
-	setBlockLookupBootstrapCacheData,
-	setBlockLookupSearchCacheData
-} from '../../renderer/block-lookup-cache';
+import type { AppConfig } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
-import { useCacheMutation } from '../../renderer/cache-mutation';
-import {
-	applyCollectionLifecycleResultToCache,
-	readCollectionCache,
-	readCollectionsListCache,
-	setCollectionCacheData,
-	useCollectionCacheValue,
-	useCollectionsListCacheValue,
-	useUpdateCollectionMutation
-} from '../../renderer/collection-cache';
-import { readConfigCache, setConfigCacheData, useConfigCacheValue, useWriteConfigMutation } from '../../renderer/config-cache';
-import { readGameRunningCache, setGameRunningCacheData } from '../../renderer/game-status-cache';
-import { createModMetadataScanRequest, readModMetadataCache, setModMetadataCacheData } from '../../renderer/mod-metadata-cache';
-import { persistConfigChange, writeConfig } from '../../renderer/util/config-write';
 import type { ElectronApi } from '../../shared/electron-api';
 
 declare global {
@@ -32,14 +10,86 @@ declare global {
 	}
 }
 
+type ModelModule = typeof import('../../model');
+type BlockLookupCacheModule = typeof import('../../renderer/block-lookup-cache');
+type CacheMutationModule = typeof import('../../renderer/cache-mutation');
+type CollectionCacheModule = typeof import('../../renderer/collection-cache');
+type ConfigCacheModule = typeof import('../../renderer/config-cache');
+type GameStatusCacheModule = typeof import('../../renderer/game-status-cache');
+type ModMetadataCacheModule = typeof import('../../renderer/mod-metadata-cache');
+type ConfigWriteModule = typeof import('../../renderer/util/config-write');
+
+// Fresh module graph per test: every cache ref starts empty without
+// test-only setters on the prod cache modules.
+let SessionMods!: ModelModule['SessionMods'];
+let fetchBlockLookupBootstrap!: BlockLookupCacheModule['fetchBlockLookupBootstrap'];
+let fetchBlockLookupSearch!: BlockLookupCacheModule['fetchBlockLookupSearch'];
+let getBlockLookupBootstrapCacheData!: BlockLookupCacheModule['getBlockLookupBootstrapCacheData'];
+let invalidateBlockLookupSearchQueries!: BlockLookupCacheModule['invalidateBlockLookupSearchQueries'];
+let setBlockLookupBootstrapQueryData!: BlockLookupCacheModule['setBlockLookupBootstrapQueryData'];
+let useBuildBlockLookupIndexMutation!: BlockLookupCacheModule['useBuildBlockLookupIndexMutation'];
+let useCacheMutation!: CacheMutationModule['useCacheMutation'];
+let applyAuthoritativeCollectionStateToCache!: CollectionCacheModule['applyAuthoritativeCollectionStateToCache'];
+let applyCollectionLifecycleResultToCache!: CollectionCacheModule['applyCollectionLifecycleResultToCache'];
+let readCollectionCache!: CollectionCacheModule['readCollectionCache'];
+let readCollectionsListCache!: CollectionCacheModule['readCollectionsListCache'];
+let useCollectionCacheValue!: CollectionCacheModule['useCollectionCacheValue'];
+let useCollectionsListCacheValue!: CollectionCacheModule['useCollectionsListCacheValue'];
+let useUpdateCollectionMutation!: CollectionCacheModule['useUpdateCollectionMutation'];
+let readConfigCache!: ConfigCacheModule['readConfigCache'];
+let useConfigCacheValue!: ConfigCacheModule['useConfigCacheValue'];
+let useWriteConfigMutation!: ConfigCacheModule['useWriteConfigMutation'];
+let readGameRunningCache!: GameStatusCacheModule['readGameRunningCache'];
+let createModMetadataScanRequest!: ModMetadataCacheModule['createModMetadataScanRequest'];
+let readModMetadataCache!: ModMetadataCacheModule['readModMetadataCache'];
+let persistConfigChange!: ConfigWriteModule['persistConfigChange'];
+let writeConfig!: ConfigWriteModule['writeConfig'];
+
 describe('renderer async cache', () => {
-	beforeEach(() => {
-		setConfigCacheData(undefined);
-		setCollectionCacheData({ collectionNames: undefined, collections: new Map() });
-		setModMetadataCacheData(new Map());
-		setGameRunningCacheData(undefined);
-		setBlockLookupBootstrapCacheData(undefined);
-		setBlockLookupSearchCacheData(new Map());
+	beforeEach(async () => {
+		vi.resetModules();
+		const [
+			modelModule,
+			blockLookupModule,
+			cacheMutationModule,
+			collectionModule,
+			configModule,
+			gameStatusModule,
+			modMetadataModule,
+			configWriteModule
+		] = await Promise.all([
+			import('../../model'),
+			import('../../renderer/block-lookup-cache'),
+			import('../../renderer/cache-mutation'),
+			import('../../renderer/collection-cache'),
+			import('../../renderer/config-cache'),
+			import('../../renderer/game-status-cache'),
+			import('../../renderer/mod-metadata-cache'),
+			import('../../renderer/util/config-write')
+		]);
+		SessionMods = modelModule.SessionMods;
+		fetchBlockLookupBootstrap = blockLookupModule.fetchBlockLookupBootstrap;
+		fetchBlockLookupSearch = blockLookupModule.fetchBlockLookupSearch;
+		getBlockLookupBootstrapCacheData = blockLookupModule.getBlockLookupBootstrapCacheData;
+		invalidateBlockLookupSearchQueries = blockLookupModule.invalidateBlockLookupSearchQueries;
+		setBlockLookupBootstrapQueryData = blockLookupModule.setBlockLookupBootstrapQueryData;
+		useBuildBlockLookupIndexMutation = blockLookupModule.useBuildBlockLookupIndexMutation;
+		useCacheMutation = cacheMutationModule.useCacheMutation;
+		applyAuthoritativeCollectionStateToCache = collectionModule.applyAuthoritativeCollectionStateToCache;
+		applyCollectionLifecycleResultToCache = collectionModule.applyCollectionLifecycleResultToCache;
+		readCollectionCache = collectionModule.readCollectionCache;
+		readCollectionsListCache = collectionModule.readCollectionsListCache;
+		useCollectionCacheValue = collectionModule.useCollectionCacheValue;
+		useCollectionsListCacheValue = collectionModule.useCollectionsListCacheValue;
+		useUpdateCollectionMutation = collectionModule.useUpdateCollectionMutation;
+		readConfigCache = configModule.readConfigCache;
+		useConfigCacheValue = configModule.useConfigCacheValue;
+		useWriteConfigMutation = configModule.useWriteConfigMutation;
+		readGameRunningCache = gameStatusModule.readGameRunningCache;
+		createModMetadataScanRequest = modMetadataModule.createModMetadataScanRequest;
+		readModMetadataCache = modMetadataModule.readModMetadataCache;
+		persistConfigChange = configWriteModule.persistConfigChange;
+		writeConfig = configWriteModule.writeConfig;
 	});
 
 	it('builds stable mod metadata scan requests from collections and overrides', () => {
@@ -96,7 +146,6 @@ describe('renderer async cache', () => {
 			...storedConfig,
 			currentPath: '/collections/main'
 		};
-		setConfigCacheData(undefined);
 		vi.mocked(window.electron.readConfig).mockResolvedValueOnce(storedConfig);
 
 		await expect(readConfigCache()).resolves.toBe(storedConfig);
@@ -140,8 +189,13 @@ describe('renderer async cache', () => {
 		const collectionRead = readCollectionCache('default');
 		const config = { ...DEFAULT_CONFIG, currentPath: '/settings' };
 		const collection = { name: 'default', mods: ['new'] };
-		setConfigCacheData(config);
-		setCollectionCacheData({ collectionNames: ['default'], collections: new Map([['default', collection]]) });
+		applyAuthoritativeCollectionStateToCache({
+			ok: true,
+			activeCollection: collection,
+			collectionNames: ['default'],
+			collections: [collection],
+			config
+		});
 		finishConfig(DEFAULT_CONFIG);
 		finishList(['old']);
 		finishCollection({ name: 'default', mods: ['old'] });
@@ -195,7 +249,6 @@ describe('renderer async cache', () => {
 	});
 
 	it('updates collection detail cache entries after collection content writes', async () => {
-		setCollectionCacheData({ collectionNames: undefined, collections: new Map() });
 		const collection = { name: 'fresh', mods: ['local:mod-a'] };
 
 		const { result } = renderHook(() => useUpdateCollectionMutation());
@@ -209,7 +262,6 @@ describe('renderer async cache', () => {
 
 	it('loads collection list and details through the Effect Atom cache', async () => {
 		const storedCollection = { name: 'default', mods: ['local:mod-a'] };
-		setCollectionCacheData({ collectionNames: undefined, collections: new Map() });
 		vi.mocked(window.electron.readCollectionsList).mockResolvedValueOnce(['default']);
 		vi.mocked(window.electron.readCollection).mockResolvedValueOnce(storedCollection);
 
@@ -288,7 +340,13 @@ describe('renderer async cache', () => {
 			ignoredValidationErrors: new Map(),
 			userOverrides: new Map()
 		};
-		setCollectionCacheData({ collectionNames: ['default'], collections: new Map([['default', defaultCollection]]) });
+		applyAuthoritativeCollectionStateToCache({
+			ok: true,
+			activeCollection: defaultCollection,
+			collectionNames: ['default'],
+			collections: [defaultCollection],
+			config: DEFAULT_CONFIG
+		});
 
 		applyCollectionLifecycleResultToCache({
 			ok: true,
@@ -391,7 +449,7 @@ describe('renderer async cache', () => {
 
 		const oldRequest = fetchBlockLookupBootstrap();
 		await vi.waitFor(() => expect(finishOld).toBeDefined());
-		setBlockLookupBootstrapCacheData([newSettings, null]);
+		setBlockLookupBootstrapQueryData([newSettings, null]);
 		finishOld(oldSettings);
 		await expect(oldRequest).resolves.toEqual([newSettings, null]);
 		expect(getBlockLookupBootstrapCacheData()).toEqual([newSettings, null]);
@@ -413,7 +471,11 @@ describe('renderer async cache', () => {
 
 		const oldRequest = fetchBlockLookupBootstrap();
 		await vi.waitFor(() => expect(finishOld).toBeDefined());
-		setBlockLookupBootstrapCacheData(undefined);
+		vi.mocked(window.electron.buildBlockLookupIndex).mockResolvedValueOnce({} as never);
+		const { result } = renderHook(() => useBuildBlockLookupIndexMutation());
+		await act(async () => {
+			await result.current.mutateAsync({});
+		});
 		finishOld(oldSettings);
 		await expect(oldRequest).resolves.toEqual([newSettings, null]);
 		expect(getBlockLookupBootstrapCacheData()).toEqual([newSettings, null]);

@@ -3,12 +3,10 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CollectionViewProps, MainColumnTitles, ModType } from '../../model';
 import { MainCollectionView } from '../../renderer/components/collections/MainCollectionComponent';
-import { resetColumnMeasurementCache } from '../../renderer/components/collections/main-collection-table-layout';
 import { createDataTransfer } from './test-utils';
 
 afterEach(() => {
 	cleanup();
-	resetColumnMeasurementCache();
 	vi.unstubAllGlobals();
 });
 
@@ -123,7 +121,6 @@ describe('MainCollectionView', () => {
 			const row = (await screen.findByText('Mod1')).closest('tr') as HTMLElement;
 			const height = Number.parseFloat(row.style.height);
 			cleanup();
-			resetColumnMeasurementCache();
 			return height;
 		};
 
@@ -823,7 +820,6 @@ describe('MainCollectionView', () => {
 		const longNameWidth = await renderLargeCollectionNameWidth(longNameRows);
 
 		cleanup();
-		resetColumnMeasurementCache();
 
 		const shortNameWidth = await renderLargeCollectionNameWidth(createRows(121));
 

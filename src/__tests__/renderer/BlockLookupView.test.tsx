@@ -2,13 +2,25 @@
 /// <reference lib="es2022" />
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ModType, SessionMods, setupDescriptors } from '../../model';
-import { setBlockLookupBootstrapCacheData, setBlockLookupSearchCacheData } from '../../renderer/block-lookup-cache';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_NOTIFICATION_EVENT } from '../../renderer/notification-channel';
-import { BlockLookupView } from '../../renderer/views/BlockLookupView';
 import type { BlockLookupSearchRow } from '../../shared/block-lookup';
-import { createAppState, createDataTransfer } from './test-utils';
+
+type ModelModule = typeof import('../../model');
+type BlockLookupCacheModule = typeof import('../../renderer/block-lookup-cache');
+type BlockLookupViewModule = typeof import('../../renderer/views/BlockLookupView');
+type TestUtilsModule = typeof import('./test-utils');
+
+// Fresh module graph per test so block-lookup cache refs start empty
+// without test-only setters on the prod cache module.
+let ModType!: ModelModule['ModType'];
+let SessionMods!: ModelModule['SessionMods'];
+let setupDescriptors!: ModelModule['setupDescriptors'];
+let setBlockLookupBootstrapQueryData!: BlockLookupCacheModule['setBlockLookupBootstrapQueryData'];
+let invalidateBlockLookupSearchQueries!: BlockLookupCacheModule['invalidateBlockLookupSearchQueries'];
+let BlockLookupView!: BlockLookupViewModule['BlockLookupView'];
+let createAppState!: TestUtilsModule['createAppState'];
+let createDataTransfer!: TestUtilsModule['createDataTransfer'];
 
 const TEST_STATS = {
 	sources: 1,
@@ -143,10 +155,26 @@ function expectBlockLookupColumnOrderSaved(appState: ReturnType<typeof createApp
 	);
 }
 
+beforeEach(async () => {
+	vi.resetModules();
+	const [modelModule, cacheModule, viewModule, testUtilsModule] = await Promise.all([
+		import('../../model'),
+		import('../../renderer/block-lookup-cache'),
+		import('../../renderer/views/BlockLookupView'),
+		import('./test-utils')
+	]);
+	ModType = modelModule.ModType;
+	SessionMods = modelModule.SessionMods;
+	setupDescriptors = modelModule.setupDescriptors;
+	setBlockLookupBootstrapQueryData = cacheModule.setBlockLookupBootstrapQueryData;
+	invalidateBlockLookupSearchQueries = cacheModule.invalidateBlockLookupSearchQueries;
+	BlockLookupView = viewModule.BlockLookupView;
+	createAppState = testUtilsModule.createAppState;
+	createDataTransfer = testUtilsModule.createDataTransfer;
+});
+
 afterEach(() => {
 	cleanup();
-	setBlockLookupBootstrapCacheData(undefined);
-	setBlockLookupSearchCacheData(new Map());
 	vi.unstubAllGlobals();
 });
 
@@ -240,7 +268,7 @@ describe('BlockLookupView', () => {
 		fireEvent.click(toggle);
 		await waitFor(() => expect(finish).toBeDefined());
 		const newerStats = { ...TEST_STATS, blocks: 99 };
-		setBlockLookupBootstrapCacheData([TEST_BLOCK_LOOKUP_SETTINGS, newerStats]);
+		setBlockLookupBootstrapQueryData([TEST_BLOCK_LOOKUP_SETTINGS, newerStats]);
 		await act(async () => finish({ ...TEST_BLOCK_LOOKUP_SETTINGS, renderedPreviewsEnabled: true }));
 
 		await waitFor(() => expect(toggle).toBeChecked());
@@ -249,7 +277,7 @@ describe('BlockLookupView', () => {
 		// Remount with the search still pending so the visible stats come from the
 		// preserved bootstrap cache, not from a fresh search result.
 		cleanup();
-		setBlockLookupSearchCacheData(new Map());
+		await invalidateBlockLookupSearchQueries();
 		vi.mocked(window.electron.searchBlockLookup).mockImplementation(() => new Promise(() => {}));
 		renderBlockLookupView();
 

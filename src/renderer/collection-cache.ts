@@ -11,7 +11,7 @@ import { useCacheMutation } from './cache-mutation';
 import { setConfigCacheData } from './config-cache';
 import { RendererElectron, runRenderer } from './runtime';
 
-export interface CollectionCacheState {
+interface CollectionCacheState {
 	collectionNames: string[] | undefined;
 	collections: Map<string, ModCollection | null>;
 }
@@ -22,7 +22,7 @@ const collectionCacheRef = AtomRef.make<CollectionCacheState>({
 });
 let collectionCacheGeneration = 0;
 
-export function setCollectionCacheData(state: CollectionCacheState) {
+function setCollectionCacheData(state: CollectionCacheState) {
 	collectionCacheGeneration++;
 	collectionCacheRef.set({
 		collectionNames: state.collectionNames,

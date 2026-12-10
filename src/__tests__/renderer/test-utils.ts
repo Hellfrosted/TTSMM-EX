@@ -10,8 +10,8 @@ export function createTestWrapper() {
 	};
 }
 
-export function renderWithTestProviders(ui: ReactElement, options?: RenderOptions & { providerState?: unknown }) {
-	const { providerState: _providerState, wrapper, ...renderOptions } = options ?? {};
+export function renderWithTestProviders(ui: ReactElement, options?: RenderOptions) {
+	const { wrapper, ...renderOptions } = options ?? {};
 
 	return {
 		...render(ui, {
