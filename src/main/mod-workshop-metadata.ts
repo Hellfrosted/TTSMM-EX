@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Duration, Effect } from 'effect';
 import { app } from 'electron';
 import log from 'electron-log';
+import { WORKSHOP_ACF_PATH_ENV } from 'shared/user-data';
 import type { ModData } from '../model';
 import { createWorkshopPlaceholderMod } from '../model';
 import { SteamPersonaCache } from './steam-persona-cache';
@@ -27,6 +28,7 @@ interface WorkshopSnapshotEntry {
 	children: string[];
 	description: string;
 	fileSize: number;
+	manifest: string | null;
 	previewURL: string;
 	result: number;
 	steamIDOwner: string;
@@ -87,13 +89,19 @@ function loadWorkshopMetadataCache(): Map<string, WorkshopMetadataCacheEntry> {
 	return workshopMetadataCache.entries;
 }
 
-function toWorkshopMetadataCacheEntry(detail: SteamUGCDetails, authorName: string | null, fetchedAt: number): WorkshopMetadataCacheEntry {
+function toWorkshopMetadataCacheEntry(
+	detail: SteamUGCDetails,
+	authorName: string | null,
+	fetchedAt: number,
+	manifest: string | null
+): WorkshopMetadataCacheEntry {
 	return {
 		authorName,
 		children: (detail.children ?? []).map((childId) => childId.toString()),
 		description: detail.description ?? '',
 		fetchedAt,
 		fileSize: detail.fileSize ?? 0,
+		manifest,
 		previewURL: detail.previewURL ?? '',
 		result: detail.result,
 		steamIDOwner: String(detail.steamIDOwner ?? '0'),
@@ -105,6 +113,14 @@ function toWorkshopMetadataCacheEntry(detail: SteamUGCDetails, authorName: strin
 		visibility: detail.visibility ?? 0,
 		workshopID: detail.publishedFileId.toString()
 	};
+}
+
+function resolveFetchedManifest(
+	workshopID: string,
+	manifests: Map<string, string>,
+	previousEntry: WorkshopMetadataCacheEntry | undefined
+): string | null {
+	return manifests.get(workshopID) ?? previousEntry?.manifest ?? null;
 }
 
 const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEntry>) =>
@@ -128,6 +144,56 @@ function getFreshestWorkshopEntry(
 	return cachedEntry;
 }
 
+let workshopManifestsMemo: { acfPath: string; manifests: Map<string, string> } | undefined;
+
+function getWorkshopAcfPath(): string | undefined {
+	const overridePath = process.env[WORKSHOP_ACF_PATH_ENV];
+	if (overridePath) {
+		return overridePath;
+	}
+	try {
+		const installDir = Steamworks.getAppInstallDir(285920);
+		return installDir ? path.join(installDir, '..', '..', 'workshop', 'appworkshop_285920.acf') : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function readWorkshopManifests(acfPath: string): Map<string, string> {
+	const manifests = new Map<string, string>();
+	try {
+		const acfText = fs.readFileSync(acfPath, 'utf8');
+		for (const match of acfText.matchAll(/"(\d{6,})"\s*\{([^}]*)\}/g)) {
+			const manifest = match[2].match(/"manifest"\s*"(\d+)"/)?.[1];
+			if (manifest) {
+				manifests.set(match[1], manifest);
+			}
+		}
+	} catch {
+		return new Map();
+	}
+	return manifests;
+}
+
+function loadWorkshopManifests(): Map<string, string> {
+	const acfPath = getWorkshopAcfPath();
+	if (!acfPath) {
+		return new Map();
+	}
+	if (workshopManifestsMemo?.acfPath !== acfPath) {
+		workshopManifestsMemo = { acfPath, manifests: readWorkshopManifests(acfPath) };
+	}
+	return workshopManifestsMemo.manifests;
+}
+
+function getManifestStaleness(entry: WorkshopMetadataCacheEntry, manifests: Map<string, string>): boolean | undefined {
+	const acfManifest = manifests.get(entry.workshopID);
+	if (!entry.manifest || !acfManifest) {
+		return undefined;
+	}
+	return acfManifest !== entry.manifest;
+}
+
 function hasLocalUpdateSignal(entry: WorkshopMetadataCacheEntry): boolean {
 	const state = Steamworks.ugcGetItemState(BigInt(entry.workshopID));
 	if ((state & UGCItemState.NeedsUpdate) !== 0) {
@@ -140,10 +206,16 @@ function hasLocalUpdateSignal(entry: WorkshopMetadataCacheEntry): boolean {
 	return installInfo !== undefined && installInfo.timestamp * 1000 > entry.fetchedAt;
 }
 
-// Staleness is answered locally: the Steam client already tracks workshop
-// state (NeedsUpdate bit, install timestamp) without us fetching anything.
-// Only entries it flags are refetched from Steam.
-function isWorkshopEntryStale(entry: WorkshopMetadataCacheEntry): boolean {
+// Staleness is answered locally, without fetching: when both the entry and
+// the local appworkshop acf carry a content manifest for the item, equality
+// is exact version identity (same file set) regardless of download times.
+// Otherwise the Steam client's own state (NeedsUpdate bit, install
+// timestamp vs capture time) decides. Only flagged entries refetch.
+function isWorkshopEntryStale(entry: WorkshopMetadataCacheEntry, manifests: Map<string, string>): boolean {
+	const manifestStale = getManifestStaleness(entry, manifests);
+	if (manifestStale !== undefined) {
+		return manifestStale;
+	}
 	try {
 		return hasLocalUpdateSignal(entry);
 	} catch {
@@ -221,9 +293,10 @@ export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 	workshopIDs: bigint[]
 ): Effect.fn.Return<SteamUGCDetails[], WorkshopMetadataLookupFailure> {
 	const localCache = yield* Effect.sync(loadWorkshopMetadataCache);
+	const workshopManifests = loadWorkshopManifests();
 	const missingWorkshopIDs = workshopIDs.filter((workshopID) => {
 		const entry = getFreshestWorkshopEntry(workshopID.toString(), localCache);
-		return !entry || isWorkshopEntryStale(entry);
+		return !entry || isWorkshopEntryStale(entry, workshopManifests);
 	});
 	const fetchedDetails = missingWorkshopIDs.length > 0 ? yield* fetchRawWorkshopDetailsForList(missingWorkshopIDs) : [];
 	if (fetchedDetails.length > 0) {
@@ -231,7 +304,15 @@ export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 		for (const detail of fetchedDetails) {
 			const workshopID = detail.publishedFileId.toString();
 			const previousEntry = getFreshestWorkshopEntry(workshopID, localCache);
-			localCache.set(workshopID, toWorkshopMetadataCacheEntry(detail, previousEntry?.authorName ?? null, fetchedAt));
+			localCache.set(
+				workshopID,
+				toWorkshopMetadataCacheEntry(
+					detail,
+					previousEntry?.authorName ?? null,
+					fetchedAt,
+					resolveFetchedManifest(workshopID, workshopManifests, previousEntry)
+				)
+			);
 		}
 		yield* persistWorkshopMetadataCache(localCache);
 	}

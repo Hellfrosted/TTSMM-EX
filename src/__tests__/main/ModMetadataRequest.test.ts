@@ -10,7 +10,7 @@ import Steamworks, { type SteamUGCDetails, UGCItemState } from '../../main/steam
 import { WorkshopMetadataLookupFailure } from '../../main/workshop-errors';
 import workshopSnapshotData from '../../main/workshop-snapshot.json';
 import { ValidChannel } from '../../shared/ipc';
-import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
+import { USER_DATA_DIR_OVERRIDE_ENV, WORKSHOP_ACF_PATH_ENV } from '../../shared/user-data';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -85,6 +85,17 @@ describe('bundled workshop snapshot', () => {
 	const snapshotEntry = workshopSnapshotData.items[0]!;
 	const snapshotWorkshopId = BigInt(snapshotEntry.workshopID);
 	const snapshotGeneratedAtSec = Math.floor(Date.parse(workshopSnapshotData.generatedAt) / 1000);
+	const manifestEntry = workshopSnapshotData.items.find((item) => item.manifest)!;
+
+	async function writeWorkshopAcf(manifests: Record<string, string>) {
+		const acfPath = path.join(workshopCacheDir, 'appworkshop_285920.acf');
+		const blocks = Object.entries(manifests).map(
+			([workshopID, manifest]) =>
+				`\t\t"${workshopID}"\n\t\t{\n\t\t\t"size"\t\t"1"\n\t\t\t"timeupdated"\t\t"1"\n\t\t\t"manifest"\t\t"${manifest}"\n\t\t}`
+		);
+		await fs.promises.writeFile(acfPath, `"AppWorkshop"\n{\n\t"WorkshopItemsInstalled"\n\t{\n${blocks.join('\n')}\n\t}\n}\n`, 'utf8');
+		vi.stubEnv(WORKSHOP_ACF_PATH_ENV, acfPath);
+	}
 
 	beforeEach(async () => {
 		workshopCacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ttsmm-workshop-cache-'));
@@ -207,5 +218,40 @@ describe('bundled workshop snapshot', () => {
 		const cacheRaw = await fs.promises.readFile(path.join(workshopCacheDir, 'workshop-metadata-cache.json'), 'utf8');
 		const cacheEntries = (JSON.parse(cacheRaw) as { entries: Array<{ workshopID: string }> }).entries;
 		expect(cacheEntries.map((entry) => entry.workshopID)).toContain(snapshotEntry.workshopID);
+	});
+
+	it('serves snapshot entries whose manifest matches the installed copy even when downloaded after generation', async () => {
+		await writeWorkshopAcf({ [manifestEntry.workshopID]: manifestEntry.manifest! });
+		vi.spyOn(FreshSteamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
+		vi.spyOn(FreshSteamworks, 'ugcGetItemInstallInfo').mockReturnValue({
+			folder: 'C:\\mods',
+			sizeOnDisk: '0',
+			timestamp: snapshotGeneratedAtSec + 100000
+		});
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation(() => undefined);
+
+		const details = await Effect.runPromise(getRawWorkshopDetailsForList([BigInt(manifestEntry.workshopID)]));
+
+		expect(getUGCDetails).not.toHaveBeenCalled();
+		expect(details[0]?.title).toBe(manifestEntry.title);
+	});
+
+	it('refetches snapshot entries whose installed manifest differs from the snapshot', async () => {
+		await writeWorkshopAcf({ [manifestEntry.workshopID]: '999999999999999999' });
+		stubFreshLocalState();
+		const fetchedDetail = {
+			publishedFileId: BigInt(manifestEntry.workshopID),
+			result: 1,
+			steamIDOwner: '123',
+			title: 'Fresh'
+		} as unknown as SteamUGCDetails;
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+			success([fetchedDetail]);
+		});
+
+		const details = await Effect.runPromise(getRawWorkshopDetailsForList([BigInt(manifestEntry.workshopID)]));
+
+		expect(getUGCDetails).toHaveBeenCalledWith([manifestEntry.workshopID], expect.any(Function), expect.any(Function));
+		expect(details[0]?.title).toBe('Fresh');
 	});
 });
