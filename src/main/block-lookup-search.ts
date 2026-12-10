@@ -92,38 +92,39 @@ export function searchWarmBlockLookupRecordMatches(
 
 	const normalizedQuery = query.trim().toLowerCase();
 	const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+	// Longest token first: the most selective substring test runs first and
+	// short-circuits the rest (includes() is pure, so the order cannot matter).
+	tokens.sort((left, right) => right.length - left.length);
 	const effectiveLimit = limit ?? (tokens.length > 0 ? BLOCK_LOOKUP_SEARCH_RESULT_LIMIT : undefined);
-	const rows = index.records
-		.filter((record) => {
-			if (tokens.length === 0) {
-				return true;
-			}
+	const rows: SearchableBlockLookupRecord[] = [];
+	for (const record of index.records) {
+		if (tokens.length === 0 || tokens.every((token) => record.blob.includes(token))) {
+			rows.push(record);
+		}
+	}
+	rows.sort((left, right) => {
+		const leftRank =
+			left.blockName === normalizedQuery ? 0 : left.internalName === normalizedQuery ? 1 : left.blockId === normalizedQuery ? 2 : 3;
+		const rightRank =
+			right.blockName === normalizedQuery ? 0 : right.internalName === normalizedQuery ? 1 : right.blockId === normalizedQuery ? 2 : 3;
+		if (leftRank !== rightRank) {
+			return leftRank - rightRank;
+		}
 
-			return tokens.every((token) => record.blob.includes(token));
-		})
-		.sort((left, right) => {
-			const leftRank =
-				left.blockName === normalizedQuery ? 0 : left.internalName === normalizedQuery ? 1 : left.blockId === normalizedQuery ? 2 : 3;
-			const rightRank =
-				right.blockName === normalizedQuery ? 0 : right.internalName === normalizedQuery ? 1 : right.blockId === normalizedQuery ? 2 : 3;
-			if (leftRank !== rightRank) {
-				return leftRank - rightRank;
-			}
+		if (left.deprecated !== right.deprecated) {
+			return left.deprecated ? 1 : -1;
+		}
 
-			if (left.deprecated !== right.deprecated) {
-				return left.deprecated ? 1 : -1;
-			}
+		if (left.labelRank !== undefined && right.labelRank !== undefined) {
+			return left.labelRank - right.labelRank;
+		}
 
-			if (left.labelRank !== undefined && right.labelRank !== undefined) {
-				return left.labelRank - right.labelRank;
-			}
+		return left.sortLabel.localeCompare(right.sortLabel);
+	});
 
-			return left.sortLabel.localeCompare(right.sortLabel);
-		})
-		.map((record) => record.record);
-
+	const limited = effectiveLimit && effectiveLimit > 0 ? rows.slice(0, effectiveLimit) : rows;
 	return {
-		records: effectiveLimit && effectiveLimit > 0 ? rows.slice(0, effectiveLimit) : rows,
+		records: limited.map((record) => record.record),
 		stats: index.stats
 	};
 }
