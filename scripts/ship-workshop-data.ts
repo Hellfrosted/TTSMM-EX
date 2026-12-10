@@ -28,6 +28,7 @@ function cleanup() {
 
 const workerScript = `
 import fs from 'fs';
+import path from 'path';
 import Steamworks, { UGCMatchingType, UGCQueryType } from '${steamworksModulePath}';
 
 const APP_ID = ${expectedAppId};
@@ -49,6 +50,20 @@ function usablePersonaName(name) {
 		}
 		if (Steamworks.getAppId() !== APP_ID) {
 			throw new Error('Unexpected Steam app id: ' + Steamworks.getAppId());
+		}
+
+		const acfManifests = new Map();
+		try {
+			const installDir = Steamworks.getAppInstallDir(APP_ID);
+			const acfText = fs.readFileSync(path.join(installDir, '..', '..', 'workshop', 'appworkshop_' + APP_ID + '.acf'), 'utf8');
+			for (const match of acfText.matchAll(/"(\\d{6,})"\\s*\\{([^}]*)\\}/g)) {
+				const manifest = match[2].match(/"manifest"\\s*"(\\d+)"/)?.[1];
+				if (manifest) {
+					acfManifests.set(match[1], manifest);
+				}
+			}
+		} catch {
+			// No local workshop state on this machine; manifests ship as null.
 		}
 
 		const getPage = (pageNum) =>
@@ -165,6 +180,7 @@ function usablePersonaName(name) {
 				previewURL: detail.previewURL ?? '',
 				steamIDOwner: detail.steamIDOwner.toString(),
 				authorName: personaNames.get(detail.steamIDOwner.toString()) ?? null,
+				manifest: acfManifests.get(detail.publishedFileId.toString()) ?? null,
 				children: (detail.children ?? []).map((childId) => childId.toString()),
 				result: detail.result,
 				visibility: detail.visibility ?? 0
