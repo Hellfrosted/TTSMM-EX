@@ -1,17 +1,27 @@
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import electronPath from 'electron';
-import { releaseAppNodeModulesPath, repoRoot } from './lib/paths';
-import { fenceMessage } from './lib/terminal-style';
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import electronPath from "electron";
+import { releaseAppNodeModulesPath, repoRoot } from "./lib/paths";
+import { fenceMessage } from "./lib/terminal-style";
 
 const electronBinary = electronPath as unknown as string;
-const outputPath = path.join(os.tmpdir(), 'ttsmm-workshop-snapshot-output.json');
-const workerDir = path.join(repoRoot, 'scripts', '.tmp');
-const workerPath = path.join(workerDir, 'ttsmm-workshop-snapshot-worker.ts');
-const steamworksModulePath = path.join(repoRoot, 'src', 'main', 'steamworks', 'index.ts').replace(/\\/g, '/');
-const snapshotPath = path.join(repoRoot, 'src', 'main', 'workshop-snapshot.json');
+const outputPath = path.join(
+	os.tmpdir(),
+	"ttsmm-workshop-snapshot-output.json",
+);
+const workerDir = path.join(repoRoot, "scripts", ".tmp");
+const workerPath = path.join(workerDir, "ttsmm-workshop-snapshot-worker.ts");
+const steamworksModulePath = path
+	.join(repoRoot, "src", "main", "steamworks", "index.ts")
+	.replace(/\\/g, "/");
+const snapshotPath = path.join(
+	repoRoot,
+	"src",
+	"main",
+	"workshop-snapshot.json",
+);
 const expectedAppId = 285920;
 
 function cleanup() {
@@ -28,7 +38,6 @@ function cleanup() {
 
 const workerScript = `
 import fs from 'fs';
-import path from 'path';
 import Steamworks, { UGCMatchingType, UGCQueryType } from '${steamworksModulePath}';
 
 const APP_ID = ${expectedAppId};
@@ -50,20 +59,6 @@ function usablePersonaName(name) {
 		}
 		if (Steamworks.getAppId() !== APP_ID) {
 			throw new Error('Unexpected Steam app id: ' + Steamworks.getAppId());
-		}
-
-		const acfManifests = new Map();
-		try {
-			const installDir = Steamworks.getAppInstallDir(APP_ID);
-			const acfText = fs.readFileSync(path.join(installDir, '..', '..', 'workshop', 'appworkshop_' + APP_ID + '.acf'), 'utf8');
-			for (const match of acfText.matchAll(/"(\\d{6,})"\\s*\\{([^}]*)\\}/g)) {
-				const manifest = match[2].match(/"manifest"\\s*"(\\d+)"/)?.[1];
-				if (manifest) {
-					acfManifests.set(match[1], manifest);
-				}
-			}
-		} catch {
-			// No local workshop state on this machine; manifests ship as null.
 		}
 
 		const getPage = (pageNum) =>
@@ -96,28 +91,12 @@ function usablePersonaName(name) {
 			});
 
 		const detailsById = new Map();
-		let frontier = [...enumeratedIds];
-		while (frontier.length > 0) {
-			const missing = frontier.filter((id) => !detailsById.has(id));
-			if (missing.length === 0) {
-				break;
+		const enumeratedList = [...enumeratedIds];
+		for (let index = 0; index < enumeratedList.length; index += CHUNK_SIZE) {
+			const details = await fetchChunk(enumeratedList.slice(index, index + CHUNK_SIZE));
+			for (const detail of details) {
+				detailsById.set(detail.publishedFileId.toString(), detail);
 			}
-			for (let index = 0; index < missing.length; index += CHUNK_SIZE) {
-				const details = await fetchChunk(missing.slice(index, index + CHUNK_SIZE));
-				for (const detail of details) {
-					detailsById.set(detail.publishedFileId.toString(), detail);
-				}
-			}
-			const discovered = new Set();
-			for (const detail of detailsById.values()) {
-				for (const childId of detail.children ?? []) {
-					const child = childId.toString();
-					if (!detailsById.has(child)) {
-						discovered.add(child);
-					}
-				}
-			}
-			frontier = [...discovered];
 		}
 
 		const usableDetails = [...detailsById.values()].filter((detail) => detail.result === 1);
@@ -180,7 +159,6 @@ function usablePersonaName(name) {
 				previewURL: detail.previewURL ?? '',
 				steamIDOwner: detail.steamIDOwner.toString(),
 				authorName: personaNames.get(detail.steamIDOwner.toString()) ?? null,
-				manifest: acfManifests.get(detail.publishedFileId.toString()) ?? null,
 				children: (detail.children ?? []).map((childId) => childId.toString()),
 				result: detail.result,
 				visibility: detail.visibility ?? 0
@@ -207,12 +185,14 @@ try {
 		cwd: repoRoot,
 		env: {
 			...process.env,
-			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
-			NODE_OPTIONS: '--import=tsx'
+			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH]
+				.filter(Boolean)
+				.join(path.delimiter),
+			NODE_OPTIONS: "--import=vite-plus/register",
 		},
-		stdio: 'pipe',
-		encoding: 'utf8',
-		timeout: 600_000
+		stdio: "pipe",
+		encoding: "utf8",
+		timeout: 600_000,
 	});
 
 	if (result.error) {
@@ -221,29 +201,33 @@ try {
 	if (!fs.existsSync(outputPath)) {
 		throw new Error(
 			fenceMessage(
-				'Workshop snapshot generation produced no output',
-				`the Steamworks worker exited with code ${result.status} without writing its output file (stderr: ${result.stderr?.trim().slice(0, 500) || '<empty>'})`,
-				'start Steam, sign in, then rerun `pnpm run ship:workshop-data`'
-			)
+				"Workshop snapshot generation produced no output",
+				`the Steamworks worker exited with code ${result.status} without writing its output file (stderr: ${result.stderr?.trim().slice(0, 500) || "<empty>"})`,
+				"start Steam, sign in, then rerun `pnpm run ship:workshop-data`",
+			),
 		);
 	}
 
-	const output = JSON.parse(fs.readFileSync(outputPath, 'utf8')) as {
+	const output = JSON.parse(fs.readFileSync(outputPath, "utf8")) as {
 		error?: string;
 		items?: Array<{ workshopID: string; authorName: string | null }>;
 	};
 	if (output.error) {
 		throw new Error(
-			fenceMessage('Workshop snapshot generation failed', output.error, 'start Steam, sign in, then rerun `pnpm run ship:workshop-data`')
+			fenceMessage(
+				"Workshop snapshot generation failed",
+				output.error,
+				"start Steam, sign in, then rerun `pnpm run ship:workshop-data`",
+			),
 		);
 	}
 	if (!Array.isArray(output.items) || output.items.length === 0) {
 		throw new Error(
 			fenceMessage(
-				'Workshop snapshot generation returned no items',
-				'the Steamworks query for TerraTech mods came back empty',
-				'check Steam is signed in, then rerun `pnpm run ship:workshop-data`'
-			)
+				"Workshop snapshot generation returned no items",
+				"the Steamworks query for TerraTech mods came back empty",
+				"check Steam is signed in, then rerun `pnpm run ship:workshop-data`",
+			),
 		);
 	}
 
@@ -251,13 +235,24 @@ try {
 	for (const item of output.items) {
 		if (!/^\d+$/.test(item.workshopID)) {
 			throw new Error(
-				fenceMessage('Workshop snapshot item has an invalid workshop ID', item.workshopID, 'rerun `pnpm run ship:workshop-data`')
+				fenceMessage(
+					"Workshop snapshot item has an invalid workshop ID",
+					item.workshopID,
+					"rerun `pnpm run ship:workshop-data`",
+				),
 			);
 		}
 		itemsById.set(item.workshopID, item);
 	}
-	const items = [...itemsById.values()].sort((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
-	const snapshot = { version: 1, generatedAt: new Date().toISOString(), appId: expectedAppId, items };
+	const items = [...itemsById.values()].sort((left, right) =>
+		BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1,
+	);
+	const snapshot = {
+		version: 1,
+		generatedAt: new Date().toISOString(),
+		appId: expectedAppId,
+		items,
+	};
 	fs.writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
 
 	const namedAuthors = items.filter((item) => item.authorName).length;
@@ -265,8 +260,8 @@ try {
 		fenceMessage(
 			`Wrote workshop snapshot with ${items.length} items to src/main/workshop-snapshot.json`,
 			`${namedAuthors} items have a resolved author name`,
-			'commit the snapshot file with your next change'
-		)
+			"commit the snapshot file with your next change",
+		),
 	);
 } finally {
 	cleanup();
