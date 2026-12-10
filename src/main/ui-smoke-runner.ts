@@ -88,7 +88,7 @@ function showSmokeWindow(window: BrowserWindow) {
 
 async function collectCheckpointMetrics(window: BrowserWindow, selector: string) {
 	const bounds = window.getBounds();
-	const metrics = (await window.webContents.executeJavaScript(
+	const metrics: Omit<UiSmokeCheckpointMetrics, 'windowWidth' | 'windowHeight' | 'visible'> = await window.webContents.executeJavaScript(
 		`
 		(() => {
 			const root = document.querySelector('.AppRoot');
@@ -111,7 +111,7 @@ async function collectCheckpointMetrics(window: BrowserWindow, selector: string)
 		})()
 		`,
 		true
-	)) as Omit<UiSmokeCheckpointMetrics, 'windowWidth' | 'windowHeight' | 'visible'>;
+	);
 
 	return {
 		...metrics,
@@ -270,11 +270,13 @@ async function waitForRenderableCheckpoint(window: BrowserWindow, checkpoint: Ui
 	while (Date.now() - startedAt < timeoutMs) {
 		showSmokeWindow(window);
 		// eslint-disable-next-line react-doctor/async-await-in-loop -- smoke checks poll until the renderer becomes stable.
+		// oxlint-disable-next-line eslint/no-await-in-loop -- smoke checks poll until the renderer becomes stable; each poll must finish before the next.
 		lastMetrics = await collectCheckpointMetrics(window, checkpoint.selector);
 		if (isRenderableCheckpoint(lastMetrics)) {
 			return lastMetrics;
 		}
 		// eslint-disable-next-line react-doctor/async-await-in-loop -- the delay is the polling interval.
+		// oxlint-disable-next-line eslint/no-await-in-loop -- the delay is the polling interval between sequential polls.
 		await delay(150);
 	}
 
@@ -286,13 +288,12 @@ async function waitForSelector(window: BrowserWindow, selector: string, timeoutM
 	const startedAt = Date.now();
 	while (Date.now() - startedAt < timeoutMs) {
 		// eslint-disable-next-line react-doctor/async-await-in-loop -- selector polling must run sequentially.
-		const found = (await window.webContents.executeJavaScript(
-			`Boolean(document.querySelector(${JSON.stringify(selector)}))`,
-			true
-		)) as boolean;
+		// oxlint-disable-next-line eslint/no-await-in-loop -- selector polling must run sequentially; each poll depends on the previous result.
+		const found: boolean = await window.webContents.executeJavaScript(`Boolean(document.querySelector(${JSON.stringify(selector)}))`, true);
 		if (found) {
 			return;
 		}
+		// oxlint-disable-next-line eslint/no-await-in-loop -- the delay is the polling interval between sequential polls.
 		await delay(150);
 	}
 
@@ -317,13 +318,12 @@ async function waitForSelector(window: BrowserWindow, selector: string, timeoutM
 async function waitForNoSelector(window: BrowserWindow, selector: string, timeoutMs = 3000) {
 	const startedAt = Date.now();
 	while (Date.now() - startedAt < timeoutMs) {
-		const found = (await window.webContents.executeJavaScript(
-			`Boolean(document.querySelector(${JSON.stringify(selector)}))`,
-			true
-		)) as boolean;
+		// oxlint-disable-next-line eslint/no-await-in-loop -- selector polling must run sequentially; each poll depends on the previous result.
+		const found: boolean = await window.webContents.executeJavaScript(`Boolean(document.querySelector(${JSON.stringify(selector)}))`, true);
 		if (!found) {
 			return;
 		}
+		// oxlint-disable-next-line eslint/no-await-in-loop -- the delay is the polling interval between sequential polls.
 		await delay(100);
 	}
 	throw new Error(`Timed out waiting for selector to disappear: ${selector}`);
@@ -333,7 +333,8 @@ async function clickMenuItem(window: BrowserWindow, label: string) {
 	const startedAt = Date.now();
 	while (Date.now() - startedAt < 30000) {
 		// eslint-disable-next-line react-doctor/async-await-in-loop -- menu polling depends on the previous attempt.
-		const clicked = (await window.webContents.executeJavaScript(
+		// oxlint-disable-next-line eslint/no-await-in-loop -- menu polling depends on the previous attempt; attempts must be sequential.
+		const clicked: boolean = await window.webContents.executeJavaScript(
 			`
 			(() => {
 				const buttons = Array.from(document.querySelectorAll('button'));
@@ -349,10 +350,11 @@ async function clickMenuItem(window: BrowserWindow, label: string) {
 			})()
 			`,
 			true
-		)) as boolean;
+		);
 		if (clicked) {
 			return;
 		}
+		// oxlint-disable-next-line eslint/no-await-in-loop -- the delay is the polling interval between sequential click attempts.
 		await delay(200);
 	}
 	throw new Error(`Could not click enabled menu item: ${label}`);
@@ -403,12 +405,14 @@ async function captureVisibleScreenshot(window: BrowserWindow, screenshotDir: st
 async function capturePagePng(window: BrowserWindow, attempts = 3): Promise<Buffer> {
 	for (let attempt = 1; attempt <= attempts; attempt += 1) {
 		try {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- screenshot capture retries must be sequential; a retry only runs after the previous attempt fails.
 			const image = await window.webContents.capturePage();
 			return image.toPNG();
 		} catch (error) {
 			if (attempt === attempts || !isRetriableCapturePageError(error)) {
 				throw error;
 			}
+			// oxlint-disable-next-line eslint/no-await-in-loop -- the delay is the retry backoff between sequential capture attempts.
 			await delay(200);
 		}
 	}
@@ -439,7 +443,7 @@ async function captureHeaderMenuInteraction(
 	stageSelector: string,
 	headerSelector: string
 ) {
-	const metrics = (await window.webContents.executeJavaScript(
+	const metrics: Record<string, unknown> = await window.webContents.executeJavaScript(
 		`
 		(async () => {
 			const stage = document.querySelector(${JSON.stringify(stageSelector)});
@@ -507,7 +511,7 @@ async function captureHeaderMenuInteraction(
 		})()
 		`,
 		true
-	)) as Record<string, unknown>;
+	);
 	if (!metrics.ok) {
 		throw new Error(`${name} header menu check failed: ${JSON.stringify(metrics)}`);
 	}
@@ -526,7 +530,7 @@ async function captureHeaderMenuInteraction(
 }
 
 async function collectDialogMetrics(window: BrowserWindow) {
-	return (await window.webContents.executeJavaScript(
+	const metrics: Record<string, unknown> = await window.webContents.executeJavaScript(
 		`
 		(() => {
 			const overlay = document.querySelector('.DesktopDialogOverlay');
@@ -546,17 +550,20 @@ async function collectDialogMetrics(window: BrowserWindow) {
 		})()
 		`,
 		true
-	)) as Record<string, unknown>;
+	);
+	return metrics;
 }
 
 async function waitForDialogMetrics(window: BrowserWindow, timeoutMs = 3000) {
 	const startedAt = Date.now();
 	let metrics: Record<string, unknown> | undefined;
 	while (Date.now() - startedAt < timeoutMs) {
+		// oxlint-disable-next-line eslint/no-await-in-loop -- dialog metrics polling must run sequentially until the transition renders.
 		metrics = await collectDialogMetrics(window);
 		if (isDialogTransitionRenderable(metrics)) {
 			return metrics;
 		}
+		// oxlint-disable-next-line eslint/no-await-in-loop -- the delay is the polling interval between sequential polls.
 		await delay(100);
 	}
 	return metrics ?? (await collectDialogMetrics(window));
@@ -569,7 +576,7 @@ async function runInteractionChecks(window: BrowserWindow, screenshotDir: string
 	await waitForSelector(window, '[data-view-stage="collections"][data-active="true"]');
 	await delay(250);
 
-	const iconSwapMetrics = (await window.webContents.executeJavaScript(
+	const iconSwapMetrics: Record<string, unknown> = await window.webContents.executeJavaScript(
 		`
 		(async () => {
 			const button = document.querySelector('.MenuCollapseButton');
@@ -603,13 +610,13 @@ async function runInteractionChecks(window: BrowserWindow, screenshotDir: string
 		})()
 		`,
 		true
-	)) as Record<string, unknown>;
+	);
 	if (!iconSwapMetrics.ok) {
 		throw new Error(`Sidebar icon swap check failed: ${JSON.stringify(iconSwapMetrics)}`);
 	}
 	results.push(await captureInteractionScreenshot(window, screenshotDir, 'sidebar-icon-swap', iconSwapMetrics));
 
-	const dropdownMetrics = (await window.webContents.executeJavaScript(
+	const dropdownMetrics: Record<string, unknown> = await window.webContents.executeJavaScript(
 		`
 		(async () => {
 			const buttons = Array.from(document.querySelectorAll('button'));
@@ -638,7 +645,7 @@ async function runInteractionChecks(window: BrowserWindow, screenshotDir: string
 		})()
 		`,
 		true
-	)) as Record<string, unknown>;
+	);
 	if (!isToolbarDropdownRenderable(dropdownMetrics)) {
 		throw new Error(`Toolbar dropdown check failed: ${JSON.stringify(dropdownMetrics)}`);
 	}
@@ -672,7 +679,7 @@ async function runInteractionChecks(window: BrowserWindow, screenshotDir: string
 	await waitForSelector(window, '[data-view-stage="collections"][data-active="true"]');
 	await delay(250);
 
-	const dialogOpenRequest = (await window.webContents.executeJavaScript(
+	const dialogOpenRequest: Record<string, unknown> = await window.webContents.executeJavaScript(
 		`
 		(() => {
 			const activeCollectionStage = document.querySelector('[data-view-stage="collections"][data-active="true"]');
@@ -694,7 +701,7 @@ async function runInteractionChecks(window: BrowserWindow, screenshotDir: string
 		})()
 		`,
 		true
-	)) as Record<string, unknown>;
+	);
 	if (!dialogOpenRequest.ok) {
 		throw new Error(`Dialog open check failed: ${JSON.stringify(dialogOpenRequest)}`);
 	}
@@ -767,6 +774,7 @@ export async function runUiSmoke(window: BrowserWindow, env: NodeJS.ProcessEnv =
 		const results = [];
 		for (const checkpoint of CHECKPOINTS) {
 			// eslint-disable-next-line react-doctor/async-await-in-loop -- screenshots are captured in deterministic checkpoint order.
+			// oxlint-disable-next-line eslint/no-await-in-loop -- screenshots are captured in deterministic checkpoint order; checkpoints must run sequentially.
 			results.push(await captureCheckpoint(window, checkpoint, screenshotDir));
 		}
 		const interactions = await runInteractionChecks(window, screenshotDir);

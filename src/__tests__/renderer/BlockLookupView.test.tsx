@@ -1,4 +1,4 @@
-/// <reference path="../types/global.d.ts" />
+import '../types/global.d.ts';
 /// <reference lib="es2022" />
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -127,7 +127,7 @@ function mockBlockLookupRecords(
 }
 
 function mockClipboardWrite() {
-	const writeText = vi.fn().mockResolvedValue(undefined);
+	const writeText = vi.fn<(data: string) => Promise<void>>().mockResolvedValue(undefined);
 	Object.defineProperty(window.navigator, 'clipboard', {
 		configurable: true,
 		value: { writeText }
@@ -140,7 +140,18 @@ function getBlockLookupRow(name: string) {
 	expect(cell).toBeDefined();
 	const row = cell?.closest('tr');
 	expect(row).not.toBeNull();
-	return row as HTMLTableRowElement;
+	if (!row) {
+		throw new Error('Block lookup row not found');
+	}
+	return row;
+}
+
+function getBlockLookupScrollPane(): HTMLDivElement {
+	const scrollPane = document.querySelector('.BlockLookupVirtualScroll');
+	if (!(scrollPane instanceof HTMLDivElement)) {
+		throw new Error('Block Lookup virtual scroll pane not found');
+	}
+	return scrollPane;
 }
 
 function expectBlockLookupColumnOrderSaved(appState: ReturnType<typeof createAppState>, columnOrder: string[]) {
@@ -190,18 +201,62 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+function stubCoarsePointer(matches: boolean) {
+	const mediaQuery = {
+		matches,
+		addEventListener: vi.fn<() => void>(),
+		removeEventListener: vi.fn<() => void>()
+	};
+	vi.stubGlobal(
+		'matchMedia',
+		vi.fn<() => typeof mediaQuery>(() => mediaQuery)
+	);
+}
+
+async function renderCompactRowHeight() {
+	mockBlockLookupRecords([TEST_RECORD], { stats: TEST_STATS });
+
+	renderBlockLookupView({
+		config: {
+			...createAppState().config,
+			viewConfigs: {
+				blockLookup: {
+					smallRows: true
+				}
+			}
+		}
+	});
+
+	const row = await screen.findByRole('row', {
+		name: /Block lookup row for SpawnBlock Alpha_Cannon/
+	});
+	const height = Number.parseFloat(row.style.height);
+	cleanup();
+	return height;
+}
+
 describe('BlockLookupView', () => {
 	it('reports file picker failures when finding a workshop folder', async () => {
 		mockBlockLookupRecords([]);
 		vi.mocked(window.electron.autoDetectBlockLookupWorkshopRoot).mockResolvedValueOnce(null);
 		vi.mocked(window.electron.selectPath).mockRejectedValueOnce(new Error('Picker unavailable'));
-		const notify = vi.fn();
+		const notify = vi.fn<(event: Event) => void>();
 		window.addEventListener(APP_NOTIFICATION_EVENT, notify);
 		try {
 			renderBlockLookupView();
 			fireEvent.click(screen.getByRole('button', { name: 'Find workshop root' }));
 			await waitFor(() => expect(notify).toHaveBeenCalled());
-			expect((notify.mock.calls.at(-1)?.[0] as CustomEvent | undefined)?.detail.props.message).toBe('Could not open the file picker');
+			const notificationEvent = notify.mock.calls.at(-1)?.[0];
+			if (!(notificationEvent instanceof CustomEvent)) {
+				throw new Error('Expected an app notification event');
+			}
+			const detail: unknown = notificationEvent.detail;
+			const notificationProps = typeof detail === 'object' && detail !== null && 'props' in detail ? detail.props : undefined;
+			const message =
+				typeof notificationProps === 'object' && notificationProps !== null && 'message' in notificationProps
+					? notificationProps.message
+					: undefined;
+			expect(message).toBe('Could not open the file picker');
 		} finally {
 			window.removeEventListener(APP_NOTIFICATION_EVENT, notify);
 		}
@@ -408,7 +463,7 @@ describe('BlockLookupView', () => {
 		const alphaRow = getBlockLookupRow('Alpha Cannon');
 		const betaRow = getBlockLookupRow('Beta Shield');
 		const gammaRow = getBlockLookupRow('Gamma Wheel');
-		const scrollPane = document.querySelector('.BlockLookupVirtualScroll') as HTMLDivElement;
+		const scrollPane = getBlockLookupScrollPane();
 
 		alphaRow.focus();
 		fireEvent.keyDown(alphaRow, { key: 'ArrowDown' });
@@ -437,7 +492,7 @@ describe('BlockLookupView', () => {
 		const alphaRow = getBlockLookupRow('Alpha Cannon');
 		const betaRow = getBlockLookupRow('Beta Shield');
 		const gammaRow = getBlockLookupRow('Gamma Wheel');
-		const scrollPane = document.querySelector('.BlockLookupVirtualScroll') as HTMLDivElement;
+		const scrollPane = getBlockLookupScrollPane();
 
 		betaRow.focus();
 		fireEvent.keyDown(betaRow, { key: 'End' });
@@ -640,7 +695,7 @@ describe('BlockLookupView', () => {
 
 	it('shows determinate build progress while the index is running', async () => {
 		let progressCallback: Parameters<typeof window.electron.onBlockLookupIndexProgress>[0] | undefined;
-		let resolveBuild: (value: Awaited<ReturnType<typeof window.electron.buildBlockLookupIndex>>) => void = () => undefined;
+		let resolveBuild!: (value: Awaited<ReturnType<typeof window.electron.buildBlockLookupIndex>>) => void;
 		vi.mocked(window.electron.readBlockLookupSettings).mockResolvedValue(TEST_BLOCK_LOOKUP_SETTINGS);
 		vi.mocked(window.electron.getBlockLookupStats).mockResolvedValue(null);
 		vi.mocked(window.electron.searchBlockLookup).mockResolvedValue({
@@ -649,7 +704,7 @@ describe('BlockLookupView', () => {
 		});
 		vi.mocked(window.electron.onBlockLookupIndexProgress).mockImplementation((callback) => {
 			progressCallback = callback;
-			return vi.fn();
+			return vi.fn<() => void>();
 		});
 		vi.mocked(window.electron.buildBlockLookupIndex).mockReturnValue(
 			new Promise((resolve) => {
@@ -773,39 +828,6 @@ describe('BlockLookupView', () => {
 	});
 
 	it('matches compact virtual row geometry to coarse pointer touch sizing', async () => {
-		const stubCoarsePointer = (matches: boolean) => {
-			const mediaQuery = {
-				matches,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn()
-			};
-			vi.stubGlobal(
-				'matchMedia',
-				vi.fn(() => mediaQuery)
-			);
-		};
-		const renderCompactRowHeight = async () => {
-			mockBlockLookupRecords([TEST_RECORD], { stats: TEST_STATS });
-
-			renderBlockLookupView({
-				config: {
-					...createAppState().config,
-					viewConfigs: {
-						blockLookup: {
-							smallRows: true
-						}
-					}
-				}
-			});
-
-			const row = (await screen.findByRole('row', {
-				name: /Block lookup row for SpawnBlock Alpha_Cannon/
-			})) as HTMLElement;
-			const height = Number.parseFloat(row.style.height);
-			cleanup();
-			return height;
-		};
-
 		stubCoarsePointer(false);
 		const fineHeight = await renderCompactRowHeight();
 
@@ -841,6 +863,9 @@ describe('BlockLookupView', () => {
 		const blockHeaderButton = screen.getByRole('button', { name: 'Block' });
 		const blockHeader = blockHeaderButton.closest('th');
 		expect(blockHeader).toBeDefined();
+		if (!blockHeader) {
+			throw new Error('Block header not found');
+		}
 		fireEvent.click(blockHeaderButton);
 
 		await waitFor(() => {
@@ -867,10 +892,10 @@ describe('BlockLookupView', () => {
 		});
 		const tableHeaderDrag = createDataTransfer();
 		fireEvent.dragStart(spawnHeader, { dataTransfer: tableHeaderDrag });
-		fireEvent.dragOver(blockHeader as Element, {
+		fireEvent.dragOver(blockHeader, {
 			dataTransfer: tableHeaderDrag
 		});
-		fireEvent.drop(blockHeader as Element, { dataTransfer: tableHeaderDrag });
+		fireEvent.drop(blockHeader, { dataTransfer: tableHeaderDrag });
 
 		await waitFor(() => {
 			expectBlockLookupColumnOrderSaved(appState, ['preview', 'spawnCommand', 'blockName', 'internalName', 'modTitle']);
@@ -889,11 +914,14 @@ describe('BlockLookupView', () => {
 		const spawnRow = within(dialog).getByText('SpawnBlock Command').closest('.BlockLookupSettingsColumnRow');
 		expect(blockRow).toBeDefined();
 		expect(spawnRow).toBeDefined();
+		if (!blockRow || !spawnRow) {
+			throw new Error('Block Lookup settings rows not found');
+		}
 
 		const modalDrag = createDataTransfer();
-		fireEvent.dragStart(spawnRow as Element, { dataTransfer: modalDrag });
-		fireEvent.dragOver(blockRow as Element, { dataTransfer: modalDrag });
-		fireEvent.drop(blockRow as Element, { dataTransfer: modalDrag });
+		fireEvent.dragStart(spawnRow, { dataTransfer: modalDrag });
+		fireEvent.dragOver(blockRow, { dataTransfer: modalDrag });
+		fireEvent.drop(blockRow, { dataTransfer: modalDrag });
 		fireEvent.click(screen.getByRole('button', { name: 'Save Table Settings' }));
 
 		await waitFor(() => {
@@ -919,5 +947,6 @@ describe('BlockLookupView', () => {
 		await waitFor(() => {
 			expectBlockLookupColumnOrderSaved(appState, ['preview', 'blockName', 'internalName', 'spawnCommand', 'modTitle']);
 		});
+		expect(appState.updateState).toHaveBeenCalled();
 	});
 });

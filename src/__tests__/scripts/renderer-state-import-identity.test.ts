@@ -360,7 +360,7 @@ function collectLayerViolations(importerTier: LayerTier): string[] {
 		visit(sourceFile);
 	}
 
-	return violations.sort();
+	return violations.toSorted();
 }
 
 describe('renderer state import identity', () => {

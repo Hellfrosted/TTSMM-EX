@@ -91,7 +91,7 @@ export function getResponsiveBlockLookupColumns(columns: BlockLookupColumnConfig
 		if (visibleConfiguredWidth <= availableColumnWidth) {
 			const extraWidth = availableColumnWidth - visibleConfiguredWidth;
 			const fillColumns = columnsWithMinimums.filter((column) => BLOCK_LOOKUP_FILL_WEIGHTS[column.key]);
-			const totalWeight = fillColumns.reduce((totalWeight, column) => totalWeight + (BLOCK_LOOKUP_FILL_WEIGHTS[column.key] || 0), 0);
+			const totalWeight = fillColumns.reduce((weightSum, column) => weightSum + (BLOCK_LOOKUP_FILL_WEIGHTS[column.key] || 0), 0);
 			let remainingWidth = extraWidth;
 			return columnsWithMinimums.map((column) => {
 				const fillIndex = fillColumns.findIndex((fillColumn) => fillColumn.key === column.key);
@@ -103,7 +103,10 @@ export function getResponsiveBlockLookupColumns(columns: BlockLookupColumnConfig
 						? remainingWidth
 						: Math.floor((extraWidth * (BLOCK_LOOKUP_FILL_WEIGHTS[column.key] || 0)) / totalWeight);
 				remainingWidth -= widthShare;
-				return { ...column, width: resolveBlockLookupColumnWidth(column) + widthShare };
+				return {
+					...column,
+					width: resolveBlockLookupColumnWidth(column) + widthShare
+				};
 			});
 		}
 
@@ -112,7 +115,7 @@ export function getResponsiveBlockLookupColumns(columns: BlockLookupColumnConfig
 			const minWidth = getBlockLookupColumnMinWidth(column);
 			const extraWidth = Math.min(Math.max(0, resolveBlockLookupColumnWidth(column) - minWidth), remainingWidth);
 			remainingWidth -= extraWidth;
-			return { ...column, width: minWidth + extraWidth };
+			return Object.assign(column, { width: minWidth + extraWidth });
 		});
 	}
 
@@ -146,10 +149,13 @@ export function getResponsiveBlockLookupColumns(columns: BlockLookupColumnConfig
 		selectedMinWidth += minWidth;
 	});
 
-	return visibleColumns.reduce<BlockLookupColumnConfig[]>((columns, column) => {
+	return visibleColumns.reduce<BlockLookupColumnConfig[]>((selectedColumns, column) => {
 		if (selectedKeys.has(column.key)) {
-			columns.push({ ...column, width: getBlockLookupColumnMinWidth(column) });
+			selectedColumns.push({
+				...column,
+				width: getBlockLookupColumnMinWidth(column)
+			});
 		}
-		return columns;
+		return selectedColumns;
 	}, []);
 }

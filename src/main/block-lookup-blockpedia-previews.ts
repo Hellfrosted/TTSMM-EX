@@ -150,7 +150,8 @@ function readCachedManifest(previewCacheDir: string): BlockpediaPreviewManifest 
 		return undefined;
 	}
 	try {
-		const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as BlockpediaPreviewManifest;
+		// oxlint-disable-next-line typescript/no-unsafe-type-assignment -- intentional: JSON cache boundary; version/sourceUrl/entries are validated below and any failure falls back to undefined via the catch.
+		const manifest: BlockpediaPreviewManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 		if (
 			manifest.version !== BLOCKPEDIA_MANIFEST_VERSION ||
 			manifest.sourceUrl !== BLOCKPEDIA_URL ||
@@ -258,7 +259,11 @@ export const loadBlockpediaVanillaPreviewAssets = Effect.fnUntraced(function* (
 	}
 
 	const pageResponse = yield* Effect.tryPromise({
-		try: () => fetchImpl(BLOCKPEDIA_URL, { signal: AbortSignal.timeout(15_000), redirect: 'error' }),
+		try: () =>
+			fetchImpl(BLOCKPEDIA_URL, {
+				signal: AbortSignal.timeout(15_000),
+				redirect: 'error'
+			}),
 		catch: (error) => toEffectOperationError('fetch Blockpedia page', error)
 	}).pipe(
 		Effect.catch((error) => {

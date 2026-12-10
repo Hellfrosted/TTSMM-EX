@@ -39,7 +39,7 @@ describe('NotificationViewport', () => {
 	});
 	it('clears notification timers on unmount', async () => {
 		vi.useFakeTimers();
-		const onClose = vi.fn();
+		const onClose = vi.fn<() => void>();
 		const { unmount } = render(<NotificationViewport />);
 		act(() => {
 			window.dispatchEvent(

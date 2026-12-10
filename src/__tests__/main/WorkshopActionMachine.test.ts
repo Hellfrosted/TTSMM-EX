@@ -8,6 +8,7 @@ type WorkshopActionActorScope = Parameters<typeof workshopActionMachine.getIniti
 // inert scope whose action executor is a no-op, so entering `reconciling`
 // registers the invoked late-success child without executing it.
 function createInertActorScope(): WorkshopActionActorScope {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- inert actor scope mirroring xstate/graph; the empty actor is never executed.
 	const emptyActor = createEmptyActor() as unknown as Actor<typeof workshopActionMachine>;
 	return {
 		self: emptyActor,

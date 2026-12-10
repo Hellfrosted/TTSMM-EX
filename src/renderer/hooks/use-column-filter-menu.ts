@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export function useColumnFilterMenu(width: number) {
 	const buttonRef = useRef<HTMLButtonElement | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
-	const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+	const [menuPosition, setMenuPosition] = useState<{
+		x: number;
+		y: number;
+	} | null>(null);
 
 	const closeMenu = useCallback((restoreFocus = true) => {
 		setMenuPosition(null);
@@ -20,7 +23,7 @@ export function useColumnFilterMenu(width: number) {
 	}, [width]);
 
 	useEffect(() => {
-		if (!menuPosition) return;
+		if (!menuPosition) return undefined;
 
 		const focusFirstOption = window.requestAnimationFrame(() => {
 			menuRef.current?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus();

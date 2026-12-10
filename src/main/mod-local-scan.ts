@@ -27,6 +27,7 @@ function applyTtsmmMetadata(potentialMod: ModData, metadata: unknown) {
 		return;
 	}
 
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- metadata is a checked non-array object above, and every field read below is type-checked before use.
 	const parsedMetadata = metadata as Record<string, unknown>;
 	if (
 		typeof parsedMetadata.name === 'string' &&

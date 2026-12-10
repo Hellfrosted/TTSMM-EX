@@ -13,26 +13,27 @@ import { assertValidIpcSender, isValidIpcSender } from '../../main/ipc/ipc-sende
 import { ValidChannel } from '../../shared/ipc';
 import { createValidIpcEvent } from './test-utils';
 
+function createIpcMainFake() {
+	const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+	const listeners = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
+	const ipcMain = {
+		handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => {
+			handlers.set(channel, handler);
+		},
+		on: (channel: string, listener: (event: unknown, ...args: unknown[]) => unknown) => {
+			listeners.set(channel, listener);
+		}
+	} as IpcMain;
+	return { handlers, listeners, ipcMain };
+}
+
 describe('IPC sender validation', () => {
 	const rendererUrl = 'http://localhost:1212/index.html';
 
 	afterEach(() => {
 		configureIpcCallRecorder(false);
 	});
-
-	function createIpcMainFake() {
-		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
-		const listeners = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
-		const ipcMain = {
-			handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => {
-				handlers.set(channel, handler);
-			},
-			on: (channel: string, listener: (event: unknown, ...args: unknown[]) => unknown) => {
-				listeners.set(channel, listener);
-			}
-		} as IpcMain;
-		return { handlers, listeners, ipcMain };
-	}
 
 	it('accepts app renderer IPC calls', () => {
 		expect(isValidIpcSender({ senderFrame: { url: 'http://localhost:1212/index.html' } }, { rendererUrl })).toBe(true);
@@ -68,6 +69,7 @@ describe('IPC sender validation', () => {
 
 	it('runs Effect handlers after sender validation and maps Effect failures to rejected invokes', async () => {
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle, the surface the registrar calls.
 		const ipcMain = {
 			handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => {
 				handlers.set(channel, handler);
@@ -201,6 +203,7 @@ describe('IPC sender validation', () => {
 		expect(handler).toBeTypeOf('function');
 
 		for (let index = 0; index < IPC_CALL_RECORDING_LIMIT + 5; index += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- recordings must append sequentially to assert contiguous seq numbers.
 			await handler?.(event);
 		}
 

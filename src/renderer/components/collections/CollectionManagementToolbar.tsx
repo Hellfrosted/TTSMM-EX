@@ -293,12 +293,12 @@ function useValidationPulse(
 	useEffect(() => {
 		const wasValidatingCollection = wasValidatingCollectionRef.current;
 		wasValidatingCollectionRef.current = !!validatingCollection;
-		if (!wasValidatingCollection || validatingCollection) return;
+		if (!wasValidatingCollection || validatingCollection) return undefined;
 		const shouldPulse = validationRequestedRef.current && !!launchReady;
 		validationRequestedRef.current = false;
 		if (!shouldPulse) {
 			dispatchLaunchReadyPulse(false);
-			return;
+			return undefined;
 		}
 		dispatchLaunchReadyPulse(true);
 		const timeoutId = window.setTimeout(() => dispatchLaunchReadyPulse(false), 620);
@@ -554,7 +554,9 @@ function CollectionManagementToolbarComponent({
 	const [initialCollectionName, setInitialCollectionName] = useState('');
 	const disabledFeatures = !!savingCollection || !!appState.loadingMods || !!modalType;
 	const { activeCollection } = appState;
-	const sortedCollectionNames = Array.from(appState.allCollectionNames).sort();
+	const sortedCollectionNames = Array.from(appState.allCollectionNames).toSorted((leftName, rightName) =>
+		leftName.localeCompare(rightName)
+	);
 	const resultSummaryId = useId();
 	const shownSummary = numResults === undefined ? undefined : `${formatModCount(numResults)} shown`;
 	const selectedSummary = numSelectedResults === undefined ? undefined : `${formatModCount(numSelectedResults)} enabled`;

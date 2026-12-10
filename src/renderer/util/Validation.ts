@@ -5,7 +5,7 @@ import { toEffectOperationError } from 'shared/effect-errors';
 import { PathType } from 'shared/ipc';
 
 export const validateSettingsPath = Effect.fnUntraced(function* (
-	field: string,
+	field: AppConfigKeys,
 	value: string
 ): Effect.fn.Return<string | undefined, unknown, RendererElectronService> {
 	const normalizedValue = value?.trim() || '';

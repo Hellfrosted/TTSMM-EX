@@ -174,4 +174,5 @@ export const runCollectionLifecycle = Effect.fnUntraced(function* (
 		case 'switch':
 			return yield* switchActiveCollection(userDataPath, command.request);
 	}
+	throw new Error('Unknown collection lifecycle command');
 });

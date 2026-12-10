@@ -26,10 +26,9 @@ describe('config transactions', () => {
 			events.push('second started');
 			return 'saved';
 		});
-		const rejection = expect(first).rejects.toThrow('write failed');
 		await vi.waitFor(() => expect(events).toEqual(['first started']));
 		release();
-		await rejection;
+		await expect(first).rejects.toThrow('write failed');
 		await expect(second).resolves.toBe('saved');
 		expect(events).toEqual(['first started', 'first failed', 'second started']);
 	});

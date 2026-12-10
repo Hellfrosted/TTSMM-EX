@@ -5,6 +5,14 @@ import { AppConfigKeys, type AppState, LogLevel, NLogLevel } from '../../model';
 import { SettingsView } from '../../renderer/views/SettingsView';
 import { createAppState, createTestConfig, renderWithTestProviders } from './test-utils';
 
+function submitSettingsForm(container: HTMLElement) {
+	const form = container.querySelector('form');
+	if (!(form instanceof HTMLFormElement)) {
+		throw new Error('Settings form not found');
+	}
+	fireEvent.submit(form);
+}
+
 function renderSettingsView(overrides: Parameters<typeof createAppState>[0] = {}) {
 	const appRoot = document.createElement('div');
 	appRoot.className = 'AppRoot';
@@ -57,7 +65,7 @@ describe('SettingsView', () => {
 
 		fireEvent.click(closeOnLaunchSwitch);
 		expect(closeOnLaunchSwitch).toBeChecked();
-		fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+		submitSettingsForm(container);
 
 		await waitFor(() => {
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
@@ -79,7 +87,7 @@ describe('SettingsView', () => {
 
 		fireEvent.click(compatibilitySwitch);
 		expect(compatibilitySwitch).not.toBeChecked();
-		fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+		submitSettingsForm(container);
 
 		await waitFor(() => {
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
@@ -120,8 +128,8 @@ describe('SettingsView', () => {
 			config: createTestConfig({
 				currentPath: '/settings',
 				logParams: {
-					TTSMM: 'debug',
-					TTSMMChild: 'trace'
+					TTSMM: NLogLevel.DEBUG,
+					TTSMMChild: NLogLevel.TRACE
 				}
 			})
 		});
@@ -146,8 +154,8 @@ describe('SettingsView', () => {
 			config: createTestConfig({
 				currentPath: '/settings',
 				logParams: {
-					TTSMM: 'debug',
-					TTSMMChild: 'trace'
+					TTSMM: NLogLevel.DEBUG,
+					TTSMMChild: NLogLevel.TRACE
 				}
 			})
 		});
@@ -173,7 +181,7 @@ describe('SettingsView', () => {
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
 				expect.objectContaining({
 					logParams: {
-						TTSMM: 'debug',
+						TTSMM: NLogLevel.DEBUG,
 						TTSMMChildFixed: 'trace'
 					}
 				}),

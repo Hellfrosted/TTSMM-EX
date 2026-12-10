@@ -36,7 +36,7 @@ export class SteamPersonaCache extends Context.Service<
 			const pendingLookups = yield* Ref.make(new Map<string, Deferred.Deferred<string | undefined>>());
 			const listeningForPersonaChanges = yield* Ref.make(false);
 			const resolvedNames = yield* Ref.make(new Map<string, string>());
-			const services = yield* Effect.context<never>();
+			const services = yield* Effect.context();
 			const runFork = Effect.runForkWith(services);
 
 			const resolveLookup = (steamID: string, resolvedName: string | undefined, expectedLookup?: Deferred.Deferred<string | undefined>) =>

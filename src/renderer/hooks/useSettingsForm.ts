@@ -83,20 +83,25 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 		name: 'editingLogConfig'
 	});
 	const { isDirty } = useFormState({ control: form.control });
-	const editingConfig = useMemo(
-		() =>
-			({
-				...createEditingConfig(config),
-				...watchedEditingConfig,
-				editingLogConfig: watchedEditingConfig.editingLogConfig ?? []
-			}) as EditingConfig,
-		[config, watchedEditingConfig]
-	);
+	const editingConfig = useMemo(() => {
+		const baseEditingConfig = createEditingConfig(config);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- useWatch returns DeepPartial<EditingConfig>; overlaying it on the full createEditingConfig defaults restores the required fields the partial may omit.
+		return {
+			...baseEditingConfig,
+			...watchedEditingConfig,
+			logParams: baseEditingConfig.logParams,
+			editingLogConfig: (watchedEditingConfig.editingLogConfig ?? baseEditingConfig.editingLogConfig).map((logConfig, index) => ({
+				loggerID: logConfig.loggerID ?? baseEditingConfig.editingLogConfig[index]?.loggerID ?? '',
+				level: logConfig.level ?? baseEditingConfig.editingLogConfig[index]?.level ?? NLogLevel.ERROR
+			}))
+		} as EditingConfig;
+	}, [config, watchedEditingConfig]);
 	const [uiState, setUiState] = useState<SettingsFormUiState>(defaultSettingsFormUiState);
 	const { selectingDirectory, selectingPathTarget, modalType, editingContextIndex, modalSnapshot } = uiState;
 
 	useEffect(() => {
 		form.reset(createEditingConfig(config));
+		// oxlint-disable-next-line react/set-state-in-effect -- resetting RHF + UI state on external config replacement is an external-store sync; deriving during render would call form.reset in render.
 		setUiState(defaultSettingsFormUiState);
 	}, [config, form]);
 
@@ -109,6 +114,7 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 	const setField = useCallback(
 		<K extends keyof EditingConfig>(field: K, value: EditingConfig[K]) => {
 			const formField = field as Path<EditingConfig>;
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RHF setValue is generic over the field path; K is already constrained to EditingConfig keys by the callback signature.
 			form.setValue(formField, value as PathValue<EditingConfig, typeof formField>, {
 				shouldDirty: true,
 				shouldValidate: false
@@ -125,7 +131,9 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 				});
 			}
 			if (updates.level !== undefined) {
-				form.setValue(`editingLogConfig.${index}.level`, updates.level, { shouldDirty: true });
+				form.setValue(`editingLogConfig.${index}.level`, updates.level, {
+					shouldDirty: true
+				});
 			}
 		},
 		[form]
@@ -166,7 +174,10 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 			try {
 				const selectedPath = await api.selectPath(directory, title);
 				if (selectedPath) {
-					form.setValue(target, selectedPath, { shouldDirty: true, shouldValidate: false });
+					form.setValue(target, selectedPath, {
+						shouldDirty: true,
+						shouldValidate: false
+					});
 				}
 				return selectedPath;
 			} catch (error) {
@@ -192,8 +203,8 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 			};
 		}
 
-		const editingConfig = form.getValues();
-		const { editingLogConfig, ...nextConfig } = editingConfig;
+		const submittedEditingConfig = form.getValues();
+		const { editingLogConfig, ...nextConfig } = submittedEditingConfig;
 		const configToSave: AppConfig = {
 			...nextConfig
 		};
@@ -261,7 +272,9 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 	const closeModal = useCallback(
 		(options?: { restoreSnapshot?: boolean }) => {
 			if (options?.restoreSnapshot && modalSnapshot) {
-				form.reset(cloneEditingConfig(modalSnapshot), { keepDefaultValues: true });
+				form.reset(cloneEditingConfig(modalSnapshot), {
+					keepDefaultValues: true
+				});
 			}
 			setUiState((current) => ({
 				...current,

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { MainColumnTitles } from '../../model';
+import type { MainSortState } from '../../renderer/state/main-collection-table-store';
 import {
 	canSetMainColumnVisibility,
 	getNextMainCollectionSortState,
@@ -37,12 +38,12 @@ describe('main-collection-header', () => {
 	});
 
 	it('renders sortable header cells and dispatches sort updates', () => {
-		const onSortStateChange = vi.fn();
+		const onSortStateChange = vi.fn<(nextSortState: MainSortState | ((currentSortState: MainSortState) => MainSortState)) => void>();
 		render(
 			<table>
 				<thead>
 					<MainCollectionVirtualHeaderRow
-						columns={[{ title: 'Name', width: 180, sorter: vi.fn() }]}
+						columns={[{ title: 'Name', width: 180, sorter: vi.fn<() => void>() }]}
 						selectionControl={<input type="checkbox" aria-label="select visible rows" />}
 						sortState={{ columnTitle: 'Name', order: 'ascend' }}
 						sortedRowsCount={3}
@@ -66,8 +67,8 @@ describe('main-collection-header', () => {
 	});
 
 	it('reports keyboard resize previews and resize completion', () => {
-		const onResize = vi.fn();
-		const onResizeEnd = vi.fn();
+		const onResize = vi.fn<(nextWidth: number) => void>();
+		const onResizeEnd = vi.fn<(nextWidth: number) => void>();
 		render(
 			<table>
 				<thead>

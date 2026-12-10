@@ -27,6 +27,7 @@ export const appConfigPayloadSchema = Schema.StructWithRest(
 );
 
 export function parseAppConfigPayload(channel: ValidChannel, payload: unknown): AppConfig {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred type (logLevel: string) to AppConfig (LogLevel), which normalizeAppConfig downstream re-validates.
 	return parseEffectIpcPayload(channel, appConfigPayloadSchema, payload) as AppConfig;
 }
 

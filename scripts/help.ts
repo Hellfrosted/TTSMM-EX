@@ -21,6 +21,7 @@ const sourceOwnedManifestPaths = ['package.json', 'release/app/package.json'].ma
 
 const readPackageScripts = (manifestPath: string): PackageScripts | null => {
 	const rawPackageJson = fs.readFileSync(manifestPath, 'utf8');
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses a repo-owned package.json authored in this repo; shape fields are read defensively below.
 	const packageJson = JSON.parse(rawPackageJson) as PackageJson;
 	const { scripts } = packageJson;
 
@@ -48,16 +49,18 @@ const formatRunCommand = (packageScripts: PackageScripts, scriptName: string) =>
 };
 
 function printPackageScripts() {
-	const packageScriptSets = sourceOwnedManifestPaths
-		.flatMap((manifestPath) => {
-			if (!fs.existsSync(manifestPath)) {
-				return [];
-			}
+	const unsortedPackageScriptSets = sourceOwnedManifestPaths.flatMap((manifestPath) => {
+		if (!fs.existsSync(manifestPath)) {
+			return [];
+		}
 
-			const packageScripts = readPackageScripts(manifestPath);
-			return packageScripts ? [packageScripts] : [];
-		})
-		.sort((left, right) => left.relativeManifestPath.localeCompare(right.relativeManifestPath));
+		const packageScripts = readPackageScripts(manifestPath);
+		return packageScripts ? [packageScripts] : [];
+	});
+	// oxlint-disable-next-line unicorn/no-array-sort -- flatMap just created this array for this function, and the ES2022 lib has no toSorted typing.
+	const packageScriptSets = unsortedPackageScriptSets.sort((left, right) =>
+		left.relativeManifestPath.localeCompare(right.relativeManifestPath)
+	);
 
 	console.log('Available pnpm scripts:\n');
 
@@ -208,7 +211,15 @@ function buildSearchCommand(state: BlockLookupOptionState): ParseBlockLookupComm
 	if (extra !== undefined) {
 		return blockLookupParseFailure(`Unexpected argument: ${extra}`);
 	}
-	return { ok: true, command: { kind: 'search', query, limit: state.limit, userDataDir: state.userDataDir } };
+	return {
+		ok: true,
+		command: {
+			kind: 'search',
+			query,
+			limit: state.limit,
+			userDataDir: state.userDataDir
+		}
+	};
 }
 
 function buildBlockLookupCommand(subcommand: string, state: BlockLookupOptionState): ParseBlockLookupCommandResult {
@@ -255,7 +266,10 @@ async function loadBlockLookupSearchRequest(
 			})
 		};
 	} catch (error) {
-		return { ok: false, message: error instanceof Error ? error.message : String(error) };
+		return {
+			ok: false,
+			message: error instanceof Error ? error.message : String(error)
+		};
 	}
 }
 

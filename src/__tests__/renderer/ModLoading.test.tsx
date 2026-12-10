@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { AppState } from '../../model';
+import { ModType, type AppState } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 
 type ModLoadingModule = typeof import('../../renderer/components/loading/ModLoading');
@@ -38,7 +38,7 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const modLoadCompleteCallback = vi.fn();
+		const modLoadCompleteCallback = vi.fn<() => void>();
 
 		vi.mocked(window.electron.readModMetadata).mockRejectedValueOnce(new Error('scan failed'));
 
@@ -70,14 +70,14 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const updateState = vi.fn((props: Partial<AppState>) => {
+		const updateState = vi.fn<(props: Partial<AppState>) => void>((props: Partial<AppState>) => {
 			Object.assign(sharedState, props);
 		});
 		const appStateA = { ...sharedState, updateState };
 		const appStateB = { ...sharedState, updateState, forceReloadMods: true };
-		const modLoadCompleteCallback = vi.fn();
-		const freshMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' as const }]);
-		const staleMods = new SessionMods('', [{ uid: 'local:stale', id: 'Stale', name: 'Stale', type: 'local' as const }]);
+		const modLoadCompleteCallback = vi.fn<() => void>();
+		const freshMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
+		const staleMods = new SessionMods('', [{ uid: 'local:stale', id: 'Stale', name: 'Stale', type: ModType.LOCAL }]);
 
 		const { rerender } = renderWithTestProviders(
 			<ModLoadingComponent appState={appStateA} modLoadCompleteCallback={modLoadCompleteCallback} />
@@ -99,7 +99,7 @@ describe('ModLoading', () => {
 
 	it('does not restart the metadata scan when equivalent state objects are rerendered', async () => {
 		const activeCollection = { name: 'default', mods: ['local:kept'] };
-		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' as const }]);
+		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
 		let resolveMetadata!: (mods: SessionMods) => void;
 		vi.mocked(window.electron.readModMetadata).mockReturnValue(
 			new Promise((resolve) => {
@@ -113,7 +113,7 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const modLoadCompleteCallback = vi.fn();
+		const modLoadCompleteCallback = vi.fn<() => void>();
 		const { rerender } = renderWithTestProviders(
 			<ModLoadingComponent appState={appState} modLoadCompleteCallback={modLoadCompleteCallback} />
 		);
@@ -144,7 +144,7 @@ describe('ModLoading', () => {
 
 	it('does not restart after a force refresh commits and rerenders before unmounting', async () => {
 		const activeCollection = { name: 'default', mods: ['local:kept'] };
-		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' as const }]);
+		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
 		vi.mocked(window.electron.readModMetadata).mockResolvedValue(refreshedMods);
 		const sharedState = createAppState({
 			activeCollection,
@@ -154,10 +154,10 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const updateState = vi.fn((props: Partial<AppState>) => {
+		const updateState = vi.fn<(props: Partial<AppState>) => void>((props: Partial<AppState>) => {
 			Object.assign(sharedState, props);
 		});
-		const modLoadCompleteCallback = vi.fn();
+		const modLoadCompleteCallback = vi.fn<() => void>();
 		const { rerender } = renderWithTestProviders(
 			<ModLoadingComponent appState={{ ...sharedState, updateState }} modLoadCompleteCallback={modLoadCompleteCallback} />
 		);
@@ -170,7 +170,7 @@ describe('ModLoading', () => {
 		expect(window.electron.readModMetadata).toHaveBeenCalledTimes(1);
 
 		const equivalentCollection = { name: 'default', mods: ['local:kept'] };
-		const nextUpdateState = vi.fn((props: Partial<AppState>) => {
+		const nextUpdateState = vi.fn<(props: Partial<AppState>) => void>((props: Partial<AppState>) => {
 			Object.assign(sharedState, props);
 		});
 		rerender(
@@ -196,7 +196,7 @@ describe('ModLoading', () => {
 
 	it('does not read metadata again when the loader remounts with the same scan inputs', async () => {
 		const activeCollection = { name: 'default', mods: ['local:kept'] };
-		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' as const }]);
+		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
 		vi.mocked(window.electron.readModMetadata).mockResolvedValue(refreshedMods);
 		const sharedState = createAppState({
 			activeCollection,
@@ -205,7 +205,7 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const modLoadCompleteCallback = vi.fn();
+		const modLoadCompleteCallback = vi.fn<() => void>();
 		const firstRender = renderWithTestProviders(
 			<ModLoadingComponent appState={sharedState} modLoadCompleteCallback={modLoadCompleteCallback} />
 		);
@@ -228,7 +228,7 @@ describe('ModLoading', () => {
 
 	it('reads metadata again when a force reload remounts with the same scan inputs', async () => {
 		const activeCollection = { name: 'default', mods: ['local:kept'] };
-		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' as const }]);
+		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
 		vi.mocked(window.electron.readModMetadata).mockResolvedValue(refreshedMods);
 		const sharedState = createAppState({
 			activeCollection,
@@ -238,7 +238,7 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const modLoadCompleteCallback = vi.fn();
+		const modLoadCompleteCallback = vi.fn<() => void>();
 		const firstRender = renderWithTestProviders(
 			<ModLoadingComponent appState={sharedState} modLoadCompleteCallback={modLoadCompleteCallback} />
 		);
@@ -264,7 +264,7 @@ describe('ModLoading', () => {
 
 	it('refreshes mod metadata without changing the active collection', async () => {
 		const activeCollection = { name: 'default', mods: ['local:kept'] };
-		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: 'local' as const }]);
+		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
 		vi.mocked(window.electron.readModMetadata).mockResolvedValueOnce(refreshedMods);
 		const appState = createAppState({
 			activeCollection,
@@ -274,7 +274,7 @@ describe('ModLoading', () => {
 			loadingMods: true,
 			mods: new SessionMods('', [])
 		});
-		const modLoadCompleteCallback = vi.fn();
+		const modLoadCompleteCallback = vi.fn<() => void>();
 
 		renderModLoading(appState, modLoadCompleteCallback);
 

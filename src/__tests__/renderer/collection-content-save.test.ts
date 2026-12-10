@@ -1,4 +1,3 @@
-import { it } from '@effect/vitest';
 import { Effect } from 'effect';
 import { describe, expect, vi, it as vitestIt } from 'vite-plus/test';
 import type { ModCollection } from '../../model';
@@ -16,40 +15,42 @@ function createDeferred() {
 }
 
 describe('collection-content-save', () => {
-	it.effect('returns a completion event after a successful pure Collection Content Save', () =>
-		Effect.gen(function* () {
-			const collection: ModCollection = { name: 'default', mods: ['local:a'] };
-			let persistedCollection: ModCollection | undefined;
-			const persistCollectionFile = vi.fn((nextCollection: ModCollection) => {
+	vitestIt('returns a completion event after a successful pure Collection Content Save', async () => {
+		const collection: ModCollection = { name: 'default', mods: ['local:a'] };
+		let persistedCollection: ModCollection | undefined;
+		const persistCollectionFile = vi.fn<Parameters<typeof runCollectionContentSave>[0]['persistCollectionFile']>(
+			(nextCollection: ModCollection) => {
 				persistedCollection = { ...nextCollection, mods: [...nextCollection.mods] };
 				nextCollection.mods.push('local:mutated');
 				return Effect.succeed({ ok: true, collection: persistedCollection } as const);
-			});
+			}
+		);
 
-			const outcome = yield* runCollectionContentSave({
+		const outcome = await Effect.runPromise(
+			runCollectionContentSave({
 				collection,
-				logger: { error: vi.fn() },
+				logger: { error: vi.fn<(message?: unknown, ...optionalParams: unknown[]) => void>() },
 				persistCollectionFile,
 				pureSave: true
-			});
+			})
+		);
 
-			expect(persistedCollection).toEqual({ name: 'default', mods: ['local:a'] });
-			expect(collection.mods).toEqual(['local:a']);
-			expect(outcome.completion).toEqual({
-				pureSave: true,
-				writeAccepted: true
-			});
-			expect(outcome.writeAccepted).toBe(true);
-			expect(outcome.notification).toBeUndefined();
-		})
-	);
+		expect(persistedCollection).toEqual({ name: 'default', mods: ['local:a'] });
+		expect(collection.mods).toEqual(['local:a']);
+		expect(outcome.completion).toEqual({
+			pureSave: true,
+			writeAccepted: true
+		});
+		expect(outcome.writeAccepted).toBe(true);
+		expect(outcome.notification).toBeUndefined();
+	});
 
 	vitestIt('keeps dirty draft state after a non-pure save and can request success notification', async () => {
 		const outcome = await Effect.runPromise(
 			runCollectionContentSave({
 				collection: { name: 'default', mods: ['local:a'] },
-				logger: { error: vi.fn() },
-				persistCollectionFile: vi.fn(() =>
+				logger: { error: vi.fn<(message?: unknown, ...optionalParams: unknown[]) => void>() },
+				persistCollectionFile: vi.fn<Parameters<typeof runCollectionContentSave>[0]['persistCollectionFile']>(() =>
 					Effect.succeed({
 						ok: true,
 						collection: { name: 'default', mods: ['local:a'] }
@@ -78,8 +79,8 @@ describe('collection-content-save', () => {
 		const outcome = await Effect.runPromise(
 			runCollectionContentSave({
 				collection: { name: 'default', mods: ['local:a'] },
-				logger: { error: vi.fn() },
-				persistCollectionFile: vi.fn(() =>
+				logger: { error: vi.fn<(message?: unknown, ...optionalParams: unknown[]) => void>() },
+				persistCollectionFile: vi.fn<Parameters<typeof runCollectionContentSave>[0]['persistCollectionFile']>(() =>
 					Effect.succeed({
 						ok: false,
 						code: 'write-failed',

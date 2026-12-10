@@ -8,18 +8,17 @@ import { ModType } from '../../model';
 describe('SteamworksRuntime', () => {
 	it('reports native initialization errors when Steamworks cannot load', () => {
 		const logger = {
-			warn: vi.fn(),
-			error: vi.fn()
+			warn: vi.fn<(...args: unknown[]) => void>(),
+			error: vi.fn<(...args: unknown[]) => void>()
 		};
 		const steamworks = {
-			init: vi.fn(() => {
+			init: vi.fn<() => boolean>(() => {
 				throw new Error('greenworks unavailable');
 			})
 		};
 		const runtime = new SteamworksRuntime({
-			env: {},
-			steamworks: steamworks as never,
-			logger: logger as never
+			steamworks: steamworks,
+			logger: logger
 		});
 
 		expect(runtime.tryInit()).toEqual({
@@ -51,9 +50,9 @@ describe('SteamworksRuntime', () => {
 
 	it('keeps readiness gating and native result handling behind the runtime action runner', async () => {
 		const logger = {
-			error: vi.fn()
+			error: vi.fn<(...args: unknown[]) => void>()
 		};
-		const action = vi.fn((success: (result: EResult) => void) => {
+		const action = vi.fn<(success: (result: EResult) => void) => void>((success) => {
 			success(EResult.k_EResultFail);
 		});
 
@@ -90,7 +89,7 @@ describe('SteamworksRuntime', () => {
 					steamworks: {
 						ugcGetItemState: () => UGCItemState.None,
 						ugcGetItemInstallInfo: () => undefined
-					} as never
+					}
 				}
 			)
 		);
