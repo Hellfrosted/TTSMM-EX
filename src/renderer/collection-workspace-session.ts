@@ -16,10 +16,7 @@ export {
 	getCollectionLaunchWorkflowDecision,
 	type LaunchReadinessBlocker
 } from './collection-workspace-runtime';
-export type {
-	CollectionWorkspaceSession,
-	CollectionWorkspaceValidationResult
-} from './collection-workspace-session-policy';
+export type { CollectionWorkspaceSession, CollectionWorkspaceValidationResult } from './collection-workspace-session-policy';
 export { createCollectionWorkspaceSession, createCollectionWorkspaceValidationResult } from './collection-workspace-session-policy';
 
 interface CollectionDraftEditWorkflowDecision {
@@ -415,7 +412,10 @@ function continueDraftLaunchRequest(
 	}
 
 	if (launchReadiness.blockers.includes('validation-failed')) {
-		effects.push({ type: 'open-validation-modal', modalType: CollectionManagerModalType.ERRORS_FOUND });
+		effects.push({
+			type: 'open-validation-modal',
+			modalType: CollectionManagerModalType.ERRORS_FOUND
+		});
 		return;
 	}
 
@@ -677,7 +677,10 @@ export function reduceCollectionWorkspaceWorkflow(
 			break;
 		}
 		case 'runtime-facts-changed': {
-			nextState.runtimeFacts = { ...event.facts, launchingGame: nextState.runtimeFacts.launchingGame };
+			nextState.runtimeFacts = {
+				...event.facts,
+				launchingGame: nextState.runtimeFacts.launchingGame
+			};
 			break;
 		}
 		case 'launch-finished': {

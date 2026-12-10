@@ -326,7 +326,13 @@ function useVirtualTableHeaderMenu({ headerMenu, menuEstimatedHeight, menuOpenEv
 		[headerMenu]
 	);
 
-	return { handleContextMenu, handleHeaderKeyDownCapture, handleHeaderMenuClick, menuPosition, menuRef };
+	return {
+		handleContextMenu,
+		handleHeaderKeyDownCapture,
+		handleHeaderMenuClick,
+		menuPosition,
+		menuRef
+	};
 }
 
 interface VirtualTableHeaderResizeOptions {

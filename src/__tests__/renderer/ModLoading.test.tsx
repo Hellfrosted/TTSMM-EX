@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AppState } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 
@@ -178,7 +178,10 @@ describe('ModLoading', () => {
 				appState={{
 					...sharedState,
 					allCollections: new Map([['default', equivalentCollection]]),
-					config: { ...sharedState.config, userOverrides: new Map(sharedState.config.userOverrides) },
+					config: {
+						...sharedState.config,
+						userOverrides: new Map(sharedState.config.userOverrides)
+					},
 					updateState: nextUpdateState
 				}}
 				modLoadCompleteCallback={modLoadCompleteCallback}

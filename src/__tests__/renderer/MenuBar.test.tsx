@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import MenuBar from '../../renderer/components/MenuBar';
 import { createAppState } from './test-utils';
 
@@ -143,7 +143,10 @@ describe('MenuBar', () => {
 
 	it('previews workspace navigation without starting a mod reload on ordinary collection entry', async () => {
 		const onWorkspacePreview = vi.fn();
-		const { appState, harness, view } = renderMenuBar({ currentPath: '/settings', onWorkspacePreview });
+		const { appState, harness, view } = renderMenuBar({
+			currentPath: '/settings',
+			onWorkspacePreview
+		});
 
 		fireEvent.click(getBlockLookupMenuItem(view.container));
 		expect(onWorkspacePreview).toHaveBeenLastCalledWith('/block-lookup');

@@ -1,4 +1,4 @@
-import { test } from 'vitest';
+import { test } from 'vite-plus/test';
 import { collectionNamesEqual, isValidCollectionName, validateCollectionName } from '../shared/collection-name';
 import { compactConfiguredOrder, compactRecord, defaultEquivalentOrder, isFiniteNumber, normalizedOrder } from '../shared/view-config';
 import { getWorkshopDependencySnapshotState, WORKSHOP_DEPENDENCY_SNAPSHOT_TTL_MS } from '../shared/workshop-dependency-snapshot';

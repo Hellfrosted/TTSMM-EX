@@ -1,5 +1,5 @@
 import { convertWorkshopDescriptionToHtml } from 'renderer/util/workshop-description';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 describe('convertWorkshopDescriptionToHtml', () => {
 	it('renders Steam heading tags instead of showing raw BBCode', () => {

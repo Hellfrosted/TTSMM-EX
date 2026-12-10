@@ -348,25 +348,23 @@ async function scanWorkshopTechRows(warnings: string[]): Promise<PopulationPoolR
 			}
 			return !hasModsTag;
 		})
-		.map(
-			(detail): PopulationPoolRow => ({
-				id: `workshop:${detail.publishedFileId.toString()}`,
-				name: detail.title || detail.publishedFileId.toString(),
-				source: 'workshop-candidate',
-				sourceLabel: getSourceLabel('workshop-candidate'),
-				status: 'Workshop Tech Candidate',
-				compatibility: 'candidate',
-				compatibilityLabel: 'Candidate only, RawTech not proven',
-				workshopId: detail.publishedFileId.toString(),
-				tags: detail.tagsDisplayNames,
-				previewUrl: detail.previewURL,
-				detail: 'Workshop Tech Candidates are not Active Population Entries until TAC-compatible RawTech data exists.',
-				canStableAdd: false,
-				canDisable: false,
-				canRestore: false,
-				canRequestWorkshopAdd: true
-			})
-		);
+		.map((detail): PopulationPoolRow => ({
+			id: `workshop:${detail.publishedFileId.toString()}`,
+			name: detail.title || detail.publishedFileId.toString(),
+			source: 'workshop-candidate',
+			sourceLabel: getSourceLabel('workshop-candidate'),
+			status: 'Workshop Tech Candidate',
+			compatibility: 'candidate',
+			compatibilityLabel: 'Candidate only, RawTech not proven',
+			workshopId: detail.publishedFileId.toString(),
+			tags: detail.tagsDisplayNames,
+			previewUrl: detail.previewURL,
+			detail: 'Workshop Tech Candidates are not Active Population Entries until TAC-compatible RawTech data exists.',
+			canStableAdd: false,
+			canDisable: false,
+			canRestore: false,
+			canRequestWorkshopAdd: true
+		}));
 }
 
 export async function scanPopulationPool(userDataPath: string, request: PopulationPoolScanRequest): Promise<PopulationPoolScanResult> {

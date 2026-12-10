@@ -28,7 +28,6 @@ function cleanup() {
 
 const workerScript = `
 import fs from 'fs';
-import path from 'path';
 import Steamworks, { UGCMatchingType, UGCQueryType } from '${steamworksModulePath}';
 
 const APP_ID = ${expectedAppId};
@@ -50,20 +49,6 @@ function usablePersonaName(name) {
 		}
 		if (Steamworks.getAppId() !== APP_ID) {
 			throw new Error('Unexpected Steam app id: ' + Steamworks.getAppId());
-		}
-
-		const acfManifests = new Map();
-		try {
-			const installDir = Steamworks.getAppInstallDir(APP_ID);
-			const acfText = fs.readFileSync(path.join(installDir, '..', '..', 'workshop', 'appworkshop_' + APP_ID + '.acf'), 'utf8');
-			for (const match of acfText.matchAll(/"(\\d{6,})"\\s*\\{([^}]*)\\}/g)) {
-				const manifest = match[2].match(/"manifest"\\s*"(\\d+)"/)?.[1];
-				if (manifest) {
-					acfManifests.set(match[1], manifest);
-				}
-			}
-		} catch {
-			// No local workshop state on this machine; manifests ship as null.
 		}
 
 		const getPage = (pageNum) =>
@@ -96,28 +81,12 @@ function usablePersonaName(name) {
 			});
 
 		const detailsById = new Map();
-		let frontier = [...enumeratedIds];
-		while (frontier.length > 0) {
-			const missing = frontier.filter((id) => !detailsById.has(id));
-			if (missing.length === 0) {
-				break;
+		const enumeratedList = [...enumeratedIds];
+		for (let index = 0; index < enumeratedList.length; index += CHUNK_SIZE) {
+			const details = await fetchChunk(enumeratedList.slice(index, index + CHUNK_SIZE));
+			for (const detail of details) {
+				detailsById.set(detail.publishedFileId.toString(), detail);
 			}
-			for (let index = 0; index < missing.length; index += CHUNK_SIZE) {
-				const details = await fetchChunk(missing.slice(index, index + CHUNK_SIZE));
-				for (const detail of details) {
-					detailsById.set(detail.publishedFileId.toString(), detail);
-				}
-			}
-			const discovered = new Set();
-			for (const detail of detailsById.values()) {
-				for (const childId of detail.children ?? []) {
-					const child = childId.toString();
-					if (!detailsById.has(child)) {
-						discovered.add(child);
-					}
-				}
-			}
-			frontier = [...discovered];
 		}
 
 		const usableDetails = [...detailsById.values()].filter((detail) => detail.result === 1);
@@ -180,7 +149,6 @@ function usablePersonaName(name) {
 				previewURL: detail.previewURL ?? '',
 				steamIDOwner: detail.steamIDOwner.toString(),
 				authorName: personaNames.get(detail.steamIDOwner.toString()) ?? null,
-				manifest: acfManifests.get(detail.publishedFileId.toString()) ?? null,
 				children: (detail.children ?? []).map((childId) => childId.toString()),
 				result: detail.result,
 				visibility: detail.visibility ?? 0
@@ -208,7 +176,7 @@ try {
 		env: {
 			...process.env,
 			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
-			NODE_OPTIONS: '--import=tsx'
+			NODE_OPTIONS: '--import=vite-plus/register'
 		},
 		stdio: 'pipe',
 		encoding: 'utf8',
@@ -230,7 +198,11 @@ try {
 
 	const output = JSON.parse(fs.readFileSync(outputPath, 'utf8')) as {
 		error?: string;
-		items?: Array<{ workshopID: string; authorName: string | null }>;
+		items?: Array<{
+			workshopID: string;
+			authorName: string | null;
+			manifest?: string | null;
+		}>;
 	};
 	if (output.error) {
 		throw new Error(
@@ -257,7 +229,64 @@ try {
 		itemsById.set(item.workshopID, item);
 	}
 	const items = [...itemsById.values()].sort((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
-	const snapshot = { version: 1, generatedAt: new Date().toISOString(), appId: expectedAppId, items };
+
+	// Fill content manifests from the keyless Web API: hcontent_file is the
+	// same 64-bit GID as the local acf manifest, so every item gets an exact
+	// version identity without subscribing to anything. Best-effort: on
+	// failure the worker's acf manifest (or null) is kept.
+	try {
+		const manifestById = new Map<string, string>();
+		for (let start = 0; start < items.length; start += 50) {
+			const chunk = items.slice(start, start + 50);
+			const params = new URLSearchParams({
+				appid: String(expectedAppId),
+				itemcount: String(chunk.length)
+			});
+			chunk.forEach((item, index) => params.set(`publishedfileids[${index}]`, item.workshopID));
+			const response = await fetch('https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body: params
+			});
+			if (!response.ok) {
+				throw new Error(`HTTP ${response.status}`);
+			}
+			const details =
+				(
+					(await response.json()) as {
+						response?: {
+							publishedfiledetails?: Array<{
+								publishedfileid: number | string;
+								hcontent_file?: string;
+							}>;
+						};
+					}
+				).response?.publishedfiledetails ?? [];
+			for (const detail of details) {
+				if (detail.hcontent_file) {
+					manifestById.set(String(detail.publishedfileid), String(detail.hcontent_file));
+				}
+			}
+		}
+		for (const item of items) {
+			item.manifest = manifestById.get(item.workshopID) ?? item.manifest ?? null;
+		}
+	} catch (error) {
+		console.warn(
+			fenceMessage(
+				'Workshop snapshot manifests could not be completed from the Web API',
+				error instanceof Error ? error.message : String(error),
+				'snapshot entries keep their acf manifests where available'
+			)
+		);
+	}
+
+	const snapshot = {
+		version: 1,
+		generatedAt: new Date().toISOString(),
+		appId: expectedAppId,
+		items
+	};
 	fs.writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
 
 	const namedAuthors = items.filter((item) => item.authorName).length;

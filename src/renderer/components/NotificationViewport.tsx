@@ -96,7 +96,10 @@ type RenderedNotification = AppNotification & {
 function reduceNotifications(notifications: RenderedNotification[], action: NotificationAction) {
 	switch (action.type) {
 		case 'add': {
-			const nextNotification: RenderedNotification = { ...action.notification, renderState: 'open' };
+			const nextNotification: RenderedNotification = {
+				...action.notification,
+				renderState: 'open'
+			};
 			if (nextNotification.props.key) {
 				return [...notifications.filter((notification) => notification.props.key !== nextNotification.props.key), nextNotification];
 			}

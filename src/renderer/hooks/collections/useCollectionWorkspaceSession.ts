@@ -52,7 +52,11 @@ function useInventoryUpdates(input: {
 			contextRef.current = { ...contextRef.current, config: next.config, mods: next.mods };
 			modsRef.current = next.mods;
 			if (before.config !== next.config || before.activeCollection !== next.activeCollection) {
-				driver.dispatch({ type: 'active-draft-changed', config: next.config, currentDraft: next.activeCollection });
+				driver.dispatch({
+					type: 'active-draft-changed',
+					config: next.config,
+					currentDraft: next.activeCollection
+				});
 			}
 			if (before.mods !== next.mods) {
 				previousMods.current = next.mods;
@@ -109,7 +113,12 @@ export function useCollectionWorkspaceSession({
 	const driverRef = useRef<ActiveCollectionDraftDriver | undefined>(undefined);
 	driverRef.current ??= createActiveCollectionDraftDriver({
 		initial: { config, draft: activeCollection },
-		initialFacts: { gameRunning, launchingGame: !!launchingGame, loadingMods: !!loadingMods, savingDraft: false },
+		initialFacts: {
+			gameRunning,
+			launchingGame: !!launchingGame,
+			loadingMods: !!loadingMods,
+			savingDraft: false
+		},
 		adapters: {
 			cancelValidation: () => executor.cancel(),
 			clearCollectionErrors: () => {},

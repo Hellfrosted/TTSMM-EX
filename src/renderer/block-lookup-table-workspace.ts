@@ -18,7 +18,10 @@ export interface BlockLookupTableWorkspaceState {
 
 export type BlockLookupTableWorkspaceEvent =
 	| { type: 'available-table-width-changed'; width: number }
-	| { type: 'table-options-opened'; draft: { columns: BlockLookupColumnConfig[]; smallRows: boolean } }
+	| {
+			type: 'table-options-opened';
+			draft: { columns: BlockLookupColumnConfig[]; smallRows: boolean };
+	  }
 	| { type: 'table-options-closed' }
 	| { type: 'saving-table-options-changed'; saving: boolean }
 	| { type: 'draft-small-rows-changed'; smallRows: boolean }

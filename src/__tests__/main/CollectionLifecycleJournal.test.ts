@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	beginCollectionLifecycleJournal,
 	clearCollectionLifecycleJournal,
@@ -41,7 +41,15 @@ describe('collection lifecycle journal', () => {
 
 	it('preserves the journal and refuses writes when its contents are invalid', async () => {
 		const journal = path.join(root, 'collection-lifecycle-journal.json');
-		fs.writeFileSync(journal, JSON.stringify({ version: 1, names: ['old'], files: { '../outside.json': 'bad' }, config: null }));
+		fs.writeFileSync(
+			journal,
+			JSON.stringify({
+				version: 1,
+				names: ['old'],
+				files: { '../outside.json': 'bad' },
+				config: null
+			})
+		);
 		const operation = vi.fn(async () => undefined);
 		await expect(runConfigTransaction(root, operation)).rejects.toThrow('Invalid collection lifecycle journal');
 		expect(operation).not.toHaveBeenCalled();
@@ -107,7 +115,10 @@ describe('collection lifecycle journal', () => {
 				for (const name of names) files.set(name, fs.readFileSync(path.join(directory, name), 'utf8'));
 			}
 			const configPath = path.join(root, 'config.json');
-			return { config: fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null, files };
+			return {
+				config: fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null,
+				files
+			};
 		}
 
 		function assertRawMatches(root: string, expected: RawSnapshot): void {
@@ -132,7 +143,9 @@ describe('collection lifecycle journal', () => {
 				if (!entry.isFile()) continue;
 				expect(entry.name.endsWith('.tmp')).toBe(false);
 				if (path.parse(entry.name).ext.toLowerCase() !== '.json') continue;
-				const parsed = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8')) as { mods: unknown };
+				const parsed = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8')) as {
+					mods: unknown;
+				};
 				expect(Object.keys(parsed)).toEqual(['mods']);
 				expect(Array.isArray(parsed.mods)).toBe(true);
 			}
@@ -182,9 +195,15 @@ describe('collection lifecycle journal', () => {
 		): CollectionLifecycleCommand {
 			switch (spec.kind) {
 				case 'create':
-					return { type: 'create', request: { config: stored, dirtyCollection, name: spec.name, mods: [...spec.mods] } };
+					return {
+						type: 'create',
+						request: { config: stored, dirtyCollection, name: spec.name, mods: [...spec.mods] }
+					};
 				case 'duplicate':
-					return { type: 'duplicate', request: { config: stored, dirtyCollection, name: spec.name } };
+					return {
+						type: 'duplicate',
+						request: { config: stored, dirtyCollection, name: spec.name }
+					};
 				case 'rename':
 					return { type: 'rename', request: { config: stored, dirtyCollection, name: spec.name } };
 				case 'delete':
@@ -376,11 +395,18 @@ describe('collection lifecycle journal', () => {
 			}
 		}
 
-		const modsArb = fc.uniqueArray(fc.constantFrom('local:a', 'local:b', 'local:c'), { maxLength: 3 });
+		const modsArb = fc.uniqueArray(fc.constantFrom('local:a', 'local:b', 'local:c'), {
+			maxLength: 3
+		});
 		const dirtyArb = fc.option(modsArb, { nil: undefined });
 		const nameArb = fc.constantFrom('default', 'alpha', 'Beta', 'beta', 'gamma');
 		const lifecycleSpecArb = fc.oneof(
-			fc.record({ kind: fc.constant('create' as const), name: nameArb, mods: modsArb, dirtyMods: dirtyArb }),
+			fc.record({
+				kind: fc.constant('create' as const),
+				name: nameArb,
+				mods: modsArb,
+				dirtyMods: dirtyArb
+			}),
 			fc.record({ kind: fc.constant('duplicate' as const), name: nameArb, dirtyMods: dirtyArb }),
 			fc.record({ kind: fc.constant('rename' as const), name: nameArb, dirtyMods: dirtyArb }),
 			fc.record({ kind: fc.constant('delete' as const), dirtyMods: dirtyArb }),
@@ -393,8 +419,16 @@ describe('collection lifecycle journal', () => {
 			when: whenArb
 		});
 		const recoveryFaultArb = fc.oneof(
-			fc.record({ kind: fc.constant('renameSync' as const), after: fc.integer({ min: 1, max: 2 }), when: whenArb }),
-			fc.record({ kind: fc.constant('unlinkSync' as const), after: fc.constant(1 as const), when: whenArb })
+			fc.record({
+				kind: fc.constant('renameSync' as const),
+				after: fc.integer({ min: 1, max: 2 }),
+				when: whenArb
+			}),
+			fc.record({
+				kind: fc.constant('unlinkSync' as const),
+				after: fc.constant(1 as const),
+				when: whenArb
+			})
 		);
 		const commandsArb = fc.commands<JournalModel, RealSystem>(
 			[

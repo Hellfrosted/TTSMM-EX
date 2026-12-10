@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { createBlockLookupIndexBuildPolicy } from '../../main/block-lookup-index-build-policy';
 import type { BlockLookupSourceRecord } from '../../main/block-lookup-source-discovery';
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupRecord } from '../../shared/block-lookup';
@@ -7,8 +7,21 @@ import { createTestBlockLookupRecord } from './test-utils';
 
 describe('block lookup index planner', () => {
 	it('rescans when source metadata changes without a file change', async () => {
-		const source = { sourcePath: '/mod/file.json', sourceKind: 'json' as const, workshopId: '1', modTitle: 'Old', size: 10, mtimeMs: 20 };
-		const index = { version: BLOCK_LOOKUP_INDEX_VERSION, builtAt: 'today', renderedPreviewsEnabled: false, sources: [source], records: [] };
+		const source = {
+			sourcePath: '/mod/file.json',
+			sourceKind: 'json' as const,
+			workshopId: '1',
+			modTitle: 'Old',
+			size: 10,
+			mtimeMs: 20
+		};
+		const index = {
+			version: BLOCK_LOOKUP_INDEX_VERSION,
+			builtAt: 'today',
+			renderedPreviewsEnabled: false,
+			sources: [source],
+			records: []
+		};
 		const indexer = vi.fn((sources: readonly BlockLookupSourceRecord[]) => {
 			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
 			for (const changed of sources) {
@@ -26,7 +39,9 @@ describe('block lookup index planner', () => {
 			return Effect.succeed({ recordsBySourcePath });
 		});
 		const build = await Effect.runPromise(
-			createBlockLookupIndexBuildPolicy(index, [{ ...source, modTitle: 'New' }], false, { indexBlockLookupSources: indexer })
+			createBlockLookupIndexBuildPolicy(index, [{ ...source, modTitle: 'New' }], false, {
+				indexBlockLookupSources: indexer
+			})
 		);
 		expect(indexer).toHaveBeenCalledTimes(1);
 		expect(build.index.records).toEqual([expect.objectContaining({ modTitle: 'New', sourcePath: '/mod/file.json' })]);

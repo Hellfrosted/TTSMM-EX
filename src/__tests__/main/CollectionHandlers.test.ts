@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { listCollections, readCollectionFile, renameCollectionFile, updateCollectionFile } from '../../main/collection-store';
 import { writeConfigFile } from '../../main/config-store';
 import { registerCollectionHandlers } from '../../main/ipc/collection-handlers';
@@ -28,7 +28,11 @@ describe('collection handlers', () => {
 		writeConfigFile(path.join(tempDir, 'config.json'), createTestAppConfig({ activeCollection: 'other' }));
 		const { invoke } = createCollectionHandlerHarness(tempDir);
 		const result = await invoke(ValidChannel.DELETE_COLLECTION_LIFECYCLE, {
-			config: createTestAppConfig({ activeCollection: 'default', workshopID: 1n, treatNuterraSteamBetaAsEquivalent: true }),
+			config: createTestAppConfig({
+				activeCollection: 'default',
+				workshopID: 1n,
+				treatNuterraSteamBetaAsEquivalent: true
+			}),
 			dirtyCollection: { name: 'default', mods: [] }
 		});
 		expect(result).toMatchObject({ ok: false, code: 'stale-active-collection' });
@@ -38,7 +42,11 @@ describe('collection handlers', () => {
 
 	it('recovers the lifecycle journal immediately when a command throws', async () => {
 		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
-		const config = createTestAppConfig({ activeCollection: 'default', workshopID: 1n, treatNuterraSteamBetaAsEquivalent: true });
+		const config = createTestAppConfig({
+			activeCollection: 'default',
+			workshopID: 1n,
+			treatNuterraSteamBetaAsEquivalent: true
+		});
 		writeConfigFile(path.join(tempDir, 'config.json'), config);
 		const journal = path.join(tempDir, 'collection-lifecycle-journal.json');
 		const original = fs.readdirSync;
@@ -63,7 +71,11 @@ describe('collection handlers', () => {
 
 	it('preserves both errors and retries recovery when immediate recovery fails', async () => {
 		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
-		const config = createTestAppConfig({ activeCollection: 'default', workshopID: 1n, treatNuterraSteamBetaAsEquivalent: true });
+		const config = createTestAppConfig({
+			activeCollection: 'default',
+			workshopID: 1n,
+			treatNuterraSteamBetaAsEquivalent: true
+		});
 		writeConfigFile(path.join(tempDir, 'config.json'), config);
 		const journal = path.join(tempDir, 'collection-lifecycle-journal.json');
 		const original = fs.readdirSync;
@@ -73,14 +85,21 @@ describe('collection handlers', () => {
 		}) as typeof fs.readdirSync);
 		const { invoke } = createCollectionHandlerHarness(tempDir);
 		try {
-			const error = await invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, { config, name: 'new', mods: [] }).catch((value) => value);
+			const error = await invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, {
+				config,
+				name: 'new',
+				mods: []
+			}).catch((value) => value);
 			expect(error).toBeInstanceOf(AggregateError);
 			expect((error as AggregateError).errors).toHaveLength(2);
 			expect(fs.existsSync(journal)).toBe(true);
 		} finally {
 			spy.mockRestore();
 		}
-		await expect(invoke(ValidChannel.READ_COLLECTION, 'default')).resolves.toEqual({ name: 'default', mods: ['local:old'] });
+		await expect(invoke(ValidChannel.READ_COLLECTION, 'default')).resolves.toEqual({
+			name: 'default',
+			mods: ['local:old']
+		});
 		expect(fs.existsSync(journal)).toBe(false);
 	});
 
@@ -296,9 +315,12 @@ describe('collection handlers', () => {
 	it('rejects duplicate mod identities before saving collection content', async () => {
 		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
 		const { invoke } = createCollectionHandlerHarness(tempDir);
-		await expect(invoke(ValidChannel.UPDATE_COLLECTION, { collectionName: 'default', mods: ['local:a', 'local:a'] })).rejects.toThrow(
-			'Invalid IPC payload for update-collection'
-		);
+		await expect(
+			invoke(ValidChannel.UPDATE_COLLECTION, {
+				collectionName: 'default',
+				mods: ['local:a', 'local:a']
+			})
+		).rejects.toThrow('Invalid IPC payload for update-collection');
 		expect(readCollectionFile(tempDir, 'default')?.mods).toEqual(['local:old']);
 	});
 
@@ -306,7 +328,10 @@ describe('collection handlers', () => {
 		const directory = path.join(tempDir, 'collections');
 		fs.mkdirSync(directory, { recursive: true });
 		fs.writeFileSync(path.join(directory, 'default.json'), JSON.stringify({ mods: ['local:a', 'local:b', 'local:a'] }));
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:a', 'local:b'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:a', 'local:b']
+		});
 	});
 
 	it('only updates content for an existing collection at the ipc seam', async () => {
@@ -331,7 +356,10 @@ describe('collection handlers', () => {
 			message: 'The active collection changed. Reload before saving.'
 		});
 
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:new'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:new']
+		});
 		expect(readCollectionFile(tempDir, 'fresh')).toBeNull();
 	});
 

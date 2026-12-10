@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { EResult, UGCItemState } from '../../main/steamworks/types';
 import { classifySteamworksReadiness, SteamworksRuntime } from '../../main/steamworks-runtime';
 import { refreshWorkshopMetadata, runSteamworksAction } from '../../main/workshop-actions';
@@ -87,12 +87,21 @@ describe('SteamworksRuntime', () => {
 				},
 				{
 					loadModDetailsFromPath: () => Effect.succeed(null),
-					steamworks: { ugcGetItemState: () => UGCItemState.None, ugcGetItemInstallInfo: () => undefined } as never
+					steamworks: {
+						ugcGetItemState: () => UGCItemState.None,
+						ugcGetItemInstallInfo: () => undefined
+					} as never
 				}
 			)
 		);
 		expect(update).toEqual(
-			expect.objectContaining({ subscribed: false, installed: false, downloadPending: false, downloading: false, needsUpdate: false })
+			expect.objectContaining({
+				subscribed: false,
+				installed: false,
+				downloadPending: false,
+				downloading: false,
+				needsUpdate: false
+			})
 		);
 	});
 });

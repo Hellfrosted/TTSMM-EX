@@ -96,13 +96,17 @@ const stagePackageApp = () => {
 	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-workspace.yaml')), { recursive: true });
 	fs.copyFileSync(releaseAppWorkspacePath, path.join(packageAppPath, 'pnpm-workspace.yaml'));
 	linkDirectory(path.join(releaseAppPath, 'dist'), path.join(packageAppPath, 'dist'));
-	fs.cpSync(path.join(releaseAppPath, 'bin'), path.join(packageAppPath, 'bin'), { recursive: true });
+	fs.cpSync(path.join(releaseAppPath, 'bin'), path.join(packageAppPath, 'bin'), {
+		recursive: true
+	});
 	runPackageManager(['--dir', 'release/package-app', 'install', '--prod', '--ignore-scripts']);
 	// electron-builder follows pnpm's virtual-store path, not the top-level link.
 	const listOutput = capturePackageManager(['--dir', 'release/package-app', 'list', '--prod', '--json', '--depth=0']);
 	const jsonStart = listOutput.search(/^\[$/m);
 	if (jsonStart < 0) throw new Error('Could not read the staged pnpm dependency list.');
-	const packages = JSON.parse(listOutput.slice(jsonStart)) as Array<{ dependencies?: { greenworks?: { path?: string } } }>;
+	const packages = JSON.parse(listOutput.slice(jsonStart)) as Array<{
+		dependencies?: { greenworks?: { path?: string } };
+	}>;
 	const greenworksPath = packages[0]?.dependencies?.greenworks?.path;
 	const relativePath = greenworksPath && path.relative(targetNodeModulesPath, greenworksPath);
 	if (!greenworksPath || !relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {

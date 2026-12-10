@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { CollectionManagerModalType, type ModCollection } from '../../model';
 import {
 	type ActiveCollectionDraftDriverAdapters,
@@ -100,7 +100,11 @@ describe('active-collection-draft-driver', () => {
 		const unsubscribe = driver.subscribe(() => {
 			unsubscribe();
 			driver.dispatch({ type: 'has-unsaved-draft-changed', hasUnsavedDraft: false });
-			driver.dispatch({ type: 'active-draft-changed', config: DEFAULT_CONFIG, currentDraft: undefined });
+			driver.dispatch({
+				type: 'active-draft-changed',
+				config: DEFAULT_CONFIG,
+				currentDraft: undefined
+			});
 		});
 		driver.dispatch({ type: 'launch-anyway-requested' });
 		expect(adapters.persistDraft).not.toHaveBeenCalled();
@@ -130,7 +134,10 @@ describe('active-collection-draft-driver', () => {
 			})
 		);
 		driver.dispatch({ type: 'launch-anyway-requested' });
-		driver.dispatch({ type: 'runtime-facts-changed', facts: { gameRunning: false, loadingMods: false, savingDraft: false } });
+		driver.dispatch({
+			type: 'runtime-facts-changed',
+			facts: { gameRunning: false, loadingMods: false, savingDraft: false }
+		});
 		fail(new Error('launch failed'));
 		await flushPromises();
 		expect(adapters.clearLaunchState).toHaveBeenCalledOnce();
@@ -166,12 +173,10 @@ describe('active-collection-draft-driver', () => {
 	it('validates an edited draft through the driver before launch', async () => {
 		const originalDraft = collection(['local:a']);
 		const editedDraft = collection(['local:a', 'local:b']);
-		const validateDraft = vi.fn(
-			async (): Promise<CollectionValidationRunOutcome> => ({
-				type: 'recorded-current-result',
-				validationResult: validationResult(editedDraft)
-			})
-		);
+		const validateDraft = vi.fn(async (): Promise<CollectionValidationRunOutcome> => ({
+			type: 'recorded-current-result',
+			validationResult: validationResult(editedDraft)
+		}));
 		const { adapters, driver } = createDriverHarness({ draft: originalDraft, validateDraft });
 
 		driver.dispatch({
@@ -192,13 +197,11 @@ describe('active-collection-draft-driver', () => {
 
 	it('opens validation errors and clears launching when launch-triggered validation fails', async () => {
 		const draft = collection(['local:a']);
-		const validateDraft = vi.fn(
-			async (): Promise<CollectionValidationRunOutcome> => ({
-				type: 'recorded-failed-result',
-				modalType: CollectionManagerModalType.ERRORS_FOUND,
-				validationResult: validationResult(draft, false)
-			})
-		);
+		const validateDraft = vi.fn(async (): Promise<CollectionValidationRunOutcome> => ({
+			type: 'recorded-failed-result',
+			modalType: CollectionManagerModalType.ERRORS_FOUND,
+			validationResult: validationResult(draft, false)
+		}));
 		const { adapters, driver } = createDriverHarness({ draft, validateDraft });
 
 		driver.dispatch({ type: 'launch-requested' });
@@ -265,12 +268,20 @@ describe('active-collection-draft-driver', () => {
 				uid: 'local:b'
 			})
 		});
-		driver.dispatch({ type: 'active-draft-changed', config: DEFAULT_CONFIG, currentDraft: authoritativeRefresh });
+		driver.dispatch({
+			type: 'active-draft-changed',
+			config: DEFAULT_CONFIG,
+			currentDraft: authoritativeRefresh
+		});
 
 		expect(driver.getSnapshot().draft).toEqual(editedDraft);
 		expect(driver.getSnapshot().hasUnsavedDraft).toBe(true);
 
-		driver.dispatch({ type: 'collection-lifecycle-result-applied', config: DEFAULT_CONFIG, currentDraft: lifecycleCollection });
+		driver.dispatch({
+			type: 'collection-lifecycle-result-applied',
+			config: DEFAULT_CONFIG,
+			currentDraft: lifecycleCollection
+		});
 
 		expect(driver.getSnapshot().draft).toEqual(lifecycleCollection);
 		expect(driver.getSnapshot().hasUnsavedDraft).toBe(false);
@@ -312,7 +323,10 @@ describe('active-collection-draft-driver', () => {
 		await flushPromises();
 		expect(adapters.persistDraft).toHaveBeenCalled();
 
-		driver.dispatch({ type: 'active-draft-edited', edit: { blockedModManagerDeselect: false, nextDraft: collection(['local:b']) } });
+		driver.dispatch({
+			type: 'active-draft-edited',
+			edit: { blockedModManagerDeselect: false, nextDraft: collection(['local:b']) }
+		});
 		driver.dispatch({
 			type: 'collection-content-save-completed',
 			completion: { pureSave: false, writeAccepted: true, savedCollection: draft }
@@ -367,10 +381,19 @@ describe('active-collection-draft-driver', () => {
 		driver.dispatch({ type: 'launch-requested' });
 		await flushPromises();
 		const draftGeneration = driver.getWorkflowState().draftGeneration;
-		driver.dispatch({ type: 'collection-lifecycle-result-applied', config: DEFAULT_CONFIG, currentDraft: replacement });
+		driver.dispatch({
+			type: 'collection-lifecycle-result-applied',
+			config: DEFAULT_CONFIG,
+			currentDraft: replacement
+		});
 		driver.dispatch({
 			type: 'collection-content-save-completed',
-			completion: { draftGeneration, pureSave: false, savedCollection: oldDraft, writeAccepted: true }
+			completion: {
+				draftGeneration,
+				pureSave: false,
+				savedCollection: oldDraft,
+				writeAccepted: true
+			}
 		});
 		expect(driver.getSnapshot().draft).toEqual(replacement);
 		expect(driver.getSnapshot().hasUnsavedDraft).toBe(false);
@@ -388,7 +411,11 @@ describe('active-collection-draft-driver', () => {
 				})
 		});
 		driver.dispatch({ type: 'launch-requested' });
-		driver.dispatch({ type: 'collection-lifecycle-result-applied', config: DEFAULT_CONFIG, currentDraft: draft });
+		driver.dispatch({
+			type: 'collection-lifecycle-result-applied',
+			config: DEFAULT_CONFIG,
+			currentDraft: draft
+		});
 		finish?.({ type: 'recorded-current-result', validationResult: validationResult(draft) });
 		await flushPromises();
 		expect(driver.getSnapshot().validationStatus).toBe('none');
@@ -398,7 +425,10 @@ describe('active-collection-draft-driver', () => {
 
 	it.each([true, false])('accepts an override only when its config is accepted before completion (%s)', async (acceptFirst) => {
 		const draft = collection(['local:a']);
-		const config = { ...DEFAULT_CONFIG, userOverrides: new Map([['local:a', { id: 'changed' }]]) };
+		const config = {
+			...DEFAULT_CONFIG,
+			userOverrides: new Map([['local:a', { id: 'changed' }]])
+		};
 		let finish: ((value: CollectionValidationRunOutcome) => void) | undefined;
 		const { driver } = createDriverHarness({
 			draft,
@@ -408,7 +438,11 @@ describe('active-collection-draft-driver', () => {
 				})
 		});
 		driver.dispatch({ type: 'validate-requested', options: { config } });
-		const result = createCollectionWorkspaceValidationResult({ collection: draft, config, success: true });
+		const result = createCollectionWorkspaceValidationResult({
+			collection: draft,
+			config,
+			success: true
+		});
 		if (!result) throw new Error('Expected result');
 		if (acceptFirst) driver.dispatch({ type: 'active-draft-changed', config, currentDraft: draft });
 		finish?.({ type: 'recorded-current-result', validationResult: result });
@@ -441,7 +475,9 @@ describe('active-collection-draft-driver', () => {
 	});
 
 	it('clears validating state when validation has no Active Collection Draft', async () => {
-		const validateDraft = vi.fn(async (): Promise<CollectionValidationRunOutcome> => ({ type: 'missing-active-collection' }));
+		const validateDraft = vi.fn(async (): Promise<CollectionValidationRunOutcome> => ({
+			type: 'missing-active-collection'
+		}));
 		const { driver } = createDriverHarness({ validateDraft });
 
 		driver.dispatch({ type: 'validate-requested' });

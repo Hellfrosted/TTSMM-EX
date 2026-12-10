@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	clearPreviewAllowlist,
 	createBlockLookupPreviewImageUrl,
@@ -118,7 +118,9 @@ describe('preview protocol', () => {
 		const protocol = {
 			registerFileProtocol: vi.fn()
 		};
-		registerPreviewProtocol(protocol as unknown as Parameters<typeof registerPreviewProtocol>[0], { getUserDataPath: () => tempDir });
+		registerPreviewProtocol(protocol as unknown as Parameters<typeof registerPreviewProtocol>[0], {
+			getUserDataPath: () => tempDir
+		});
 		const handler = protocol.registerFileProtocol.mock.calls[0]?.[1];
 		const callback = vi.fn();
 

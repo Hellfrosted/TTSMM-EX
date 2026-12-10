@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AppConfig } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import type { ElectronApi } from '../../shared/electron-api';
@@ -256,7 +256,10 @@ describe('renderer async cache', () => {
 			await result.current.mutateAsync(collection);
 		});
 
-		expect(window.electron.updateCollection).toHaveBeenCalledWith({ collectionName: 'fresh', mods: ['local:mod-a'] });
+		expect(window.electron.updateCollection).toHaveBeenCalledWith({
+			collectionName: 'fresh',
+			mods: ['local:mod-a']
+		});
 		expect(renderHook(() => useCollectionCacheValue('fresh')).result.current).toEqual(collection);
 	});
 
@@ -363,7 +366,10 @@ describe('renderer async cache', () => {
 	});
 
 	it('loads Block Lookup bootstrap and search through named cache helpers', async () => {
-		const settings = { workshopRoot: 'C:\\Steam\\steamapps\\workshop\\content\\285920', renderedPreviewsEnabled: false };
+		const settings = {
+			workshopRoot: 'C:\\Steam\\steamapps\\workshop\\content\\285920',
+			renderedPreviewsEnabled: false
+		};
 		const stats = {
 			sources: 1,
 			scanned: 1,

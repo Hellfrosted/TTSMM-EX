@@ -62,7 +62,13 @@ type BlockLookupWorkspaceSessionEvent =
 	| { type: 'settings-saved'; settings: BlockLookupSettings; requested?: BlockLookupSettings }
 	| { type: 'selection-all-requested'; orderedRowKeys: string[] }
 	| { type: 'selection-copy-order-changed'; orderedRowKeys: string[] }
-	| { type: 'selection-row-requested'; rowKey: string; orderedRowKeys: string[]; range: boolean; toggle: boolean }
+	| {
+			type: 'selection-row-requested';
+			rowKey: string;
+			orderedRowKeys: string[];
+			range: boolean;
+			toggle: boolean;
+	  }
 	| { type: 'selection-single-requested'; rowKey?: string }
 	| { type: 'rendered-previews-enabled-changed'; renderedPreviewsEnabled: boolean }
 	| { type: 'workshop-root-changed'; workshopRoot: string };

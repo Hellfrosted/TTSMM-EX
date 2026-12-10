@@ -100,7 +100,9 @@ export async function ensureElectronBinary({
 
 	const electronRequire = createRequire(path.join(packageDir, 'package.json'));
 	const electronPackage = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')) as { readonly version: string };
-	const { downloadArtifact } = electronRequire('@electron/get') as { readonly downloadArtifact: DownloadArtifact };
+	const { downloadArtifact } = electronRequire('@electron/get') as {
+		readonly downloadArtifact: DownloadArtifact;
+	};
 
 	log(`Installing Electron ${electronPackage.version} for ${platform}-${arch}...`);
 	const zipPath = await downloadArtifact({

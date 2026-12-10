@@ -50,7 +50,10 @@ export const workshopDependencyExpansionMachine = setup({
 				context.discovered.add(workshopID);
 			}
 			if (event.observation.type === 'metadata-failed') {
-				context.onProgressEffect?.({ type: 'increment-loaded-mods', count: context.currentChunk.length });
+				context.onProgressEffect?.({
+					type: 'increment-loaded-mods',
+					count: context.currentChunk.length
+				});
 			}
 		},
 		completeDependencyQueuePass: ({ context }) => {
@@ -65,7 +68,10 @@ export const workshopDependencyExpansionMachine = setup({
 			context.discovered = new Set<bigint>();
 			context.remainingChunks = chunkWorkshopIds([...pendingWorkshopMods]);
 			context.currentChunk = context.remainingChunks.shift()!;
-			context.onProgressEffect?.({ type: 'increment-workshop-total', count: pendingWorkshopMods.size });
+			context.onProgressEffect?.({
+				type: 'increment-workshop-total',
+				count: pendingWorkshopMods.size
+			});
 		}
 	},
 	guards: {
@@ -90,7 +96,11 @@ export const workshopDependencyExpansionMachine = setup({
 			entry: 'filterPendingWorkshopMods',
 			always: [
 				{ target: 'completed', guard: 'hasNoPendingWorkshopMods' },
-				{ target: 'fetchingChunk', guard: 'hasPendingWorkshopMods', actions: 'prepareDependencyPass' }
+				{
+					target: 'fetchingChunk',
+					guard: 'hasPendingWorkshopMods',
+					actions: 'prepareDependencyPass'
+				}
 			]
 		},
 		fetchingChunk: {

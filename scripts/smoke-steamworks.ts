@@ -112,7 +112,7 @@ try {
 		env: {
 			...process.env,
 			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
-			NODE_OPTIONS: '--import=tsx'
+			NODE_OPTIONS: '--import=vite-plus/register'
 		},
 		stdio: 'pipe',
 		encoding: 'utf8',

@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { SessionMods } from 'model';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { createCollectionValidationExecutor } from '../../renderer/collection-validation-executor';
 

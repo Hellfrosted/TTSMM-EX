@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { dialog } from 'electron';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const autoUpdaterMock = vi.hoisted(() => ({
 	autoDownload: true,

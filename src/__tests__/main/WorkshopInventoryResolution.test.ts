@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { it } from '@effect/vitest';
 import { Duration, Effect } from 'effect';
-import { afterEach, beforeEach, describe, expect, vi, it as vitestIt } from 'vitest';
+import { afterEach, beforeEach, describe, expect, vi, it as vitestIt } from 'vite-plus/test';
 import { ModInventoryProgress } from '../../main/mod-inventory-progress';
 import { buildWorkshopModBatch, scanWorkshopInventory } from '../../main/mod-workshop-inventory';
 import Steamworks from '../../main/steamworks';

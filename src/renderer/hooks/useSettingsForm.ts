@@ -109,7 +109,10 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 	const setField = useCallback(
 		<K extends keyof EditingConfig>(field: K, value: EditingConfig[K]) => {
 			const formField = field as Path<EditingConfig>;
-			form.setValue(formField, value as PathValue<EditingConfig, typeof formField>, { shouldDirty: true, shouldValidate: false });
+			form.setValue(formField, value as PathValue<EditingConfig, typeof formField>, {
+				shouldDirty: true,
+				shouldValidate: false
+			});
 		},
 		[form]
 	);
@@ -117,7 +120,9 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 	const updateLogConfig = useCallback(
 		(index: number, updates: Partial<LogConfig>) => {
 			if (updates.loggerID !== undefined) {
-				form.setValue(`editingLogConfig.${index}.loggerID`, updates.loggerID, { shouldDirty: true });
+				form.setValue(`editingLogConfig.${index}.loggerID`, updates.loggerID, {
+					shouldDirty: true
+				});
 			}
 			if (updates.level !== undefined) {
 				form.setValue(`editingLogConfig.${index}.level`, updates.level, { shouldDirty: true });
@@ -128,13 +133,21 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 
 	const addLogConfig = useCallback(() => {
 		appendLogConfig({ loggerID: '', level: NLogLevel.ERROR });
-		setUiState((current) => ({ ...current, modalType: SettingsViewModalType.NONE, editingContextIndex: undefined }));
+		setUiState((current) => ({
+			...current,
+			modalType: SettingsViewModalType.NONE,
+			editingContextIndex: undefined
+		}));
 	}, [appendLogConfig]);
 
 	const removeLogConfig = useCallback(
 		(index: number) => {
 			removeLogConfigField(index);
-			setUiState((current) => ({ ...current, modalType: SettingsViewModalType.NONE, editingContextIndex: undefined }));
+			setUiState((current) => ({
+				...current,
+				modalType: SettingsViewModalType.NONE,
+				editingContextIndex: undefined
+			}));
 		},
 		[removeLogConfigField]
 	);
@@ -145,7 +158,11 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 				return null;
 			}
 
-			setUiState((current) => ({ ...current, selectingDirectory: true, selectingPathTarget: target }));
+			setUiState((current) => ({
+				...current,
+				selectingDirectory: true,
+				selectingPathTarget: target
+			}));
 			try {
 				const selectedPath = await api.selectPath(directory, title);
 				if (selectedPath) {
@@ -156,7 +173,11 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 				api.logger.error(error);
 				throw error instanceof Error ? error : new Error('Failed to browse for a path');
 			} finally {
-				setUiState((current) => ({ ...current, selectingDirectory: false, selectingPathTarget: undefined }));
+				setUiState((current) => ({
+					...current,
+					selectingDirectory: false,
+					selectingPathTarget: undefined
+				}));
 			}
 		},
 		[form, selectingDirectory]
@@ -191,7 +212,10 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 
 		updateState({ savingConfig: true });
 		try {
-			const persistedConfig = await writeConfigMutation.mutateAsync({ nextConfig: configToSave, baseConfig: config });
+			const persistedConfig = await writeConfigMutation.mutateAsync({
+				nextConfig: configToSave,
+				baseConfig: config
+			});
 			if (shouldUpdateLogLevel && persistedConfig.logLevel !== undefined) {
 				api.updateLogLevel(persistedConfig.logLevel);
 			}

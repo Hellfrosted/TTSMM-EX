@@ -1,6 +1,6 @@
 import { it } from '@effect/vitest';
 import { Effect } from 'effect';
-import { describe, expect, vi, it as vitestIt } from 'vitest';
+import { describe, expect, vi, it as vitestIt } from 'vite-plus/test';
 import type { ModCollection } from '../../model';
 import { createCollectionWriteQueue, runCollectionContentSave } from '../../renderer/collection-content-save';
 
@@ -49,7 +49,12 @@ describe('collection-content-save', () => {
 			runCollectionContentSave({
 				collection: { name: 'default', mods: ['local:a'] },
 				logger: { error: vi.fn() },
-				persistCollectionFile: vi.fn(() => Effect.succeed({ ok: true, collection: { name: 'default', mods: ['local:a'] } } as const)),
+				persistCollectionFile: vi.fn(() =>
+					Effect.succeed({
+						ok: true,
+						collection: { name: 'default', mods: ['local:a'] }
+					} as const)
+				),
 				pureSave: false,
 				showSuccessNotification: true
 			})

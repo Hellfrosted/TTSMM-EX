@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, vi } from 'vitest';
+import { afterEach, vi } from 'vite-plus/test';
 import { updateCollectionFile } from '../../main/collection-store';
 import Steamworks from '../../main/steamworks';
 import { type SteamUGCDetails, UGCItemVisibility } from '../../main/steamworks/types';
