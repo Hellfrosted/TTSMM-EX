@@ -1,6 +1,5 @@
 import { Effect } from 'effect';
 import { toEffectOperationError } from 'shared/effect-errors';
-import { getWorkshopDependencySnapshotState } from '../shared/workshop-dependency-snapshot';
 import { type CollectionErrors, type ModErrors } from './CollectionValidation';
 import { getModDataId, type ModData, type ModDescriptor, ModType } from './Mod';
 import { type ModCollection } from './ModCollection';
@@ -30,7 +29,8 @@ function validateMod(session: SessionMods, modData: ModData, logger?: Validation
 		if (!modData.installed) {
 			thisModErrors.notInstalled = true;
 		}
-		if (!getWorkshopDependencySnapshotState(modData).hasKnownSnapshot && getDependencies(session, modData).length > 0) {
+		// hasKnownSnapshot is true exactly when steamDependencies is present.
+		if (modData.steamDependencies === undefined && getDependencies(session, modData).length > 0) {
 			thisModErrors.unknownWorkshopDependencies = true;
 		}
 	}
@@ -79,12 +79,15 @@ export const validateCollection = Effect.fnUntraced(function* (session: SessionM
 
 					if (descriptor) {
 						const activeForDescriptor = descriptorToActiveMap.get(descriptor)!;
-						const conflictingSelections = activeForDescriptor.filter((uid) => uid !== modData.uid);
-						if (duplicateSelections.has(modData.uid)) {
-							conflictingSelections.push(modData.uid);
-						}
-						if (conflictingSelections.length > 0) {
-							modErrors.incompatibleMods = [...new Set(conflictingSelections)];
+						const hasDuplicateSelection = duplicateSelections.has(modData.uid);
+						if (activeForDescriptor.length > 1 || hasDuplicateSelection) {
+							const conflictingSelections = activeForDescriptor.filter((uid) => uid !== modData.uid);
+							if (hasDuplicateSelection) {
+								conflictingSelections.push(modData.uid);
+							}
+							if (conflictingSelections.length > 0) {
+								modErrors.incompatibleMods = [...new Set(conflictingSelections)];
+							}
 						}
 
 						const dependencies = getDependencies(session, modData);
