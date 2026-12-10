@@ -148,22 +148,17 @@ function getValidationConfigKey(config: AppConfig) {
 		.map(([errorType, ignoredByUid]) => [
 			errorType,
 			Object.entries(ignoredByUid)
-				// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-				.sort(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
-				// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-				.map(([uid, ignoredIds]) => [uid, Array.from(ignoredIds).sort(compareStringsByCodeUnit)])
+				.toSorted(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
+				.map(([uid, ignoredIds]) => [uid, Array.from(ignoredIds).toSorted(compareStringsByCodeUnit)])
 		])
-		// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-		.sort(([leftType], [rightType]) => Number(leftType) - Number(rightType));
+		.toSorted(([leftType], [rightType]) => Number(leftType) - Number(rightType));
 	const userOverrides = Array.from(config.userOverrides.entries())
-		// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-		.sort(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
+		.toSorted(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
 		.map(([uid, override]) => [
 			uid,
 			{
 				id: override.id ?? null,
-				// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-				tags: override.tags ? Array.from(override.tags).sort(compareStringsByCodeUnit) : []
+				tags: override.tags ? Array.from(override.tags).toSorted(compareStringsByCodeUnit) : []
 			}
 		]);
 
@@ -182,8 +177,7 @@ export function getCollectionValidationKey(collection: ModCollection | undefined
 		return undefined;
 	}
 
-	// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-	return `${collection.name}\u0001${Array.from(collection.mods).sort(compareStringsByCodeUnit).join('\u0000')}\u0001${getValidationConfigKey(config)}`;
+	return `${collection.name}\u0001${Array.from(collection.mods).toSorted(compareStringsByCodeUnit).join('\u0000')}\u0001${getValidationConfigKey(config)}`;
 }
 
 export function summarizeValidationIssues(errors: CollectionErrors): ValidationIssueSummary {
@@ -210,25 +204,22 @@ export function getValidationIssueList(errors: CollectionErrors | undefined, mod
 		return [];
 	}
 
-	return (
-		Object.entries(errors)
-			.flatMap(([uid, modErrors]) => {
-				const modData = getByUID(mods, uid);
-				const issues = presentIssues(modErrors).map(([, issue]) => issue.message(modErrors, mods));
+	return Object.entries(errors)
+		.flatMap(([uid, modErrors]) => {
+			const modData = getByUID(mods, uid);
+			const issues = presentIssues(modErrors).map(([, issue]) => issue.message(modErrors, mods));
 
-				return issues.length > 0
-					? [
-							{
-								uid,
-								label: modData?.name || modData?.id || uid,
-								issues
-							}
-						]
-					: [];
-			})
-			// oxlint-disable-next-line unicorn/no-array-sort -- the flatMap result is freshly created here; ES2022 lib has no toSorted typings.
-			.sort((left, right) => left.label.localeCompare(right.label))
-	);
+			return issues.length > 0
+				? [
+						{
+							uid,
+							label: modData?.name || modData?.id || uid,
+							issues
+						}
+					]
+				: [];
+		})
+		.toSorted((left, right) => left.label.localeCompare(right.label));
 }
 
 function emptySummary(): ValidationIssueSummary {
@@ -274,8 +265,7 @@ export function getCollectionStatusTags({ lastValidationStatus, record, selected
 					([key]) =>
 						!(key === 'notInstalled' && errors.notSubscribed) && !(key === 'needsUpdate' && (errors.notSubscribed || errors.notInstalled))
 				)
-				// oxlint-disable-next-line unicorn/no-array-sort -- freshly created array; ES2022 lib has no toSorted typings.
-				.sort(([, left], [, right]) => left.tagOrder - right.tagOrder)
+				.toSorted(([, left], [, right]) => left.tagOrder - right.tagOrder)
 				.map(([, issue]) => ({
 					text: issue.tag.text,
 					tone: issue.tag.tone,

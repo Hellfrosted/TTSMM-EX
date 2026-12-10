@@ -135,8 +135,7 @@ const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEn
 		getWorkshopMetadataCachePath(),
 		JSON.stringify({
 			version: 1,
-			// oxlint-disable-next-line unicorn/no-array-sort -- project lib target predates ES2023 toSorted; the spread just created this array, so in-place sort is unobservable.
-			entries: [...cache.values()].sort((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
+			entries: [...cache.values()].toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
 		})
 	).pipe(Effect.catch((error) => Effect.sync(() => log.warn('Failed to persist workshop metadata cache', error))));
 
