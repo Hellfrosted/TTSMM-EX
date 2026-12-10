@@ -162,8 +162,11 @@ function isExtractedTextBlock(value: unknown): value is ExtractedTextBlock {
 	if (!value || typeof value !== 'object') {
 		return false;
 	}
-	const record = value as ExtractedTextBlock;
-	return typeof record.blockName === 'string' && typeof record.blockId === 'string' && typeof record.internalName === 'string';
+	return (
+		typeof Reflect.get(value, 'blockName') === 'string' &&
+		typeof Reflect.get(value, 'blockId') === 'string' &&
+		typeof Reflect.get(value, 'internalName') === 'string'
+	);
 }
 
 function toUniqueBlocks(blocks: ExtractedTextBlock[]) {

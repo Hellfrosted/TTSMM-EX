@@ -69,6 +69,7 @@ function recordIpcCall(channel: ValidChannel, transport: IpcCallTransport, outco
 	}
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- TArgs is inferred from the handler argument at each call site; it appears once in the signature by design.
 export function registerValidatedIpcHandler<TArgs extends unknown[], TResult>(
 	ipcMain: IpcMain,
 	channel: ValidChannel,
@@ -97,14 +98,16 @@ export function registerValidatedIpcHandler<TArgs extends unknown[], TResult>(
 	});
 }
 
-export function registerValidatedEffectIpcHandler<TArgs extends unknown[], TResult, TError>(
-	ipcMain: IpcMain,
-	channel: ValidChannel,
-	handler: (event: IpcMainInvokeEvent, ...args: TArgs) => Effect.Effect<TResult, TError>
-) {
+export function registerValidatedEffectIpcHandler<
+	// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- TArgs is inferred from the handler argument at each call site; it appears once in the signature by design.
+	TArgs extends unknown[],
+	TResult,
+	TError
+>(ipcMain: IpcMain, channel: ValidChannel, handler: (event: IpcMainInvokeEvent, ...args: TArgs) => Effect.Effect<TResult, TError>) {
 	registerValidatedIpcHandler(ipcMain, channel, (event, ...args: TArgs) => runMain(handler(event, ...args)));
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- TArgs is inferred from the listener argument at each call site; it appears once in the signature by design.
 export function registerValidatedIpcListener<TArgs extends unknown[]>(
 	ipcMain: IpcMain,
 	channel: ValidChannel,

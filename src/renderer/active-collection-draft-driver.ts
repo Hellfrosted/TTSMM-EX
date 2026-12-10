@@ -119,6 +119,7 @@ function workflowEventFromValidationOutcome(outcome: CollectionValidationRunOutc
 				modalType: outcome.modalType
 			};
 	}
+	return { type: 'validation-failed-to-run' };
 }
 
 export interface ActiveCollectionDraftDriver {
@@ -216,19 +217,24 @@ export function createActiveCollectionDraftDriver({
 				if (inventoryRevision !== 0 && 'validationResult' in outcome && outcome.validationResult) {
 					outcome = {
 						...outcome,
-						validationResult: { ...outcome.validationResult, inventoryRevision }
+						validationResult: {
+							...outcome.validationResult,
+							inventoryRevision
+						}
 					};
 				}
 				applyAcceptedValidationOutcome(requestId, outcome);
 			})
 			.catch(() => {
-				applyAcceptedValidationOutcome(requestId, { type: 'validation-run-failed' });
+				applyAcceptedValidationOutcome(requestId, {
+					type: 'validation-run-failed'
+				});
 			});
 	};
 
 	function persistLaunchDraft() {
 		const { draft, pendingLaunchSaveId: launchSaveId, draftGeneration } = workflowRef.value;
-		if (launchSaveId === undefined) return;
+		if (launchSaveId === undefined) return undefined;
 		const failSave = () =>
 			applyWorkflowEvent({
 				type: 'collection-content-save-completed',
@@ -237,7 +243,10 @@ export function createActiveCollectionDraftDriver({
 				pureSave: true,
 				writeAccepted: false
 			});
-		if (!draft) return failSave();
+		if (!draft) {
+			failSave();
+			return undefined;
+		}
 		try {
 			const result = adapters.persistDraft(draft, launchSaveId);
 			if (result) void result.catch(failSave);
@@ -245,17 +254,24 @@ export function createActiveCollectionDraftDriver({
 		} catch {
 			failSave();
 		}
+		return undefined;
 	}
 
 	function launchCurrentDraft() {
 		const draft = workflowRef.value.draft;
-		const finish = () => applyWorkflowEvent({ type: 'launch-finished' });
-		if (!draft) return finish();
-		try {
-			void Promise.resolve(adapters.launchDraft(draft)).then(finish, finish);
-		} catch {
-			finish();
+		if (!draft) {
+			applyWorkflowEvent({ type: 'launch-finished' });
+			return undefined;
 		}
+		try {
+			void Promise.resolve(adapters.launchDraft(draft)).then(
+				() => applyWorkflowEvent({ type: 'launch-finished' }),
+				() => applyWorkflowEvent({ type: 'launch-finished' })
+			);
+		} catch {
+			applyWorkflowEvent({ type: 'launch-finished' });
+		}
+		return undefined;
 	}
 
 	function runEffect(effect: CollectionWorkspaceWorkflowEffect) {
@@ -309,7 +325,10 @@ export function createActiveCollectionDraftDriver({
 				});
 				break;
 			case 'collection-content-save-completed':
-				applyWorkflowEvent({ type: 'collection-content-save-completed', ...event.completion });
+				applyWorkflowEvent({
+					type: 'collection-content-save-completed',
+					...event.completion
+				});
 				break;
 			case 'collection-lifecycle-result-applied':
 				applyWorkflowEvent({
@@ -322,7 +341,10 @@ export function createActiveCollectionDraftDriver({
 				applyWorkflowEvent({ type: 'active-draft-edited', edit: event.edit });
 				break;
 			case 'runtime-facts-changed':
-				applyWorkflowEvent({ type: 'runtime-facts-changed', facts: event.facts });
+				applyWorkflowEvent({
+					type: 'runtime-facts-changed',
+					facts: event.facts
+				});
 				break;
 			case 'has-unsaved-draft-changed':
 				applyWorkflowEvent({
@@ -343,10 +365,16 @@ export function createActiveCollectionDraftDriver({
 				applyWorkflowEvent({ type: 'inventory-changed' });
 				break;
 			case 'loaded-mods-changed':
-				applyWorkflowEvent({ type: 'loaded-mods-changed', loadingMods: event.loadingMods });
+				applyWorkflowEvent({
+					type: 'loaded-mods-changed',
+					loadingMods: event.loadingMods
+				});
 				break;
 			case 'mod-metadata-updated':
-				applyWorkflowEvent({ type: 'mod-metadata-updated', loadingMods: event.loadingMods });
+				applyWorkflowEvent({
+					type: 'mod-metadata-updated',
+					loadingMods: event.loadingMods
+				});
 				break;
 			case 'validate-requested':
 				adapters.clearCollectionErrors();

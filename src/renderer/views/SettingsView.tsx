@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { Edit3, Folder, Plus, X } from 'lucide-react';
 import type { AppState } from 'model';
-import { AppConfigKeys, LogLevel, NLogLevel, SettingsViewModalType } from 'model';
+import { AppConfigKeys, LogLevel, SettingsViewModalType } from 'model';
 import {
 	type AriaAttributes,
 	Children,
@@ -76,7 +76,7 @@ function joinFieldClassNames(...classNames: Array<string | false | undefined>) {
 }
 
 const getSettingsPathError = Effect.fnUntraced(function* (
-	field: string,
+	field: AppConfigKeys,
 	value: string | undefined
 ): Effect.fn.Return<string | undefined, unknown, RendererElectron> {
 	if (!value || value.length === 0) {
@@ -206,11 +206,14 @@ function useSettingsViewController({ appState }: SettingsViewProps) {
 		closeModal
 	} = useSettingsForm(appState);
 
-	useEffect(() => {
-		if (editingConfig.editingLogConfig.length > 0) {
+	const editingLogConfigCount = editingConfig.editingLogConfig.length;
+	const [previousEditingLogConfigCount, setPreviousEditingLogConfigCount] = useState(0);
+	if (editingLogConfigCount !== previousEditingLogConfigCount) {
+		setPreviousEditingLogConfigCount(editingLogConfigCount);
+		if (editingLogConfigCount > 0) {
 			setLoggingOverridesOpen(true);
 		}
-	}, [editingConfig.editingLogConfig.length]);
+	}
 
 	useEffect(() => {
 		if (modalType === SettingsViewModalType.LOG_EDIT) {
@@ -240,7 +243,7 @@ function useSettingsViewController({ appState }: SettingsViewProps) {
 				return;
 			}
 
-			const nextErrors = { ...(configErrors || {}) };
+			const nextErrors = { ...configErrors };
 			if (error) {
 				nextErrors[field] = error;
 			} else {
@@ -252,7 +255,7 @@ function useSettingsViewController({ appState }: SettingsViewProps) {
 	);
 
 	const clearLoggingOverrideErrors = useCallback(() => {
-		const nextErrors = { ...(configErrors || {}) };
+		const nextErrors = { ...configErrors };
 		let changed = false;
 		for (const field of Object.keys(nextErrors)) {
 			if (field.startsWith('editingLogConfig.')) {
@@ -266,7 +269,7 @@ function useSettingsViewController({ appState }: SettingsViewProps) {
 	}, [commitConfigErrors, configErrors]);
 
 	const validateFile = useCallback(
-		async (field: string, value: string) => {
+		async (field: AppConfigKeys, value: string) => {
 			try {
 				const error = await runRenderer(getSettingsPathError(field, value));
 				if (error) {
@@ -278,7 +281,7 @@ function useSettingsViewController({ appState }: SettingsViewProps) {
 			} catch (error) {
 				const message = formatErrorMessage(error);
 				updateConfigErrors(field, message);
-				throw new Error(message);
+				throw new Error(message, { cause: error });
 			}
 		},
 		[updateConfigErrors]
@@ -514,7 +517,9 @@ function renderSettingsViewContent(controller: SettingsViewController) {
 										return;
 									}
 
-									updateLogConfig(editingContextIndex, { loggerID: event.target.value });
+									updateLogConfig(editingContextIndex, {
+										loggerID: event.target.value
+									});
 									clearLoggingOverrideErrors();
 								}}
 							/>
@@ -766,7 +771,13 @@ function renderSettingsViewContent(controller: SettingsViewController) {
 										aria-label="App logging level"
 										value={editingConfig.logLevel || LogLevel.INFO}
 										onChange={(event) => {
-											setField('logLevel', event.target.value as LogLevel);
+											const selectedLevel = APP_LOG_LEVEL_OPTIONS.find((level) => {
+												const optionValue: string = level;
+												return optionValue === event.target.value;
+											});
+											if (selectedLevel) {
+												setField('logLevel', selectedLevel);
+											}
 										}}
 									>
 										{APP_LOG_LEVEL_OPTIONS.map((level) => (
@@ -825,7 +836,7 @@ function renderSettingsViewContent(controller: SettingsViewController) {
 									</summary>
 									<div className="pt-3">
 										{logConfigFields.map((field, index) => {
-											const config = editingConfig.editingLogConfig[index] ?? field;
+											const logConfig = editingConfig.editingLogConfig[index] ?? field;
 											const id = `editingLogConfig.${index}.loggerID`;
 
 											return (
@@ -835,9 +846,17 @@ function renderSettingsViewContent(controller: SettingsViewController) {
 															id={`${id}.level`}
 															className="flex-[1_1_12rem]"
 															aria-label={`Logging level for override ${index + 1}`}
-															value={config.level}
+															value={logConfig.level}
 															onChange={(event) => {
-																updateLogConfig(index, { level: event.target.value as NLogLevel });
+																const selectedLevel = NLOG_LEVEL_OPTIONS.find((level) => {
+																	const optionValue: string = level;
+																	return optionValue === event.target.value;
+																});
+																if (selectedLevel) {
+																	updateLogConfig(index, {
+																		level: selectedLevel
+																	});
+																}
 															}}
 														>
 															{NLOG_LEVEL_OPTIONS.map((level) => (
@@ -847,7 +866,7 @@ function renderSettingsViewContent(controller: SettingsViewController) {
 															))}
 														</SettingsSelect>
 														<DesktopInlineControls className="flex-[2_1_16rem] [&_.DesktopInput]:flex-auto">
-															<DesktopInput id={id} value={config.loggerID} disabled />
+															<DesktopInput id={id} value={logConfig.loggerID} disabled />
 															<DesktopButton
 																aria-label={`Edit logger override ${index + 1}`}
 																icon={<Edit3 size={16} />}

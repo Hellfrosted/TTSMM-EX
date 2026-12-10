@@ -32,28 +32,43 @@ const manualChunkMeta = {
 	getModuleInfo: () => null
 };
 const expectedAliasKeys = ['model', 'model/*', 'renderer/*', 'shared/*', 'util/*'];
-const expectedVitestAliasKeys = ['model', 'renderer/*', 'shared/*', 'util/*'].sort();
+const expectedVitestAliasKeys = ['model', 'renderer/*', 'shared/*', 'util/*'].toSorted();
 
-function readJsonFile<T>(relativePath: string): T {
+type TsconfigPathsLike = {
+	compilerOptions?: { paths?: Record<string, string[]> };
+};
+type FallowConfigLike = { entry?: string[]; paths?: unknown };
+
+function readJsonFile(relativePath: 'tsconfig.base.json'): TsconfigPathsLike;
+function readJsonFile(relativePath: '.fallowrc.json'): FallowConfigLike;
+function readJsonFile(relativePath: string): unknown {
 	const jsonc = fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-	return JSON.parse(jsonc) as T;
+	return JSON.parse(jsonc);
+}
+
+function isExternalPredicate(value: unknown): value is ExternalPredicate {
+	return typeof value === 'function';
 }
 
 function getExternalPredicate(rolldownOptions: RolldownOptionsLike | undefined) {
 	const external = rolldownOptions?.external;
-	if (typeof external !== 'function') {
+	if (!isExternalPredicate(external)) {
 		throw new TypeError('Expected Vite config to expose a Rolldown external predicate.');
 	}
-	return external as ExternalPredicate;
+	return external;
+}
+
+function isManualChunks(value: unknown): value is ManualChunks {
+	return typeof value === 'function';
 }
 
 function getManualChunks(rolldownOptions: RolldownOptionsLike | undefined) {
 	const output = rolldownOptions?.output;
 	const manualChunks = Array.isArray(output) ? output[0]?.manualChunks : output?.manualChunks;
-	if (typeof manualChunks !== 'function') {
+	if (!isManualChunks(manualChunks)) {
 		throw new TypeError('Expected renderer config to expose a manualChunks function.');
 	}
-	return manualChunks as ManualChunks;
+	return manualChunks;
 }
 
 function getViteAliasKeys(alias: unknown) {
@@ -63,7 +78,7 @@ function getViteAliasKeys(alias: unknown) {
 
 	return alias
 		.map((entry) => {
-			const find = (entry as { find?: unknown }).find;
+			const find: unknown = typeof entry === 'object' && entry !== null && 'find' in entry ? Reflect.get(entry, 'find') : undefined;
 			if (!(find instanceof RegExp)) {
 				throw new TypeError('Expected Vite alias entries to use RegExp find patterns.');
 			}
@@ -76,7 +91,7 @@ function getViteAliasKeys(alias: unknown) {
 			}
 			return `${prefixMatch[1]}/*`;
 		})
-		.sort();
+		.toSorted();
 }
 
 function getObjectAliasKeys(alias: unknown) {
@@ -84,13 +99,13 @@ function getObjectAliasKeys(alias: unknown) {
 		throw new TypeError('Expected config to expose an alias object.');
 	}
 
-	return Object.keys(alias).sort();
+	return Object.keys(alias).toSorted();
 }
 
 function getVitestAliasKeys(alias: unknown) {
 	return getObjectAliasKeys(alias)
 		.map((key) => (['renderer', 'shared', 'util'].includes(key) ? `${key}/*` : key))
-		.sort();
+		.toSorted();
 }
 
 describe('vite config', () => {
@@ -104,8 +119,14 @@ describe('vite config', () => {
 		expect(preloadConfig.build?.target).toBe('node20');
 		expect(normalizePath(mainConfig.build?.outDir)).toBe('release/app/dist/main');
 		expect(normalizePath(preloadConfig.build?.outDir)).toBe('release/app/dist/preload');
-		const mainInput = mainConfig.build?.rolldownOptions?.input as { main?: string } | undefined;
-		const preloadInput = preloadConfig.build?.rolldownOptions?.input as { preload?: string } | undefined;
+		const mainInput = mainConfig.build?.rolldownOptions?.input;
+		const preloadInput = preloadConfig.build?.rolldownOptions?.input;
+		if (!mainInput || typeof mainInput !== 'object' || Array.isArray(mainInput)) {
+			throw new TypeError('Expected main config rolldown input to be an entry record.');
+		}
+		if (!preloadInput || typeof preloadInput !== 'object' || Array.isArray(preloadInput)) {
+			throw new TypeError('Expected preload config rolldown input to be an entry record.');
+		}
 		expect(normalizePath(mainInput?.main)).toContain('/src/main/main.ts');
 		expect(normalizePath(preloadInput?.preload)).toContain('/src/main/preload.ts');
 		expect(mainConfig.build?.rolldownOptions?.output).toMatchObject({
@@ -156,15 +177,13 @@ describe('vite config', () => {
 	});
 
 	it('keeps path aliases aligned across TypeScript, Vite, Vitest, and Fallow', () => {
-		const tsconfig = readJsonFile<{
-			compilerOptions?: { paths?: Record<string, string[]> };
-		}>('tsconfig.base.json');
-		const fallow = readJsonFile<{ entry?: string[]; paths?: unknown }>('.fallowrc.json');
+		const tsconfig = readJsonFile('tsconfig.base.json');
+		const fallow = readJsonFile('.fallowrc.json');
 		const importedVitestConfig = vitestConfig as {
 			resolve?: { alias?: unknown };
 		};
 
-		expect(Object.keys(tsconfig.compilerOptions?.paths ?? {}).sort()).toEqual(expectedAliasKeys);
+		expect(Object.keys(tsconfig.compilerOptions?.paths ?? {}).toSorted()).toEqual(expectedAliasKeys);
 		expect(fallow.paths).toBeUndefined();
 		expect(getVitestAliasKeys(importedVitestConfig.resolve?.alias)).toEqual(expectedVitestAliasKeys);
 		expect(getViteAliasKeys(createRendererConfig(false).resolve?.alias)).toEqual(expectedAliasKeys);

@@ -49,9 +49,9 @@ function renderCollectionsHook(appState: ReturnType<typeof createAppState>, over
 		() =>
 			useCollections({
 				appState,
-				openNotification: vi.fn(),
-				resetValidationState: vi.fn(),
-				onActiveDraftEdited: vi.fn(),
+				openNotification: vi.fn<Parameters<typeof useCollections>[0]['openNotification']>(),
+				resetValidationState: vi.fn<Parameters<typeof useCollections>[0]['resetValidationState']>(),
+				onActiveDraftEdited: vi.fn<Parameters<typeof useCollections>[0]['onActiveDraftEdited']>(),
 				...overrides
 			}),
 		{ wrapper: createTestWrapper() }
@@ -105,7 +105,7 @@ describe('useCollections', () => {
 			allCollectionNames: new Set(['default', 'archived']),
 			activeCollection: defaultCollection
 		});
-		const onActiveDraftEdited = vi.fn();
+		const onActiveDraftEdited = vi.fn<Parameters<typeof useCollections>[0]['onActiveDraftEdited']>();
 
 		const { result, rerender } = renderCollectionsHook(appState, {
 			onActiveDraftEdited
@@ -143,7 +143,7 @@ describe('useCollections', () => {
 			allCollectionNames: new Set(['default', 'alt']),
 			activeCollection: defaultCollection
 		});
-		const resetValidationState = vi.fn();
+		const resetValidationState = vi.fn<Parameters<typeof useCollections>[0]['resetValidationState']>();
 		vi.mocked(window.electron.switchCollectionLifecycle).mockResolvedValueOnce(
 			lifecycleSuccess(appState.config, altCollection, [defaultCollection, altCollection])
 		);
@@ -252,7 +252,7 @@ describe('useCollections', () => {
 			allCollectionNames: new Set(['default']),
 			activeCollection: defaultCollection
 		});
-		const openNotification = vi.fn();
+		const openNotification = vi.fn<Parameters<typeof useCollections>[0]['openNotification']>();
 		vi.mocked(window.electron.createCollectionLifecycle).mockResolvedValueOnce(
 			lifecycleFailure('Failed to create collection fresh', 'collection-write-failed')
 		);

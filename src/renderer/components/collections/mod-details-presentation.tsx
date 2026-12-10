@@ -118,3 +118,29 @@ export function ModDetailsPreview({ altText, path }: ModDetailsPreviewProps) {
 		</div>
 	);
 }
+
+function toRenderableScalar(value: unknown): string | number | boolean | undefined {
+	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+		return value;
+	}
+	return typeof value === 'bigint' ? value.toString() : undefined;
+}
+
+export function toRenderableValue(value: unknown): ReactNode {
+	const scalar = toRenderableScalar(value);
+	if (scalar !== undefined) {
+		return scalar;
+	}
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+	const items: ReactNode[] = [];
+	for (const item of value) {
+		const rendered = toRenderableScalar(item);
+		if (rendered === undefined) {
+			return undefined;
+		}
+		items.push(rendered);
+	}
+	return items;
+}

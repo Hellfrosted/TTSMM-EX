@@ -111,14 +111,16 @@ describe('mod display names', () => {
 	});
 });
 
-describe('mod authors', () => {
-	const createRecord = (authors?: string[]) => ({
+function createRecord(authors?: string[]) {
+	return {
 		uid: `${ModType.WORKSHOP}:42`,
 		type: ModType.WORKSHOP,
 		id: 'ModWithAuthors',
 		authors
-	});
+	};
+}
 
+describe('mod authors', () => {
 	it('compares authors element-wise when both records have authors', () => {
 		expect(compareModDataAuthors(createRecord(['Alice', 'Bob']), createRecord(['Alice', 'Carol']))).toBe(-1);
 		expect(compareModDataAuthors(createRecord(['Alice', 'Carol']), createRecord(['Alice', 'Bob']))).toBe(1);

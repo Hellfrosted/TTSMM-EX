@@ -1,4 +1,4 @@
-/// <reference path="../types/global.d.ts" />
+import '../types/global.d.ts';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { useGameLaunch } from '../../renderer/hooks/collections/useGameLaunch';
@@ -17,7 +17,9 @@ describe('useGameLaunch', () => {
 	it('blocks another launch until process detection catches up or the grace period ends', async () => {
 		vi.mocked(window.electron.launchGame).mockResolvedValue(true);
 		const appState = createAppState();
-		const { result } = renderHook(() => useGameLaunch({ appState, openNotification: vi.fn() }));
+		const { result } = renderHook(() =>
+			useGameLaunch({ appState, openNotification: vi.fn<Parameters<typeof useGameLaunch>[0]['openNotification']>() })
+		);
 		let launch!: Promise<void>;
 		act(() => {
 			launch = result.current.launchMods([]);
@@ -44,7 +46,7 @@ describe('useGameLaunch', () => {
 		if (outcome instanceof Error) vi.mocked(window.electron.launchGame).mockRejectedValueOnce(outcome);
 		else vi.mocked(window.electron.launchGame).mockResolvedValueOnce(outcome);
 		const appState = createAppState();
-		const openNotification = vi.fn();
+		const openNotification = vi.fn<Parameters<typeof useGameLaunch>[0]['openNotification']>();
 		const { result } = renderHook(() => useGameLaunch({ appState, openNotification }));
 		await act(async () => {
 			const launch = result.current.launchMods([]);
@@ -70,7 +72,9 @@ describe('useGameLaunch', () => {
 			closeOnLaunch: true,
 			pureVanilla: true
 		};
-		const { result } = renderHook(() => useGameLaunch({ appState, openNotification: vi.fn() }));
+		const { result } = renderHook(() =>
+			useGameLaunch({ appState, openNotification: vi.fn<Parameters<typeof useGameLaunch>[0]['openNotification']>() })
+		);
 		await act(async () => {
 			const launch = result.current.launchMods([
 				{

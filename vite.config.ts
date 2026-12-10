@@ -7,15 +7,18 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type InlineConfig, type PluginOption } from 'vite-plus';
 import { applyRendererContentSecurityPolicy } from './src/shared/renderer-csp';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentFilePath = fileURLToPath(import.meta.url);
+const currentDirPath = path.dirname(currentFilePath);
 
-const resolvePath = (...segments: string[]) => path.resolve(__dirname, ...segments);
+const resolvePath = (...segments: string[]) => path.resolve(currentDirPath, ...segments);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 const readDependencies = (relativePath: string) => {
-	const packageJson = JSON.parse(fs.readFileSync(resolvePath(relativePath), 'utf8')) as {
-		dependencies?: Record<string, string>;
-	};
-	return Object.keys(packageJson.dependencies ?? {});
+	const packageJson: unknown = JSON.parse(fs.readFileSync(resolvePath(relativePath), 'utf8'));
+	return isRecord(packageJson) && isRecord(packageJson.dependencies) ? Object.keys(packageJson.dependencies) : [];
 };
 
 const matchesNodeModulePackage = (id: string, packageName: string) =>
@@ -198,9 +201,10 @@ export default defineConfig(({ command }) => ({
 	// setting it replaces the default plugin set.
 	lint: {
 		plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'react', 'jsx-a11y', 'vitest'],
-		// Correctness/suspicious/perf categories run as warnings (visible debt,
-		// green gate); explicit rules below keep their severities and override
-		// them. Promote a rule to error here as its warning count reaches zero.
+		// Correctness/suspicious/perf categories were burned down from
+		// ~1.3k warnings to zero and are promoted to error; explicit rules
+		// below keep their severities and override them. Promote a rule to
+		// error here as its warning count reaches zero.
 		// Style/restriction are off: they encode conventions this codebase
 		// never adopted (one-var, no-magic-numbers, sort-keys, no-ternary,
 		// no-async-await…) measuring ~13k findings of pure style noise.
@@ -208,10 +212,10 @@ export default defineConfig(({ command }) => ({
 		// below; promote each to error as its count reaches zero. Pedantic/
 		// nursery stay off: false positives / unstable rules.
 		categories: {
-			correctness: 'warn',
-			suspicious: 'warn',
+			correctness: 'error',
+			suspicious: 'error',
 			pedantic: 'off',
-			perf: 'warn',
+			perf: 'error',
 			style: 'off',
 			restriction: 'off',
 			nursery: 'off'
@@ -222,7 +226,7 @@ export default defineConfig(({ command }) => ({
 			'no-unused-vars': 'error',
 			'typescript/no-explicit-any': 'error',
 			'typescript/no-floating-promises': 'error',
-			'react-hooks/exhaustive-deps': 'warn',
+			'react-hooks/exhaustive-deps': 'error',
 			'react-hooks/rules-of-hooks': 'error',
 			'shadcn/no-raw-colors': 'error',
 			'jsx-a11y/no-access-key': 'error',
@@ -232,7 +236,7 @@ export default defineConfig(({ command }) => ({
 			'jsx-a11y/scope': 'error',
 			'jsx-a11y/no-interactive-element-to-noninteractive-role': 'error',
 			'jsx-a11y/label-has-associated-control': 'error',
-			'jsx-a11y/no-noninteractive-element-interactions': 'warn',
+			'jsx-a11y/no-noninteractive-element-interactions': 'error',
 			'jsx-a11y/no-noninteractive-element-to-interactive-role': 'error',
 			'jsx-a11y/no-noninteractive-tabindex': 'error',
 			'jsx-a11y/tabindex-no-positive': 'error',
@@ -242,8 +246,8 @@ export default defineConfig(({ command }) => ({
 			'jsx-a11y/anchor-has-content': 'error',
 			'jsx-a11y/aria-activedescendant-has-tabindex': 'error',
 			'jsx-a11y/aria-props': 'error',
-			'jsx-a11y/role-supports-aria-props': 'warn',
-			'jsx-a11y/interactive-supports-focus': 'warn',
+			'jsx-a11y/role-supports-aria-props': 'error',
+			'jsx-a11y/interactive-supports-focus': 'error',
 			'jsx-a11y/heading-has-content': 'error',
 			'jsx-a11y/html-has-lang': 'error',
 			'jsx-a11y/iframe-has-title': 'error',
@@ -253,11 +257,11 @@ export default defineConfig(({ command }) => ({
 			'jsx-a11y/aria-role': 'error',
 			'jsx-a11y/aria-proptypes': 'error',
 			'jsx-a11y/autocomplete-valid': 'error',
-			'jsx-a11y/no-static-element-interactions': 'warn',
-			// Category burn-down tuning: mock type parameters stay a visible
-			// warning (not off); prefer-tag-over-role is a style preference the
-			// old Biome a11y set never had, so it stays off.
-			'vitest/require-mock-type-parameters': 'warn',
+			'jsx-a11y/no-static-element-interactions': 'error',
+			// Category burn-down tuning: mock type parameters were promoted
+			// to error at zero warnings; prefer-tag-over-role is a style
+			// preference the old Biome a11y set never had, so it stays off.
+			'vitest/require-mock-type-parameters': 'error',
 			'jsx-a11y/prefer-tag-over-role': 'off',
 			// Automatic JSX runtime (tsconfig jsx: react-jsx): no React import needed.
 			'react/react-in-jsx-scope': 'off',

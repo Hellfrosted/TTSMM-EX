@@ -46,6 +46,7 @@ export function parseBlockLookupSettingsPayload(channel: ValidChannel, payload: 
 }
 
 export function parseBlockLookupBuildRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupBuildRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges readonly schema arrays (modSources) to the mutable contract type.
 	return parseEffectIpcPayload(channel, blockLookupBuildRequestSchema, payload, {
 		onExcessProperty: 'ignore'
 	}) as BlockLookupBuildRequest;

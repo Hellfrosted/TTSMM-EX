@@ -10,7 +10,10 @@ import { USER_DATA_DIR_OVERRIDE_ENV } from '../src/shared/user-data';
 import { releaseAppDistPath, releaseBuildPath, repoRoot } from './lib/paths';
 import { printAndAssertSmokeOutput } from './lib/terminal-style';
 
-const electronBinary = electronPath as unknown as string;
+if (typeof electronPath !== 'string') {
+	throw new Error('Electron binary path is not a string.');
+}
+const electronBinary = electronPath;
 const mainEntryPath = path.join(releaseAppDistPath, 'main', 'main.js');
 const smokeRoot = path.join(repoRoot, 'release', 'smoke', 'ui');
 const tempRoot = path.join(os.tmpdir(), 'ttsmm-ui-smoke');
@@ -136,9 +139,14 @@ try {
 		);
 	}
 
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reads the JSON output file written by the Electron UI smoke run under test; results/lifecycle are validated below before use.
 	const output = JSON.parse(fs.readFileSync(outputPath, 'utf8')) as {
 		error?: string;
-		results?: Array<{ name: string; screenshotPath: string; metrics: Record<string, unknown> }>;
+		results?: Array<{
+			name: string;
+			screenshotPath: string;
+			metrics: Record<string, unknown>;
+		}>;
 		consoleMessages?: Array<{
 			level: string;
 			message: string;

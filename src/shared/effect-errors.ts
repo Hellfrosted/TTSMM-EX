@@ -8,6 +8,22 @@ function getCauseMessage(cause: unknown): string | undefined {
 	return undefined;
 }
 
+function getFallbackCauseMessage(cause: unknown, operation: string): string {
+	if (!cause) {
+		return `Effect operation failed: ${operation}`;
+	}
+	if (
+		typeof cause === 'string' ||
+		typeof cause === 'number' ||
+		typeof cause === 'boolean' ||
+		typeof cause === 'bigint' ||
+		typeof cause === 'symbol'
+	) {
+		return String(cause);
+	}
+	return `Effect operation failed: ${operation}`;
+}
+
 class EffectOperationError extends Error {
 	readonly _tag = 'EffectOperationError';
 
@@ -16,7 +32,7 @@ class EffectOperationError extends Error {
 		readonly cause: unknown,
 		message?: string
 	) {
-		super(message ?? getCauseMessage(cause) ?? String(cause || `Effect operation failed: ${operation}`));
+		super(message ?? getCauseMessage(cause) ?? getFallbackCauseMessage(cause, operation));
 		this.name = 'EffectOperationError';
 	}
 }

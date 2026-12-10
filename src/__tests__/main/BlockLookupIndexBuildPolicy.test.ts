@@ -3,7 +3,7 @@ import path from 'path';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createBlockLookupIndexBuildPolicy } from '../../main/block-lookup-index-build-policy';
 import type { BlockLookupSourceRecord } from '../../main/block-lookup-source-discovery';
-import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupSourceKind } from '../../shared/block-lookup';
+import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupRecord, type BlockLookupSourceKind } from '../../shared/block-lookup';
 
 function createSource(sourcePath: string, sourceKind: BlockLookupSourceKind, size: number, mtimeMs: number): BlockLookupSourceRecord {
 	return {
@@ -26,7 +26,9 @@ describe('block lookup index build policy', () => {
 			sources: [],
 			records: []
 		};
-		const indexer = vi.fn(() => Effect.succeed({ recordsBySourcePath: new Map() }));
+		const indexer = vi.fn<
+			(sources: readonly BlockLookupSourceRecord[]) => Effect.Effect<{ recordsBySourcePath: Map<string, BlockLookupRecord[]> }>
+		>(() => Effect.succeed({ recordsBySourcePath: new Map() }));
 		const first = await Effect.runPromise(
 			createBlockLookupIndexBuildPolicy(index, [source], false, {
 				indexBlockLookupSources: indexer

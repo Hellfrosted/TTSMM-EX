@@ -26,19 +26,35 @@ function MenuBarHarness({
 }
 
 function getSettingsMenuItem(container: HTMLElement) {
-	return container.querySelector('li[data-menu-id$="/settings"] button') as HTMLElement;
+	const menuItem = container.querySelector('li[data-menu-id$="/settings"] button');
+	if (!(menuItem instanceof HTMLElement)) {
+		throw new Error('Settings menu item not found');
+	}
+	return menuItem;
 }
 
 function getCollectionsMenuItem(container: HTMLElement) {
-	return container.querySelector('li[data-menu-id$="/collections/main"] button') as HTMLElement;
+	const menuItem = container.querySelector('li[data-menu-id$="/collections/main"] button');
+	if (!(menuItem instanceof HTMLElement)) {
+		throw new Error('Collections menu item not found');
+	}
+	return menuItem;
 }
 
 function getBlockLookupMenuItem(container: HTMLElement) {
-	return container.querySelector('li[data-menu-id$="/block-lookup"] button') as HTMLElement;
+	const menuItem = container.querySelector('li[data-menu-id$="/block-lookup"] button');
+	if (!(menuItem instanceof HTMLElement)) {
+		throw new Error('Block Lookup menu item not found');
+	}
+	return menuItem;
 }
 
 function getPopulationPoolMenuItem(container: HTMLElement) {
-	return container.querySelector('li[data-menu-id$="/population-pool"] button') as HTMLElement;
+	const menuItem = container.querySelector('li[data-menu-id$="/population-pool"] button');
+	if (!(menuItem instanceof HTMLElement)) {
+		throw new Error('Population Pool menu item not found');
+	}
+	return menuItem;
 }
 
 function getHarness(container: HTMLElement) {
@@ -142,7 +158,7 @@ describe('MenuBar', () => {
 	}, 10000);
 
 	it('previews workspace navigation without starting a mod reload on ordinary collection entry', async () => {
-		const onWorkspacePreview = vi.fn();
+		const onWorkspacePreview = vi.fn<(path: string) => void>();
 		const { appState, harness, view } = renderMenuBar({
 			currentPath: '/settings',
 			onWorkspacePreview

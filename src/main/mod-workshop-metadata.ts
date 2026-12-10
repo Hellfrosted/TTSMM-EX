@@ -7,7 +7,7 @@ import { WORKSHOP_ACF_PATH_ENV } from 'shared/user-data';
 import type { ModData } from '../model';
 import { createWorkshopPlaceholderMod } from '../model';
 import { SteamPersonaCache } from './steam-persona-cache';
-import Steamworks, { type SteamUGCDetails, UGCItemState } from './steamworks';
+import Steamworks, { type SteamUGCDetails, type UGCItemVisibility, UGCItemState } from './steamworks';
 import { writeUtf8FileAtomicEffect } from './storage';
 import { getDefaultAppDataDir, resolveUserDataPath } from './user-data';
 import { WorkshopMetadataLookupFailure } from './workshop-errors';
@@ -37,11 +37,13 @@ interface WorkshopSnapshotEntry {
 	timeCreated: number;
 	timeUpdated: number;
 	title: string;
-	visibility: number;
+	visibility: UGCItemVisibility;
 	workshopID: string;
 }
 
-type SteamUGCDetailsWithSnapshotAuthor = SteamUGCDetails & { readonly authorName?: string | null };
+type SteamUGCDetailsWithSnapshotAuthor = SteamUGCDetails & {
+	readonly authorName?: string | null;
+};
 
 interface WorkshopMetadataCacheEntry extends WorkshopSnapshotEntry {
 	fetchedAt: number;
@@ -58,6 +60,7 @@ const WORKSHOP_METADATA_CACHE_FILENAME = 'workshop-metadata-cache.json';
 // once, then never again until Steam itself flags it stale.
 const workshopSnapshotGeneratedAtMs = Date.parse(workshopSnapshotData.generatedAt);
 const workshopSnapshotById = new Map<string, WorkshopMetadataCacheEntry>(
+	// oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the bundled JSON snapshot stores visibility as a plain number; WorkshopSnapshotEntry types it as UGCItemVisibility.
 	(workshopSnapshotData.items as WorkshopSnapshotEntry[]).map((entry) => [
 		entry.workshopID,
 		{ ...entry, fetchedAt: workshopSnapshotGeneratedAtMs }
@@ -74,8 +77,9 @@ function getWorkshopMetadataCachePath(): string {
 function readWorkshopMetadataCacheEntries(cachePath: string): Map<string, WorkshopMetadataCacheEntry> {
 	try {
 		const raw = fs.readFileSync(cachePath, 'utf8');
-		const parsed = JSON.parse(raw) as { entries?: WorkshopMetadataCacheEntry[] };
-		return new Map((parsed.entries ?? []).map((entry) => [entry.workshopID, entry]));
+		const parsed: unknown = JSON.parse(raw);
+		const entries = parsed && typeof parsed === 'object' ? Reflect.get(parsed, 'entries') : undefined;
+		return new Map((Array.isArray(entries) ? entries : []).map((entry) => [entry.workshopID, entry]));
 	} catch {
 		return new Map();
 	}
@@ -84,7 +88,10 @@ function readWorkshopMetadataCacheEntries(cachePath: string): Map<string, Worksh
 function loadWorkshopMetadataCache(): Map<string, WorkshopMetadataCacheEntry> {
 	const cachePath = getWorkshopMetadataCachePath();
 	if (workshopMetadataCache?.cachePath !== cachePath) {
-		workshopMetadataCache = { cachePath, entries: readWorkshopMetadataCacheEntries(cachePath) };
+		workshopMetadataCache = {
+			cachePath,
+			entries: readWorkshopMetadataCacheEntries(cachePath)
+		};
 	}
 	return workshopMetadataCache.entries;
 }
@@ -104,7 +111,7 @@ function toWorkshopMetadataCacheEntry(
 		manifest,
 		previewURL: detail.previewURL ?? '',
 		result: detail.result,
-		steamIDOwner: String(detail.steamIDOwner ?? '0'),
+		steamIDOwner: detail.steamIDOwner ?? '0',
 		tagsDisplayNames: detail.tagsDisplayNames ?? [],
 		timeAddedToUserList: detail.timeAddedToUserList ?? 0,
 		timeCreated: detail.timeCreated ?? 0,
@@ -128,7 +135,7 @@ const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEn
 		getWorkshopMetadataCachePath(),
 		JSON.stringify({
 			version: 1,
-			entries: [...cache.values()].sort((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
+			entries: [...cache.values()].toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
 		})
 	).pipe(Effect.catch((error) => Effect.sync(() => log.warn('Failed to persist workshop metadata cache', error))));
 
@@ -181,7 +188,10 @@ function loadWorkshopManifests(): Map<string, string> {
 		return new Map();
 	}
 	if (workshopManifestsMemo?.acfPath !== acfPath) {
-		workshopManifestsMemo = { acfPath, manifests: readWorkshopManifests(acfPath) };
+		workshopManifestsMemo = {
+			acfPath,
+			manifests: readWorkshopManifests(acfPath)
+		};
 	}
 	return workshopManifestsMemo.manifests;
 }
@@ -241,6 +251,7 @@ function materializeWorkshopEntry(entry: WorkshopMetadataCacheEntry): SteamUGCDe
 		previewFileSize: 0,
 		previewURL: entry.previewURL,
 		publishedFileId: BigInt(entry.workshopID),
+		// oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- entry.result is the persisted numeric Steam result code from the cache/snapshot JSON; SteamUGCDetails types it as EResult.
 		result: entry.result,
 		score: 0,
 		steamIDOwner: entry.steamIDOwner,
@@ -252,7 +263,7 @@ function materializeWorkshopEntry(entry: WorkshopMetadataCacheEntry): SteamUGCDe
 		timeUpdated: entry.timeUpdated,
 		title: entry.title,
 		URL: '',
-		visibility: entry.visibility as SteamUGCDetails['visibility'],
+		visibility: entry.visibility,
 		votesDown: 0,
 		votesUp: 0
 	};
@@ -273,7 +284,7 @@ const fetchRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 						resolve(steamDetails);
 					},
 					(err: Error) => {
-						log.error(`Failed to fetch mod details for workshop mods ${workshopIDs}`);
+						log.error(`Failed to fetch mod details for workshop mods ${workshopIDs.join(',')}`);
 						log.error(err);
 						reject(err);
 					}

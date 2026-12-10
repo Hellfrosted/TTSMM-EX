@@ -5,6 +5,11 @@ import { createMainConfig, createPreloadConfig, createRendererConfig } from '../
 
 type Watcher = Rollup.RollupWatcher;
 
+if (typeof electronPath !== 'string') {
+	throw new Error('Electron binary path is not a string.');
+}
+const electronBinary = electronPath;
+
 const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'development' };
 delete env.ELECTRON_RUN_AS_NODE;
 
@@ -41,7 +46,7 @@ function startElectron() {
 	}
 
 	stopElectron();
-	const startedProcess = spawn(electronPath as unknown as string, ['.'], {
+	const startedProcess = spawn(electronBinary, ['.'], {
 		env,
 		stdio: 'inherit'
 	});
@@ -135,6 +140,24 @@ process.once('unhandledRejection', (reason) => {
 	shutdownAndExit(1);
 });
 
+function isRollupWatcher(value: unknown): value is Watcher {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'on' in value &&
+		typeof value.on === 'function' &&
+		'close' in value &&
+		typeof value.close === 'function'
+	);
+}
+
+function requireRollupWatcher(value: unknown): Watcher {
+	if (!isRollupWatcher(value)) {
+		throw new Error('Vite build with watch did not return a watcher.');
+	}
+	return value;
+}
+
 async function main() {
 	const rendererServer = await createServer(createRendererConfig(true));
 	await rendererServer.listen();
@@ -148,22 +171,26 @@ async function main() {
 
 	const mainConfig = createMainConfig();
 	const preloadConfig = createPreloadConfig();
-	const mainWatcher = (await build({
-		...mainConfig,
-		mode: 'development',
-		build: {
-			...mainConfig.build,
-			watch: {}
-		}
-	})) as Watcher;
-	const preloadWatcher = (await build({
-		...preloadConfig,
-		mode: 'development',
-		build: {
-			...preloadConfig.build,
-			watch: {}
-		}
-	})) as Watcher;
+	const mainWatcher = requireRollupWatcher(
+		await build({
+			...mainConfig,
+			mode: 'development',
+			build: {
+				...mainConfig.build,
+				watch: {}
+			}
+		})
+	);
+	const preloadWatcher = requireRollupWatcher(
+		await build({
+			...preloadConfig,
+			mode: 'development',
+			build: {
+				...preloadConfig.build,
+				watch: {}
+			}
+		})
+	);
 
 	attachWatcher('main', mainWatcher);
 	attachWatcher('preload', preloadWatcher);

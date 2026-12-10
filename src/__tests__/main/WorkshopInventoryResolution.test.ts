@@ -1,3 +1,4 @@
+/* oxlint-disable vitest/no-standalone-expect -- every flagged expect runs inside an @effect/vitest it.effect block, which the rule does not recognize as a test block. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

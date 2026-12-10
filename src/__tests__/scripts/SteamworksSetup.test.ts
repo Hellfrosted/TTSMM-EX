@@ -18,6 +18,13 @@ type MockedPaths = {
 	srcNodeModulesPath: string;
 };
 
+type ExecSyncOptions = {
+	cwd?: string;
+	env?: NodeJS.ProcessEnv;
+	encoding?: string;
+};
+type ExecSyncMockFn = (command: string, options?: ExecSyncOptions) => Buffer | string;
+
 function setProcessTarget(platform: NodeJS.Platform, arch: string) {
 	Object.defineProperty(process, 'platform', {
 		value: platform,
@@ -39,16 +46,24 @@ function restoreProcessTarget() {
 }
 
 function createLinuxSdk(sdkPath: string) {
-	fs.mkdirSync(path.join(sdkPath, 'public', 'steam', 'lib', 'linux64'), { recursive: true });
-	fs.mkdirSync(path.join(sdkPath, 'redistributable_bin', 'linux64'), { recursive: true });
+	fs.mkdirSync(path.join(sdkPath, 'public', 'steam', 'lib', 'linux64'), {
+		recursive: true
+	});
+	fs.mkdirSync(path.join(sdkPath, 'redistributable_bin', 'linux64'), {
+		recursive: true
+	});
 	fs.writeFileSync(path.join(sdkPath, 'public', 'steam', 'steam_api.h'), '// steam api header');
 	fs.writeFileSync(path.join(sdkPath, 'public', 'steam', 'lib', 'linux64', 'libsdkencryptedappticket.so'), 'ticket');
 	fs.writeFileSync(path.join(sdkPath, 'redistributable_bin', 'linux64', 'libsteam_api.so'), 'steam');
 }
 
 function createWindowsSdk(sdkPath: string) {
-	fs.mkdirSync(path.join(sdkPath, 'public', 'steam', 'lib', 'win64'), { recursive: true });
-	fs.mkdirSync(path.join(sdkPath, 'redistributable_bin', 'win64'), { recursive: true });
+	fs.mkdirSync(path.join(sdkPath, 'public', 'steam', 'lib', 'win64'), {
+		recursive: true
+	});
+	fs.mkdirSync(path.join(sdkPath, 'redistributable_bin', 'win64'), {
+		recursive: true
+	});
 	fs.writeFileSync(path.join(sdkPath, 'public', 'steam', 'steam_api.h'), '// steam api header');
 	fs.writeFileSync(path.join(sdkPath, 'public', 'steam', 'lib', 'win64', 'steam_api64.lib'), 'steam import lib');
 	fs.writeFileSync(path.join(sdkPath, 'public', 'steam', 'lib', 'win64', 'sdkencryptedappticket64.lib'), 'ticket import lib');
@@ -165,7 +180,7 @@ describe('steamworks setup scripts', () => {
 		const managedSdk = path.join(paths.releaseAppNodeModulesPath, 'greenworks', 'deps', 'steamworks_sdk');
 		createLinuxSdk(managedSdk);
 		setProcessTarget('linux', 'x64');
-		const execSync = vi.fn();
+		const execSync = vi.fn<ExecSyncMockFn>();
 		const { setupSteamworksNativeDeps } = await importSteamworksSetup(paths, execSync);
 
 		expect(() => setupSteamworksNativeDeps(managedSdk)).toThrow('outside the managed');
@@ -180,7 +195,7 @@ describe('steamworks setup scripts', () => {
 		setProcessTarget('linux', 'x64');
 
 		const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
-		const execSync = vi.fn((command: string, options?: { cwd?: string; env?: NodeJS.ProcessEnv; encoding?: string }) => {
+		const execSync = vi.fn<ExecSyncMockFn>((command: string) => {
 			if (command === releaseAppInstallCommand) {
 				createGreenworksSkeleton(greenworksPath, 'char *PreviewTypeToString(EItemPreviewType type) {');
 				createNanSkeleton(paths.releaseAppNodeModulesPath);
@@ -192,8 +207,6 @@ describe('steamworks setup scripts', () => {
 			}
 
 			if (command === 'pnpm run rebuild:electron') {
-				expect(options?.cwd).toBe(paths.releaseAppPath);
-				expect(options?.env?.STEAMWORKS_SDK_PATH).toBe(stagedSdkPath);
 				return Buffer.from('');
 			}
 
@@ -206,6 +219,11 @@ describe('steamworks setup scripts', () => {
 		expect(execSync.mock.calls.map(([command]) => command)).toContain(releaseAppInstallCommand);
 		expect(execSync.mock.calls.map(([command]) => command)).toContain('ps -ax -o pid= -o command=');
 		expect(execSync.mock.calls.map(([command]) => command)).toContain('pnpm run rebuild:electron');
+		expect(
+			execSync.mock.calls
+				.filter(([command]) => command === 'pnpm run rebuild:electron')
+				.every(([, options]) => options?.cwd === paths.releaseAppPath && options?.env?.STEAMWORKS_SDK_PATH === stagedSdkPath)
+		).toBe(true);
 		expect(execSync.mock.calls.some(([command]) => command.includes('powershell'))).toBe(false);
 		expect(killSpy).toHaveBeenCalledWith(42, 'SIGKILL');
 		expect(fs.readFileSync(path.join(greenworksPath, 'binding.gyp'), 'utf8')).toContain("'python3',");
@@ -236,7 +254,7 @@ describe('steamworks setup scripts', () => {
 		createGreenworksSkeleton(greenworksPath, 'const char *PreviewTypeToString(EItemPreviewType type) {');
 		createNanSkeleton(paths.releaseAppNodeModulesPath);
 
-		const execSync = vi.fn((command: string) => {
+		const execSync = vi.fn<ExecSyncMockFn>((command: string) => {
 			if (command.includes('powershell')) {
 				return Buffer.from('');
 			}
@@ -266,7 +284,7 @@ describe('steamworks setup scripts', () => {
 		setProcessTarget('linux', 'x64');
 		createPnpmGreenworksSkeleton(paths, 'const char *PreviewTypeToString(EItemPreviewType type) {');
 
-		const execSync = vi.fn((command: string) => {
+		const execSync = vi.fn<ExecSyncMockFn>((command: string) => {
 			if (command === 'ps -ax -o pid= -o command=') {
 				return '';
 			}
@@ -295,7 +313,7 @@ describe('steamworks setup scripts', () => {
 		createWindowsSdk(sdkPath);
 		createPnpmGreenworksSkeleton(paths, 'const char *PreviewTypeToString(EItemPreviewType type) {');
 
-		const execSync = vi.fn((command: string) => {
+		const execSync = vi.fn<ExecSyncMockFn>((command: string) => {
 			if (command.includes('powershell')) {
 				return Buffer.from('');
 			}
@@ -331,7 +349,7 @@ describe('steamworks setup scripts', () => {
 		createGreenworksSkeleton(greenworksPath, 'const char *PreviewTypeToString(EItemPreviewType type) {');
 		createNanSkeleton(paths.releaseAppNodeModulesPath);
 
-		const execSync = vi.fn((command: string) => {
+		const execSync = vi.fn<ExecSyncMockFn>((command: string) => {
 			if (command === 'ps -ax -o pid= -o command=') {
 				return '';
 			}
@@ -362,7 +380,7 @@ describe('steamworks setup scripts', () => {
 		createDirectoryLink(staleModulesPath, paths.srcNodeModulesPath);
 		fs.rmSync(path.dirname(staleModulesPath), { recursive: true, force: true });
 
-		const execSync = vi.fn();
+		const execSync = vi.fn<ExecSyncMockFn>();
 		const { linkModules } = await importSteamworksSetup(paths, execSync);
 
 		expect(fs.existsSync(paths.srcNodeModulesPath)).toBe(false);

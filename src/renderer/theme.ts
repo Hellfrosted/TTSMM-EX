@@ -243,7 +243,7 @@ function createAppCssVariables(colors: typeof APP_THEME_COLORS): CSSProperties {
 		'--app-color-collapse-body': colors.collapseBody,
 		'--app-color-tag-default-text': colors.tagDefaultText,
 		'--app-shadow-soft': colors.shadowSoft
-	} as CSSProperties;
+	};
 }
 
 export const appCssVariables = createAppCssVariables(APP_THEME_COLORS);

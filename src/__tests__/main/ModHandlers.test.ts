@@ -10,9 +10,11 @@ import {
 	registerModHandlers
 } from '../../main/ipc/mod-handlers';
 import { getModDetailsFromPath } from '../../main/mod-fetcher';
+import { scanModInventoryProgram } from '../../main/mod-inventory-scan';
 import Steamworks from '../../main/steamworks';
 import { EResult, UGCItemState } from '../../main/steamworks/types';
 import { runSteamworksAction } from '../../main/workshop-actions';
+import { fetchWorkshopDependencySnapshot } from '../../main/workshop-dependencies';
 import { ModType } from '../../model';
 import { ValidChannel } from '../../shared/ipc';
 
@@ -20,7 +22,7 @@ vi.mock('../../main/mod-fetcher', async () => {
 	const actual = await vi.importActual<typeof import('../../main/mod-fetcher')>('../../main/mod-fetcher');
 	return {
 		...actual,
-		getModDetailsFromPath: vi.fn((potentialMod) => {
+		getModDetailsFromPath: vi.fn<typeof actual.getModDetailsFromPath>((potentialMod) => {
 			if (!potentialMod.name) {
 				potentialMod.name = 'BundleId';
 			}
@@ -46,7 +48,9 @@ describe('mod handlers', () => {
 	it('ends a Steamworks action when the native callback never arrives', async () => {
 		vi.useFakeTimers();
 		try {
-			const result = Effect.runPromise(runSteamworksAction(undefined, 'failed', () => {}, { error: vi.fn() }));
+			const result = Effect.runPromise(
+				runSteamworksAction(undefined, 'failed', () => {}, { error: vi.fn<(...args: unknown[]) => void>() })
+			);
 			await vi.advanceTimersByTimeAsync(30_000);
 			expect(await result).toBe(false);
 		} finally {
@@ -58,10 +62,10 @@ describe('mod handlers', () => {
 		vi.useFakeTimers();
 		let complete: ((result: EResult) => void) | undefined;
 		try {
-			const start = vi.fn((success: (result: EResult) => void) => {
+			const start = vi.fn<(success: (result: EResult) => void) => void>((success) => {
 				complete = success;
 			});
-			const logger = { error: vi.fn() };
+			const logger = { error: vi.fn<(...args: unknown[]) => void>() };
 			const first = Effect.runPromise(runSteamworksAction(undefined, 'failed', start, logger, 'test-item'));
 			await vi.advanceTimersByTimeAsync(30_000);
 			expect(await first).toBe(false);
@@ -79,14 +83,15 @@ describe('mod handlers', () => {
 
 	it('downloads mods through ugcDownloadItem', async () => {
 		const steamworks = {
-			ugcDownloadItem: vi.fn((workshopID: bigint, success: (result: EResult) => void) => {
+			ugcDownloadItem: vi.fn<(workshopID: bigint, success: (result: EResult) => void) => void>((workshopID, success) => {
 				expect(workshopID).toBe(BigInt(42));
 				success(EResult.k_EResultOK);
 			}),
-			ugcUnsubscribe: vi.fn()
+			ugcUnsubscribe: vi.fn<(workshopID: bigint, success: (result: EResult) => void) => void>()
 		};
 
-		const result = await createDownloadModHandler(steamworks as never)({} as never, BigInt(42));
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub Steamworks exposes only the ugcDownloadItem/ugcUnsubscribe surface exercised here.
+		const result = await createDownloadModHandler(steamworks as never)({}, BigInt(42));
 
 		expect(result).toBe(true);
 		expect(steamworks.ugcDownloadItem).toHaveBeenCalledTimes(1);
@@ -96,15 +101,16 @@ describe('mod handlers', () => {
 	it('rejects registered Steam actions from unexpected IPC senders before native calls', async () => {
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 		const ipcMain = {
-			handle: vi.fn((channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => {
+			handle: vi.fn<(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => void>((channel, handler) => {
 				handlers.set(channel, handler);
 			}),
-			on: vi.fn()
+			on: vi.fn<(channel: string, listener: (event: unknown, ...args: unknown[]) => void) => void>()
 		};
 		const readyStatus = { inited: true, readiness: { kind: 'ready', retryable: false } } as const;
-		const tryInitSteamworks = vi.fn(() => readyStatus);
+		const tryInitSteamworks = vi.fn<() => typeof readyStatus>(() => readyStatus);
 
 		registerModHandlers(
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface registerModHandlers calls.
 			ipcMain as never,
 			{
 				getWebContents: () => null
@@ -133,10 +139,11 @@ describe('mod handlers', () => {
 
 	it('rejects malformed download payloads before calling Steamworks', async () => {
 		const steamworks = {
-			ugcDownloadItem: vi.fn()
+			ugcDownloadItem: vi.fn<(workshopID: bigint, success: (result: EResult) => void) => void>()
 		};
 
-		await expect(createDownloadModHandler(steamworks as never)({} as never, '42' as never)).rejects.toThrow(
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub Steamworks plus malformed workshopID string payload for the rejection test.
+		await expect(createDownloadModHandler(steamworks as never)({}, '42' as never)).rejects.toThrow(
 			`Invalid IPC payload for ${ValidChannel.DOWNLOAD_MOD}`
 		);
 
@@ -145,23 +152,24 @@ describe('mod handlers', () => {
 
 	it('returns false when a Steam action throws synchronously', async () => {
 		const steamworks = {
-			ugcSubscribe: vi.fn(() => {
+			ugcSubscribe: vi.fn<(workshopID: bigint, success: (result: EResult) => void) => void>(() => {
 				throw new Error('native module unavailable');
 			})
 		};
 
-		const result = await createSubscribeModHandler(steamworks as never)({} as never, BigInt(42));
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub Steamworks exposes only ugcSubscribe, the surface exercised here.
+		const result = await createSubscribeModHandler(steamworks as never)({}, BigInt(42));
 
 		expect(result).toBe(false);
 		expect(steamworks.ugcSubscribe).toHaveBeenCalledTimes(1);
 	});
 
 	it('publishes workshop dependency lookups as metadata updates', async () => {
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 		const mainWindowProvider = {
 			getWebContents: () => ({ send })
 		};
-		const dependencyLookup = vi.fn(() =>
+		const dependencyLookup = vi.fn<typeof fetchWorkshopDependencySnapshot>(() =>
 			Effect.succeed({
 				status: 'updated' as const,
 				snapshot: {
@@ -174,7 +182,8 @@ describe('mod handlers', () => {
 			})
 		);
 
-		const result = await createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({} as never, BigInt(10));
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
+		const result = await createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({}, BigInt(10));
 
 		expect(result).toEqual({ status: 'updated' });
 		expect(dependencyLookup).toHaveBeenCalledWith(BigInt(10));
@@ -188,35 +197,42 @@ describe('mod handlers', () => {
 	});
 
 	it('publishes unknown workshop dependency lookups as timestamp-only metadata updates', async () => {
-		const send = vi.fn();
+		const send =
+			vi.fn<
+				(
+					channel: string,
+					uid: string,
+					payload: { steamDependencies?: unknown; steamDependencyNames?: unknown; steamDependenciesFetchedAt?: unknown }
+				) => void
+			>();
 		const mainWindowProvider = {
 			getWebContents: () => ({ send })
 		};
-		const dependencyLookup = vi.fn(() => Effect.succeed({ status: 'unknown' as const, checkedAt: 1777777777777 }));
+		const dependencyLookup = vi.fn<typeof fetchWorkshopDependencySnapshot>(() =>
+			Effect.succeed({ status: 'unknown' as const, checkedAt: 1777777777777 })
+		);
 
-		const result = await createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({} as never, BigInt(10));
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
+		const result = await createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({}, BigInt(10));
 
 		expect(result).toEqual({ status: 'unknown' });
 		expect(send).toHaveBeenCalledOnce();
 		expect(send.mock.calls[0]).toEqual([ValidChannel.MOD_METADATA_UPDATE, 'workshop:10', expect.any(Object)]);
-		const payload = send.mock.calls[0]?.[2] as {
-			steamDependencies: unknown;
-			steamDependencyNames: unknown;
-			steamDependenciesFetchedAt: unknown;
-		};
+		const payload = send.mock.calls[0]?.[2];
 		expect(payload.steamDependencies).toBeUndefined();
 		expect(payload.steamDependencyNames).toBeUndefined();
 		expect(payload.steamDependenciesFetchedAt).toBe(1777777777777);
 	});
 
 	it('does not publish metadata updates when workshop dependency lookups fail', async () => {
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 		const mainWindowProvider = {
 			getWebContents: () => ({ send })
 		};
-		const dependencyLookup = vi.fn(() => Effect.succeed({ status: 'failed' as const }));
+		const dependencyLookup = vi.fn<typeof fetchWorkshopDependencySnapshot>(() => Effect.succeed({ status: 'failed' as const }));
 
-		const result = await createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({} as never, BigInt(10));
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
+		const result = await createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({}, BigInt(10));
 
 		expect(result).toEqual({ status: 'failed' });
 		expect(send).not.toHaveBeenCalled();
@@ -224,13 +240,14 @@ describe('mod handlers', () => {
 
 	it('rejects malformed workshop dependency payloads before lookup', async () => {
 		const mainWindowProvider = {
-			getWebContents: vi.fn()
+			getWebContents: vi.fn<() => null>()
 		};
-		const dependencyLookup = vi.fn();
+		const dependencyLookup = vi.fn<typeof fetchWorkshopDependencySnapshot>();
 
-		await expect(
-			createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({} as never, BigInt(0))
-		).rejects.toThrow(`Invalid IPC payload for ${ValidChannel.FETCH_WORKSHOP_DEPENDENCIES}`);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
+		await expect(createFetchWorkshopDependenciesHandler(mainWindowProvider as never, dependencyLookup)({}, BigInt(0))).rejects.toThrow(
+			`Invalid IPC payload for ${ValidChannel.FETCH_WORKSHOP_DEPENDENCIES}`
+		);
 
 		expect(dependencyLookup).not.toHaveBeenCalled();
 		expect(mainWindowProvider.getWebContents).not.toHaveBeenCalled();
@@ -275,15 +292,15 @@ describe('mod handlers', () => {
 	});
 
 	it('unsubscribes from the nested Steam Subscription action', async () => {
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 		const mainWindowProvider = {
 			getWebContents: () => ({ send })
 		};
-		vi.spyOn(Steamworks, 'ugcUnsubscribe').mockImplementation((_workshopID, success) => {
+		const ugcUnsubscribe = vi.spyOn(Steamworks, 'ugcUnsubscribe').mockImplementation((_workshopID, success) => {
 			success(EResult.k_EResultOK);
 			return true;
 		});
-		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(0);
+		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.None);
 		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
 
 		const template = createContextMenuTemplate(
@@ -295,6 +312,7 @@ describe('mod handlers', () => {
 				name: 'Steam Title',
 				subscribed: true
 			},
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
 			mainWindowProvider as never
 		);
 
@@ -302,12 +320,13 @@ describe('mod handlers', () => {
 		const unsubscribeAction = subscriptionItems.find((item) => item.label === 'Unsubscribe');
 		expect(unsubscribeAction?.click).toBeTypeOf('function');
 
-		unsubscribeAction?.click?.({} as never, {} as never, {} as never);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- menu click handler ignores its Electron menu/window/event arguments.
+		unsubscribeAction?.click?.({} as never, {} as never, {});
 		await new Promise((resolve) => {
 			setTimeout(resolve, 0);
 		});
 
-		expect(Steamworks.ugcUnsubscribe).toHaveBeenCalledWith(BigInt(42), expect.any(Function), expect.any(Function));
+		expect(ugcUnsubscribe).toHaveBeenCalledWith(BigInt(42), expect.any(Function), expect.any(Function));
 		expect(send).toHaveBeenCalledWith(ValidChannel.MOD_METADATA_UPDATE, 'workshop:42', {
 			subscribed: false
 		});
@@ -322,7 +341,7 @@ describe('mod handlers', () => {
 			});
 			vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed);
 			vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
-			const send = vi.fn();
+			const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 			const template = createContextMenuTemplate(
 				{
 					uid: 'workshop:125',
@@ -332,9 +351,11 @@ describe('mod handlers', () => {
 					name: 'Test',
 					subscribed: false
 				},
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
 				{ getWebContents: () => ({ send }) as never }
 			);
-			getSubmenuItems(template.find((item) => item.label === 'Steam Subscription'))[0].click?.({} as never, {} as never, {} as never);
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- menu click handler ignores its Electron menu/window/event arguments.
+			getSubmenuItems(template.find((item) => item.label === 'Steam Subscription'))[0].click?.({} as never, {} as never, {});
 			await vi.advanceTimersByTimeAsync(30_000);
 			expect(send).not.toHaveBeenCalled();
 			finish?.(EResult.k_EResultOK);
@@ -353,28 +374,42 @@ describe('mod handlers', () => {
 		let finish: ((result: EResult) => void) | undefined;
 		let finishRefresh: (() => void) | undefined;
 		try {
-			const start = vi.fn((success: (result: EResult) => void) => {
+			const start = vi.fn<(success: (result: EResult) => void) => void>((success) => {
 				finish = success;
 			});
-			const reconcile = vi.fn(
+			const reconcile = vi.fn<() => Promise<void>>(
 				() =>
 					new Promise<void>((resolve) => {
 						finishRefresh = resolve;
 					})
 			);
 			const first = Effect.runPromise(
-				runSteamworksAction(undefined, 'failed', start, { error: vi.fn() }, 'reconcile-test', 30_000, reconcile)
+				runSteamworksAction(
+					undefined,
+					'failed',
+					start,
+					{ error: vi.fn<(...args: unknown[]) => void>() },
+					'reconcile-test',
+					30_000,
+					reconcile
+				)
 			);
 			await vi.advanceTimersByTimeAsync(30_000);
 			expect(await first).toBe(false);
 			finish?.(EResult.k_EResultOK);
 			await vi.advanceTimersByTimeAsync(0);
 			expect(reconcile).toHaveBeenCalledOnce();
-			expect(await Effect.runPromise(runSteamworksAction(undefined, 'failed', start, { error: vi.fn() }, 'reconcile-test'))).toBe(false);
+			expect(
+				await Effect.runPromise(
+					runSteamworksAction(undefined, 'failed', start, { error: vi.fn<(...args: unknown[]) => void>() }, 'reconcile-test')
+				)
+			).toBe(false);
 			expect(start).toHaveBeenCalledTimes(1);
 			finishRefresh?.();
 			await vi.advanceTimersByTimeAsync(0);
-			const next = Effect.runPromise(runSteamworksAction(undefined, 'failed', start, { error: vi.fn() }, 'reconcile-test'));
+			const next = Effect.runPromise(
+				runSteamworksAction(undefined, 'failed', start, { error: vi.fn<(...args: unknown[]) => void>() }, 'reconcile-test')
+			);
 			finish?.(EResult.k_EResultOK);
 			expect(await next).toBe(true);
 		} finally {
@@ -407,7 +442,8 @@ describe('mod handlers', () => {
 				{ getWebContents: () => null }
 			);
 			const action = getSubmenuItems(template.find((item) => item.label === 'Steam Subscription'))[0];
-			action.click?.({} as never, {} as never, {} as never);
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- menu click handler ignores its Electron menu/window/event arguments.
+			action.click?.({} as never, {} as never, {});
 			await vi.advanceTimersByTimeAsync(0);
 			expect(subscribe).not.toHaveBeenCalled();
 		} finally {
@@ -421,10 +457,11 @@ describe('mod handlers', () => {
 		try {
 			let finish!: (result: EResult) => void;
 			const steamworks = {
-				ugcDownloadItem: vi.fn((_id: bigint, success: (result: EResult) => void) => {
+				ugcDownloadItem: vi.fn<(_id: bigint, success: (result: EResult) => void) => void>((_id, success) => {
 					finish = success;
 				})
 			};
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub Steamworks exposes only the ugcDownloadItem/ugcUnsubscribe surface exercised here.
 			const result = createDownloadModHandler(steamworks as never)(undefined, 123n);
 			await vi.advanceTimersByTimeAsync(31_000);
 			finish(EResult.k_EResultOK);
@@ -441,9 +478,9 @@ describe('mod handlers', () => {
 			vi.spyOn(Steamworks, 'ugcDownloadItem').mockImplementation((_id, success) => {
 				finish = success;
 			});
-			vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(0);
+			vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.None);
 			vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
-			const send = vi.fn();
+			const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 			const template = createContextMenuTemplate(
 				{
 					uid: 'workshop:124',
@@ -453,9 +490,11 @@ describe('mod handlers', () => {
 					name: 'Test',
 					needsUpdate: true
 				},
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
 				{ getWebContents: () => ({ send }) as never }
 			);
-			template.find((item) => item.label === 'Update')?.click?.({} as never, {} as never, {} as never);
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- menu click handler ignores its Electron menu/window/event arguments.
+			template.find((item) => item.label === 'Update')?.click?.({} as never, {} as never, {});
 			await vi.advanceTimersByTimeAsync(31_000);
 			finish(EResult.k_EResultOK);
 			await vi.advanceTimersByTimeAsync(0);
@@ -476,14 +515,16 @@ describe('mod handlers', () => {
 	});
 
 	it('rejects mod metadata requests when scanning mods fails', async () => {
-		const scanInventory = vi.fn(() => Effect.fail(new Error('scan failed')));
+		const scanInventory = vi.fn<typeof scanModInventoryProgram>(() => Effect.fail(new Error('scan failed')));
 
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- event stub carries only an empty sender; the handler validates payloads before sender use.
 		await expect(createReadModMetadataHandler(scanInventory)({ sender: {} as never }, 'C:\\mods', [])).rejects.toThrow('scan failed');
 	});
 
 	it('rejects malformed mod metadata payloads before scanning inventory', async () => {
-		const scanInventory = vi.fn();
+		const scanInventory = vi.fn<typeof scanModInventoryProgram>();
 
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- event stub plus malformed mod-list string payload for the rejection test.
 		await expect(createReadModMetadataHandler(scanInventory)({ sender: {} as never }, 'C:\\mods', 'workshop:42' as never)).rejects.toThrow(
 			`Invalid IPC payload for ${ValidChannel.READ_MOD_METADATA}`
 		);
@@ -492,8 +533,9 @@ describe('mod handlers', () => {
 	});
 
 	it('scans mod metadata after validating metadata requests', async () => {
-		const scanInventory = vi.fn(() => Effect.succeed([]));
+		const scanInventory = vi.fn<typeof scanModInventoryProgram>(() => Effect.succeed([]));
 
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- event stub carries only an empty sender; the handler validates payloads before sender use.
 		await createReadModMetadataHandler(scanInventory)({ sender: {} as never }, 'C:\\mods', [
 			'workshop:42',
 			'local:BundleId',
@@ -505,7 +547,7 @@ describe('mod handlers', () => {
 	});
 
 	it('preserves Steam metadata when refreshing workshop state from the context menu', async () => {
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 		const mainWindowProvider = {
 			getWebContents: () => ({ send })
 		};
@@ -535,13 +577,15 @@ describe('mod handlers', () => {
 				installed: true,
 				needsUpdate: true
 			},
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
 			mainWindowProvider as never
 		);
 
 		const updateAction = template.find((item) => item.label === 'Update');
 		expect(updateAction?.click).toBeTypeOf('function');
 
-		updateAction?.click?.({} as never, {} as never, {} as never);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- menu click handler ignores its Electron menu/window/event arguments.
+		updateAction?.click?.({} as never, {} as never, {});
 		await new Promise((resolve) => {
 			setTimeout(resolve, 0);
 		});
@@ -571,7 +615,7 @@ describe('mod handlers', () => {
 	});
 
 	it('publishes the best available workshop metadata when refresh parsing fails', async () => {
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 		const mainWindowProvider = {
 			getWebContents: () => ({ send })
 		};
@@ -602,11 +646,13 @@ describe('mod handlers', () => {
 				installed: true,
 				needsUpdate: true
 			},
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub provider returns only send; a full WebContents cannot be constructed in tests.
 			mainWindowProvider as never
 		);
 
 		const updateAction = template.find((item) => item.label === 'Update');
-		updateAction?.click?.({} as never, {} as never, {} as never);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- menu click handler ignores its Electron menu/window/event arguments.
+		updateAction?.click?.({} as never, {} as never, {});
 		await new Promise((resolve) => {
 			setTimeout(resolve, 0);
 		});

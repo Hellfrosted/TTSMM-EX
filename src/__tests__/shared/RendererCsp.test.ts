@@ -14,19 +14,21 @@ function getDirectiveSources(policy: string, directiveName: string) {
 	return getDirective(policy, directiveName)?.split(/\s+/).slice(1) ?? [];
 }
 
-function expectDirectiveSources(policy: string, directiveName: string, sources: string[]) {
-	expect(Array.from(getDirectiveSources(policy, directiveName)).sort()).toEqual(Array.from(sources).sort());
+function sortedDirectiveSources(policy: string, directiveName: string) {
+	return getDirectiveSources(policy, directiveName).toSorted();
 }
 
 describe('renderer CSP', () => {
 	it('builds a production policy without inline scripts while preserving required app resources', () => {
-		const policy = createRendererContentSecurityPolicy({ isDevelopment: false });
+		const policy = createRendererContentSecurityPolicy({
+			isDevelopment: false
+		});
 
-		expectDirectiveSources(policy, 'script-src', ["'self'", 'file:']);
-		expectDirectiveSources(policy, 'img-src', ["'self'", 'data:', 'blob:', 'image:', 'https:']);
-		expectDirectiveSources(policy, 'connect-src', ["'self'", 'https:']);
-		expectDirectiveSources(policy, 'style-src', ["'self'", 'file:', "'unsafe-inline'"]);
-		expectDirectiveSources(policy, 'object-src', ["'none'"]);
+		expect(sortedDirectiveSources(policy, 'script-src')).toEqual(["'self'", 'file:'].toSorted());
+		expect(sortedDirectiveSources(policy, 'img-src')).toEqual(["'self'", 'data:', 'blob:', 'image:', 'https:'].toSorted());
+		expect(sortedDirectiveSources(policy, 'connect-src')).toEqual(["'self'", 'https:'].toSorted());
+		expect(sortedDirectiveSources(policy, 'style-src')).toEqual(["'self'", 'file:', "'unsafe-inline'"].toSorted());
+		expect(sortedDirectiveSources(policy, 'object-src')).toEqual(["'none'"].toSorted());
 	});
 
 	it('keeps development permissions for Vite and local assets', () => {
@@ -45,7 +47,9 @@ describe('renderer CSP', () => {
 
 	it('injects the production policy into renderer HTML', () => {
 		const rendererHtml = fs.readFileSync(path.resolve(__dirname, '../../renderer/index.html'), 'utf8');
-		const html = applyRendererContentSecurityPolicy(rendererHtml, { isDevelopment: false });
+		const html = applyRendererContentSecurityPolicy(rendererHtml, {
+			isDevelopment: false
+		});
 
 		expect(html).toContain('Content-Security-Policy');
 		expect(html).toContain("script-src 'self' file:");
