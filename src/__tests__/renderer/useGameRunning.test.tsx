@@ -1,14 +1,26 @@
 import { act, renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readGameRunningCache, setGameRunningCacheData } from '../../renderer/game-status-cache';
-import { useGameRunning } from '../../renderer/hooks/collections/useGameRunning';
 import { createTestWrapper } from './test-utils';
 
+type GameStatusCacheModule = typeof import('../../renderer/game-status-cache');
+type UseGameRunningModule = typeof import('../../renderer/hooks/collections/useGameRunning');
+
+// Fresh module graph per test: the game-status cache ref starts empty without
+// a test-only setter on the prod module.
+let readGameRunningCache!: GameStatusCacheModule['readGameRunningCache'];
+let useGameRunning!: UseGameRunningModule['useGameRunning'];
+
 describe('useGameRunning', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		setGameRunningCacheData(undefined);
+		vi.resetModules();
+		const [gameStatusModule, hookModule] = await Promise.all([
+			import('../../renderer/game-status-cache'),
+			import('../../renderer/hooks/collections/useGameRunning')
+		]);
+		readGameRunningCache = gameStatusModule.readGameRunningCache;
+		useGameRunning = hookModule.useGameRunning;
 		vi.useFakeTimers();
 	});
 

@@ -7,8 +7,6 @@ type AppModule = typeof import('../renderer/App');
 type AppRoutesModule = typeof import('../renderer/routes');
 type AppStateModule = typeof import('../renderer/state/app-state');
 type ConstantsModule = typeof import('../renderer/Constants');
-type ConfigCacheModule = typeof import('../renderer/config-cache');
-type ModMetadataCacheModule = typeof import('../renderer/mod-metadata-cache');
 
 // Fresh module graph per test (see beforeEach): every App-surface binding used
 // below comes from the same dynamically imported graph so the app-state store
@@ -20,8 +18,6 @@ let AppRoutes!: AppRoutesModule['AppRoutes'];
 let AppStateProvider!: AppStateModule['AppStateProvider'];
 let useAppStateSelector!: AppStateModule['useAppStateSelector'];
 let DEFAULT_CONFIG!: ConstantsModule['DEFAULT_CONFIG'];
-let setConfigCacheData!: ConfigCacheModule['setConfigCacheData'];
-let setModMetadataCacheData!: ModMetadataCacheModule['setModMetadataCacheData'];
 
 const STARTUP_ROUTE_TIMEOUT_MS = 25000;
 const STARTUP_ROUTE_TEST_TIMEOUT_MS = 30000;
@@ -85,13 +81,11 @@ async function expectStartupCollectionWorkspaceReady() {
 
 beforeEach(async () => {
 	vi.resetModules();
-	const [appModule, routesModule, appStateModule, constantsModule, configCacheModule, modMetadataCacheModule] = await Promise.all([
+	const [appModule, routesModule, appStateModule, constantsModule] = await Promise.all([
 		import('../renderer/App'),
 		import('../renderer/routes'),
 		import('../renderer/state/app-state'),
-		import('../renderer/Constants'),
-		import('../renderer/config-cache'),
-		import('../renderer/mod-metadata-cache')
+		import('../renderer/Constants')
 	]);
 
 	App = appModule.default;
@@ -101,14 +95,10 @@ beforeEach(async () => {
 	AppStateProvider = appStateModule.AppStateProvider;
 	useAppStateSelector = appStateModule.useAppStateSelector;
 	DEFAULT_CONFIG = constantsModule.DEFAULT_CONFIG;
-	setConfigCacheData = configCacheModule.setConfigCacheData;
-	setModMetadataCacheData = modMetadataCacheModule.setModMetadataCacheData;
 });
 
 afterEach(() => {
 	cleanup();
-	setConfigCacheData(undefined);
-	setModMetadataCacheData(new Map());
 });
 
 describe('App', () => {

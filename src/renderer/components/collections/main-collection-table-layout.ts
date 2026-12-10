@@ -122,10 +122,6 @@ export function cacheColumnMeasurements(cacheKey: string, widths: Record<string,
 	}
 }
 
-export function resetColumnMeasurementCache() {
-	columnMeasurementCache.clear();
-}
-
 function parsePixelValue(value: string | null | undefined) {
 	const parsed = Number.parseFloat(value || '');
 	return Number.isFinite(parsed) ? parsed : 0;

@@ -1,19 +1,36 @@
 import { screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type AppState, SessionMods } from '../../model';
+import type { AppState } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
-import ModLoadingComponent from '../../renderer/components/loading/ModLoading';
-import { setModMetadataCacheData } from '../../renderer/mod-metadata-cache';
-import { createAppState, renderWithTestProviders } from './test-utils';
+
+type ModLoadingModule = typeof import('../../renderer/components/loading/ModLoading');
+type ModelModule = typeof import('../../model');
+type TestUtilsModule = typeof import('./test-utils');
+
+// Fresh module graph per test so the mod-metadata cache (a module-level ref
+// inside the component's graph) starts empty without a test-only setter.
+let ModLoadingComponent!: ModLoadingModule['default'];
+let SessionMods!: ModelModule['SessionMods'];
+let createAppState!: TestUtilsModule['createAppState'];
+let renderWithTestProviders!: TestUtilsModule['renderWithTestProviders'];
 
 function renderModLoading(appState: ReturnType<typeof createAppState>, modLoadCompleteCallback: () => void) {
 	return renderWithTestProviders(<ModLoadingComponent appState={appState} modLoadCompleteCallback={modLoadCompleteCallback} />);
 }
 
 describe('ModLoading', () => {
-	beforeEach(() => {
-		setModMetadataCacheData(new Map());
+	beforeEach(async () => {
+		vi.resetModules();
+		const [componentModule, modelModule, testUtilsModule] = await Promise.all([
+			import('../../renderer/components/loading/ModLoading'),
+			import('../../model'),
+			import('./test-utils')
+		]);
+		ModLoadingComponent = componentModule.default;
+		SessionMods = modelModule.SessionMods;
+		createAppState = testUtilsModule.createAppState;
+		renderWithTestProviders = testUtilsModule.renderWithTestProviders;
 	});
 
 	it('keeps the route in loading state and surfaces the scan error when metadata loading fails', async () => {
