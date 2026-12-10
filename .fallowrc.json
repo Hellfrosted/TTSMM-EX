@@ -7,6 +7,7 @@
 		"scripts/collection-row-filter-workload.mts",
 		"scripts/collection-sort-workload.mts",
 		"scripts/dependency-graph-workload.mts",
+		"scripts/validation-workload.mts",
 		"scripts/electron-rebuild.ts",
 		"scripts/fast-anything-hooks.mjs",
 		"scripts/fast-anything-register.mjs",
