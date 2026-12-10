@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { getDefaultAppDataDir, resolveUserDataPath } from '../src/main/user-data';
 import { ValidChannel } from '../src/shared/ipc';
 import { isExecutedDirectly } from './lib/is-main';
 import { repoRoot } from './lib/paths';
@@ -232,23 +232,11 @@ function parseBlockLookupCommand(args: readonly string[]): ParseBlockLookupComma
 	return 'error' in parsed ? blockLookupParseFailure(parsed.error) : buildBlockLookupCommand(subcommand, parsed.state);
 }
 
-// Electron's conventional appData directory per platform, used only as the
-// stub getPath('appData') input to resolveUserDataPath off-electron.
-function getDefaultAppDataDir(): string {
-	const appDataDirByPlatform: Record<string, () => string> = {
-		darwin: () => path.join(os.homedir(), 'Library', 'Application Support'),
-		win32: () => process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
-	};
-	const fallbackAppDataDir = () => process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-	return (appDataDirByPlatform[process.platform] ?? fallbackAppDataDir)();
-}
-
 async function resolveBlockLookupUserDataDir(userDataDirFlag?: string): Promise<string> {
 	if (userDataDirFlag) {
 		return path.resolve(userDataDirFlag);
 	}
 
-	const { resolveUserDataPath } = await import('../src/main/user-data');
 	return resolveUserDataPath({ getPath: () => getDefaultAppDataDir() }, process.env);
 }
 

@@ -1,13 +1,16 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Effect, Layer } from 'effect';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeReadModMetadataRequest } from '../../main/ipc/mod-metadata-request';
 import { parseReadModMetadataPayload } from '../../main/ipc/mod-validation';
-import { createWorkshopPotentialMod, getRawWorkshopDetailsForList, populateWorkshopModMetadata } from '../../main/mod-workshop-metadata';
-import { SteamPersonaCache } from '../../main/steam-persona-cache';
+import { getRawWorkshopDetailsForList } from '../../main/mod-workshop-metadata';
 import Steamworks, { type SteamUGCDetails, UGCItemState } from '../../main/steamworks';
 import { WorkshopMetadataLookupFailure } from '../../main/workshop-errors';
 import workshopSnapshotData from '../../main/workshop-snapshot.json';
 import { ValidChannel } from '../../shared/ipc';
+import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -33,6 +36,7 @@ describe('mod metadata request normalization', () => {
 	});
 
 	it('times out a workshop details lookup whose callbacks never fire', async () => {
+		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, fs.mkdtempSync(path.join(os.tmpdir(), 'ttsmm-workshop-cache-')));
 		vi.useFakeTimers();
 		vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation(() => undefined);
 		try {
@@ -45,6 +49,7 @@ describe('mod metadata request normalization', () => {
 			await vi.advanceTimersByTimeAsync(120_000);
 			await assertion;
 		} finally {
+			vi.unstubAllEnvs();
 			vi.useRealTimers();
 		}
 	});
@@ -63,11 +68,57 @@ describe('mod metadata request normalization', () => {
 });
 
 describe('bundled workshop snapshot', () => {
+	type ModWorkshopMetadataModule = typeof import('../../main/mod-workshop-metadata');
+	type SteamworksModule = typeof import('../../main/steamworks');
+	type SteamPersonaCacheModule = typeof import('../../main/steam-persona-cache');
+
+	// Fresh module graph + temp user-data dir per test: the persistent
+	// workshop metadata cache (module-level, file-backed) starts empty and
+	// never touches the real user cache.
+	let getRawWorkshopDetailsForList!: ModWorkshopMetadataModule['getRawWorkshopDetailsForList'];
+	let populateWorkshopModMetadata!: ModWorkshopMetadataModule['populateWorkshopModMetadata'];
+	let createWorkshopPotentialMod!: ModWorkshopMetadataModule['createWorkshopPotentialMod'];
+	let FreshSteamworks!: SteamworksModule['default'];
+	let FreshSteamPersonaCache!: SteamPersonaCacheModule['SteamPersonaCache'];
+	let workshopCacheDir = '';
+
 	const snapshotEntry = workshopSnapshotData.items[0]!;
 	const snapshotWorkshopId = BigInt(snapshotEntry.workshopID);
+	const snapshotGeneratedAtSec = Math.floor(Date.parse(workshopSnapshotData.generatedAt) / 1000);
+
+	beforeEach(async () => {
+		workshopCacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ttsmm-workshop-cache-'));
+		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, workshopCacheDir);
+		vi.resetModules();
+		const [metadataModule, steamworksModule, personaModule] = await Promise.all([
+			import('../../main/mod-workshop-metadata'),
+			import('../../main/steamworks'),
+			import('../../main/steam-persona-cache')
+		]);
+		getRawWorkshopDetailsForList = metadataModule.getRawWorkshopDetailsForList;
+		populateWorkshopModMetadata = metadataModule.populateWorkshopModMetadata;
+		createWorkshopPotentialMod = metadataModule.createWorkshopPotentialMod;
+		FreshSteamworks = steamworksModule.default;
+		FreshSteamPersonaCache = personaModule.SteamPersonaCache;
+	});
+
+	afterEach(async () => {
+		vi.unstubAllEnvs();
+		await fs.promises.rm(workshopCacheDir, { recursive: true, force: true });
+	});
+
+	function stubFreshLocalState() {
+		vi.spyOn(FreshSteamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
+		vi.spyOn(FreshSteamworks, 'ugcGetItemInstallInfo').mockReturnValue({
+			folder: 'C:\\mods',
+			sizeOnDisk: '0',
+			timestamp: snapshotGeneratedAtSec
+		});
+	}
 
 	it('serves snapshot details without calling Steamworks', async () => {
-		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation(() => undefined);
+		stubFreshLocalState();
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation(() => undefined);
 
 		const details = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
 
@@ -79,8 +130,9 @@ describe('bundled workshop snapshot', () => {
 	});
 
 	it('fetches only workshop ids missing from the bundled snapshot', async () => {
-		const fetchedDetail = { publishedFileId: 42n, result: 1, title: 'Fetched' } as unknown as SteamUGCDetails;
-		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+		stubFreshLocalState();
+		const fetchedDetail = { publishedFileId: 42n, result: 1, steamIDOwner: '123', title: 'Fetched' } as unknown as SteamUGCDetails;
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
 			success([fetchedDetail]);
 		});
 
@@ -91,10 +143,11 @@ describe('bundled workshop snapshot', () => {
 	});
 
 	it('uses the snapshot author name without resolving the persona', async () => {
+		stubFreshLocalState();
 		const namedEntry = workshopSnapshotData.items.find((item) => item.authorName)!;
 		const details = await Effect.runPromise(getRawWorkshopDetailsForList([BigInt(namedEntry.workshopID)]));
 		const mod = createWorkshopPotentialMod(BigInt(namedEntry.workshopID));
-		const failingPersonaCache = Layer.succeed(SteamPersonaCache)({
+		const failingPersonaCache = Layer.succeed(FreshSteamPersonaCache)({
 			resolve: () => Effect.die(new Error('persona resolve must not be called for snapshot authors'))
 		});
 
@@ -105,10 +158,15 @@ describe('bundled workshop snapshot', () => {
 	});
 
 	it('refetches snapshot entries the local Steam client marks as needing update', async () => {
-		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.NeedsUpdate);
-		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
-		const fetchedDetail = { publishedFileId: snapshotWorkshopId, result: 1, title: 'Fresh' } as unknown as SteamUGCDetails;
-		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+		vi.spyOn(FreshSteamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.NeedsUpdate);
+		vi.spyOn(FreshSteamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
+		const fetchedDetail = {
+			publishedFileId: snapshotWorkshopId,
+			result: 1,
+			steamIDOwner: '123',
+			title: 'Fresh'
+		} as unknown as SteamUGCDetails;
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
 			success([fetchedDetail]);
 		});
 
@@ -118,36 +176,36 @@ describe('bundled workshop snapshot', () => {
 		expect(details[0]?.title).toBe('Fresh');
 	});
 
-	it('refetches snapshot entries whose installed copy is newer than the snapshot', async () => {
-		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
-		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
+	it('refetches snapshot entries downloaded after the snapshot was generated', async () => {
+		vi.spyOn(FreshSteamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
+		vi.spyOn(FreshSteamworks, 'ugcGetItemInstallInfo').mockReturnValue({
 			folder: 'C:\\mods',
 			sizeOnDisk: '0',
-			timestamp: snapshotEntry.timeUpdated + 1
+			timestamp: snapshotGeneratedAtSec + 1
 		});
-		const fetchedDetail = { publishedFileId: snapshotWorkshopId, result: 1, title: 'Fresh' } as unknown as SteamUGCDetails;
-		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+		const fetchedDetail = {
+			publishedFileId: snapshotWorkshopId,
+			result: 1,
+			steamIDOwner: '123',
+			title: 'Fresh'
+		} as unknown as SteamUGCDetails;
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
 			success([fetchedDetail]);
 		});
 
-		const details = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
-
+		const firstDetails = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
+		expect(firstDetails[0]?.title).toBe('Fresh');
 		expect(getUGCDetails).toHaveBeenCalledTimes(1);
-		expect(details[0]?.title).toBe('Fresh');
-	});
 
-	it('serves snapshot entries whose installed copy is not newer than the snapshot', async () => {
-		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
-		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
-			folder: 'C:\\mods',
-			sizeOnDisk: '0',
-			timestamp: snapshotEntry.timeUpdated
-		});
-		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation(() => undefined);
+		// The refetched entry is persisted locally, so the next lookup in this
+		// session serves it from cache even though the install-time signal
+		// still says "downloaded after generation".
+		const secondDetails = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
+		expect(secondDetails[0]?.title).toBe('Fresh');
+		expect(getUGCDetails).toHaveBeenCalledTimes(1);
 
-		const details = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
-
-		expect(getUGCDetails).not.toHaveBeenCalled();
-		expect(details[0]?.title).toBe(snapshotEntry.title);
+		const cacheRaw = await fs.promises.readFile(path.join(workshopCacheDir, 'workshop-metadata-cache.json'), 'utf8');
+		const cacheEntries = (JSON.parse(cacheRaw) as { entries: Array<{ workshopID: string }> }).entries;
+		expect(cacheEntries.map((entry) => entry.workshopID)).toContain(snapshotEntry.workshopID);
 	});
 });

@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { it } from '@effect/vitest';
 import { Duration, Effect } from 'effect';
-import { afterEach, describe, expect, vi, it as vitestIt } from 'vitest';
+import { afterEach, beforeEach, describe, expect, vi, it as vitestIt } from 'vitest';
 import { ModInventoryProgress } from '../../main/mod-inventory-progress';
 import { buildWorkshopModBatch, scanWorkshopInventory } from '../../main/mod-workshop-inventory';
 import Steamworks from '../../main/steamworks';
@@ -14,10 +17,20 @@ import {
 	type WorkshopInventoryProgressEffect
 } from '../../main/workshop-inventory-expansion';
 import { ModType } from '../../model';
+import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
 import { createWorkshopDetails } from './test-utils';
 
 describe('WorkshopInventoryExpansion', () => {
+	let workshopCacheDir = '';
+
+	beforeEach(() => {
+		workshopCacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttsmm-workshop-cache-'));
+		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, workshopCacheDir);
+	});
+
 	afterEach(() => {
+		vi.unstubAllEnvs();
+		fs.rmSync(workshopCacheDir, { recursive: true, force: true });
 		vi.restoreAllMocks();
 	});
 
