@@ -32,11 +32,11 @@ export const readConfigFileEffect = Effect.fnUntraced(function* (
 			if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
 				throw new Error('Config file must contain an object');
 			}
-			const appConfig = normalizeAppConfig(payload as Record<string, unknown>, process.platform);
+			const appConfig = normalizeAppConfig(payload, process.platform);
 			if (appConfig.logLevel) {
 				applyLogLevel(appConfig.logLevel, isDevelopment);
 			}
-			return appConfig as AppConfig;
+			return appConfig;
 		}),
 		Effect.mapError((error) => {
 			log.error(`Failed to read config file at ${filepath}`);
@@ -51,7 +51,7 @@ export function readConfigFile(filepath: string, isDevelopment: boolean): AppCon
 }
 
 function serializeConfig(config: AppConfig): AppConfig {
-	return normalizeAppConfig(config, process.platform) as AppConfig;
+	return normalizeAppConfig(config, process.platform);
 }
 
 function createSerializedConfigPayload(normalizedConfig: AppConfig): Record<string, unknown> {

@@ -86,7 +86,7 @@ function registerMenuUpdateListeners() {
 
 export function checkForStartupUpdates() {
 	registerMenuUpdateListeners();
-	void autoUpdater.checkForUpdates().catch(log.error);
+	void autoUpdater.checkForUpdates().catch((error) => log.error(error));
 }
 
 export function checkForMenuUpdates(menuItem: MenuItem) {

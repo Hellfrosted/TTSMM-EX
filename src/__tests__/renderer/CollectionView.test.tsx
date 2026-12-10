@@ -29,7 +29,10 @@ describe('CollectionView', () => {
 		}
 
 		expect(contentStage).not.toBeNull();
-		expect(window.getComputedStyle(contentStage as HTMLElement).pointerEvents).toBe('auto');
+		if (!contentStage) {
+			throw new Error('Collection content stage not found');
+		}
+		expect(window.getComputedStyle(contentStage).pointerEvents).toBe('auto');
 	});
 
 	it('blocks launch while mods are still loading', async () => {

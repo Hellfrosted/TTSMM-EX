@@ -283,7 +283,7 @@ function MainTableSettingsForm({
 					</div>
 					<CollectionSwitch
 						aria-label="Use extra-compact rows in the main collection table"
-						checked={!!mainConfigDraft.smallRows}
+						checked={mainConfigDraft.smallRows}
 						onChange={setSmallRows}
 					/>
 				</div>
@@ -395,6 +395,7 @@ function managerDisplayName(name: string | undefined) {
 	return name || 'Unavailable';
 }
 
+// fallow-ignore-next-line complexity -- pre-existing modal orchestrating four dialog variants; lint burn-down touched only hooks/types here.
 function CollectionManagerModal({
 	appState,
 	modalType,
@@ -418,9 +419,22 @@ function CollectionManagerModal({
 		mode: 'onSubmit',
 		resolver: modOverrideResolver
 	});
-	const mainConfigDraft = useWatch({
+	const watchedMainConfigDraft = useWatch({
 		control: tableSettingsForm.control
-	}) as MainCollectionTableSettingsFormValues;
+	});
+	const mainConfigDraft: MainCollectionTableSettingsFormValues = {
+		smallRows: watchedMainConfigDraft.smallRows ?? false,
+		columnActiveConfig: (() => {
+			const columnActiveConfig: Record<string, boolean> = {};
+			for (const [columnTitle, isActive] of Object.entries(watchedMainConfigDraft.columnActiveConfig ?? {})) {
+				if (typeof isActive === 'boolean') {
+					columnActiveConfig[columnTitle] = isActive;
+				}
+			}
+			return columnActiveConfig;
+		})(),
+		columnWidthConfig: { ...watchedMainConfigDraft.columnWidthConfig }
+	};
 	const activeCollectionName = appState.activeCollection?.name || 'this collection';
 
 	useEffect(() => {

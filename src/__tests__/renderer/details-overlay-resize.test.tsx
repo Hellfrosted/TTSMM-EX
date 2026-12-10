@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { HalfDetailsLayout } from '../../renderer/views/collection-details-layout';
 import { DetailsOverlayResizeHandle } from '../../renderer/views/CollectionView';
 
 afterEach(() => {
@@ -10,8 +11,8 @@ afterEach(() => {
 describe('details overlay resize', () => {
 	it('does not persist a pending keyboard resize after reset', async () => {
 		vi.useFakeTimers();
-		const onReset = vi.fn();
-		const onResizeEnd = vi.fn();
+		const onReset = vi.fn<(layout: HalfDetailsLayout) => void>();
+		const onResizeEnd = vi.fn<(layout: HalfDetailsLayout, size: number) => void>();
 		render(
 			<DetailsOverlayResizeHandle
 				layout="side"
@@ -19,7 +20,7 @@ describe('details overlay resize', () => {
 				maxSize={600}
 				size={300}
 				onReset={onReset}
-				onResize={vi.fn()}
+				onResize={vi.fn<(layout: HalfDetailsLayout, size: number) => void>()}
 				onResizeEnd={onResizeEnd}
 			/>
 		);
@@ -33,15 +34,15 @@ describe('details overlay resize', () => {
 
 	it('does not persist an earlier keyboard resize after mouse resizing', async () => {
 		vi.useFakeTimers();
-		const onResizeEnd = vi.fn();
+		const onResizeEnd = vi.fn<(layout: HalfDetailsLayout, size: number) => void>();
 		render(
 			<DetailsOverlayResizeHandle
 				layout="side"
 				minSize={100}
 				maxSize={600}
 				size={300}
-				onReset={vi.fn()}
-				onResize={vi.fn()}
+				onReset={vi.fn<(layout: HalfDetailsLayout) => void>()}
+				onResize={vi.fn<(layout: HalfDetailsLayout, size: number) => void>()}
 				onResizeEnd={onResizeEnd}
 			/>
 		);

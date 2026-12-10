@@ -6,15 +6,18 @@ import { ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels } from 'sha
 import { isUiSmokeRunRequest } from 'shared/ui-smoke';
 
 const invoke = <TResult>(channel: ValidChannel, ...args: unknown[]): Promise<TResult> => {
-	return ipcRenderer.invoke(channel, ...args) as Promise<TResult>;
+	return ipcRenderer.invoke(channel, ...args);
 };
 
 const send = (channel: ValidChannel, ...args: unknown[]) => {
 	ipcRenderer.send(channel, ...args);
 };
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- TArgs is inferred from the callback argument at each call site; it appears once in the signature by design.
 const subscribe = <TArgs extends unknown[]>(channel: ValidChannel, callback: (...args: TArgs) => void) => {
-	const listener = (_event: unknown, ...args: unknown[]) => callback(...(args as TArgs));
+	const listener = (_event: unknown, ...args: unknown[]) =>
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Electron IPC delivers untyped args; the channel comes from the typed subscription contract, so forwarding them as TArgs is safe.
+		callback(...(args as TArgs));
 	ipcRenderer.on(channel, listener);
 	return () => {
 		ipcRenderer.removeListener(channel, listener);
@@ -24,6 +27,7 @@ const subscribe = <TArgs extends unknown[]>(channel: ValidChannel, callback: (..
 type IpcInvokeApi = Pick<ElectronApi, keyof typeof ipcInvokeChannels>;
 
 function createInvokeApi(): IpcInvokeApi {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- entries are built from the ipcInvokeChannels contract map; each method forwards to invoke() typed by that contract.
 	return Object.fromEntries(
 		Object.entries(ipcInvokeChannels).map(([method, channel]) => [method, (...args: unknown[]) => invoke(channel, ...args)])
 	) as IpcInvokeApi;

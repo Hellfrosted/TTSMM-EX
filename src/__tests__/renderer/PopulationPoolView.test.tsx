@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { AppConfig } from '../../model';
 import { PopulationPoolView } from '../../renderer/views/PopulationPoolView';
 import { createTestConfig } from './test-utils';
 
@@ -17,7 +18,7 @@ describe('PopulationPoolView', () => {
 	it('serializes rapid settings changes without losing earlier changes', async () => {
 		let finishFirst!: (value: ReturnType<typeof createTestConfig>) => void;
 		const update = vi
-			.fn()
+			.fn<typeof window.electron.updateConfig>()
 			.mockImplementationOnce(
 				() =>
 					new Promise((resolve) => {
@@ -27,13 +28,13 @@ describe('PopulationPoolView', () => {
 			.mockImplementation(async (value) => value);
 		window.electron.updateConfig = update;
 		const config = createTestConfig();
-		render(<PopulationPoolView appState={{ config, updateState: vi.fn() }} />);
+		render(<PopulationPoolView appState={{ config, updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>() }} />);
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Name' }));
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
 		await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
 		await act(async () => finishFirst(update.mock.calls[0][0]));
 		await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-		expect(update.mock.calls[1][0].viewConfigs.populationPool.columnActiveConfig).toMatchObject({
+		expect(update.mock.calls[1]?.[0].viewConfigs.populationPool?.columnActiveConfig).toMatchObject({
 			name: false,
 			source: false
 		});
@@ -41,7 +42,7 @@ describe('PopulationPoolView', () => {
 	it('does not carry a failed setting into a queued write', async () => {
 		let failFirst!: (value: null) => void;
 		const update = vi
-			.fn()
+			.fn<typeof window.electron.updateConfig>()
 			.mockImplementationOnce(
 				() =>
 					new Promise((resolve) => {
@@ -50,17 +51,17 @@ describe('PopulationPoolView', () => {
 			)
 			.mockImplementation(async (value) => value);
 		window.electron.updateConfig = update;
-		const updateState = vi.fn();
+		const updateState = vi.fn<(state: Partial<{ config: AppConfig }>) => void>();
 		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState }} />);
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Name' }));
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
 		await waitFor(() => expect(failFirst).toBeDefined());
 		await act(async () => failFirst(null));
 		await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-		expect(update.mock.calls[1][0].viewConfigs.populationPool.columnActiveConfig).toEqual({
+		expect(update.mock.calls[1]?.[0].viewConfigs.populationPool?.columnActiveConfig).toEqual({
 			source: false
 		});
-		await waitFor(() => expect(updateState).toHaveBeenLastCalledWith(expect.objectContaining({ config: update.mock.calls[1][0] })));
+		await waitFor(() => expect(updateState).toHaveBeenLastCalledWith(expect.objectContaining({ config: update.mock.calls[1]?.[0] })));
 	});
 	it('ignores an older scan that resolves after a newer one', async () => {
 		const row = {
@@ -78,7 +79,7 @@ describe('PopulationPoolView', () => {
 		};
 		let finishOld!: (result: { rows: (typeof row)[]; pathStatuses: []; warnings: [] }) => void;
 		window.electron.scanPopulationPool = vi
-			.fn()
+			.fn<typeof window.electron.scanPopulationPool>()
 			.mockImplementationOnce(
 				() =>
 					new Promise((resolve) => {
@@ -86,9 +87,23 @@ describe('PopulationPoolView', () => {
 					})
 			)
 			.mockResolvedValueOnce({ rows: [{ ...row, name: 'New' }], pathStatuses: [], warnings: [] });
-		const view = render(<PopulationPoolView appState={{ config: createTestConfig({ localDir: 'first' }), updateState: vi.fn() }} />);
+		const view = render(
+			<PopulationPoolView
+				appState={{
+					config: createTestConfig({ localDir: 'first' }),
+					updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>()
+				}}
+			/>
+		);
 		await waitFor(() => expect(finishOld).toBeDefined());
-		view.rerender(<PopulationPoolView appState={{ config: createTestConfig({ localDir: 'second' }), updateState: vi.fn() }} />);
+		view.rerender(
+			<PopulationPoolView
+				appState={{
+					config: createTestConfig({ localDir: 'second' }),
+					updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>()
+				}}
+			/>
+		);
 		await screen.findByRole('heading', { name: 'New' });
 		await act(async () => {
 			finishOld({ rows: [row], pathStatuses: [], warnings: [] });
@@ -96,7 +111,7 @@ describe('PopulationPoolView', () => {
 		expect(screen.getByRole('heading', { name: 'New' })).toBeInTheDocument();
 	});
 	it('shows an error when a population operation fails', async () => {
-		window.electron.scanPopulationPool = vi.fn().mockResolvedValue({
+		window.electron.scanPopulationPool = vi.fn<typeof window.electron.scanPopulationPool>().mockResolvedValue({
 			rows: [
 				{
 					id: 'one',
@@ -115,14 +130,20 @@ describe('PopulationPoolView', () => {
 			pathStatuses: [],
 			warnings: []
 		});
-		window.electron.disablePopulationEntry = vi.fn().mockRejectedValueOnce(new Error('Write failed'));
-		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState: vi.fn() }} />);
+		window.electron.disablePopulationEntry = vi
+			.fn<typeof window.electron.disablePopulationEntry>()
+			.mockRejectedValueOnce(new Error('Write failed'));
+		render(
+			<PopulationPoolView
+				appState={{ config: createTestConfig(), updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>() }}
+			/>
+		);
 		await screen.findByRole('heading', { name: 'Scout' });
 		fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
 		expect(await screen.findByText('Write failed')).toBeInTheDocument();
 	});
 	it('clears the inspector when filtering hides the selected row', async () => {
-		window.electron.scanPopulationPool = vi.fn().mockResolvedValue({
+		window.electron.scanPopulationPool = vi.fn<typeof window.electron.scanPopulationPool>().mockResolvedValue({
 			rows: [
 				{
 					id: 'one',
@@ -132,13 +153,20 @@ describe('PopulationPoolView', () => {
 					status: 'Available',
 					compatibility: 'compatible',
 					compatibilityLabel: 'Compatible',
-					canDisable: true
+					canDisable: true,
+					canStableAdd: false,
+					canRestore: false,
+					canRequestWorkshopAdd: false
 				}
 			],
 			pathStatuses: [],
 			warnings: []
 		});
-		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState: vi.fn() }} />);
+		render(
+			<PopulationPoolView
+				appState={{ config: createTestConfig(), updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>() }}
+			/>
+		);
 		await screen.findByRole('heading', { name: 'Scout' });
 		fireEvent.change(screen.getByRole('searchbox', { name: /search/i }), {
 			target: { value: 'no match' }
@@ -159,12 +187,16 @@ describe('PopulationPoolView', () => {
 			canRestore: false,
 			canRequestWorkshopAdd: false
 		};
-		window.electron.scanPopulationPool = vi.fn().mockResolvedValue({
+		window.electron.scanPopulationPool = vi.fn<typeof window.electron.scanPopulationPool>().mockResolvedValue({
 			rows: [row, { ...row, id: 'two', name: 'Tank' }],
 			pathStatuses: [],
 			warnings: []
 		});
-		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState: vi.fn() }} />);
+		render(
+			<PopulationPoolView
+				appState={{ config: createTestConfig(), updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>() }}
+			/>
+		);
 		const tank = await screen.findByRole('row', { name: /Tank/ });
 		fireEvent.keyDown(tank, { key: 'Enter' });
 		expect(tank).toHaveAttribute('aria-selected', 'true');
@@ -177,7 +209,7 @@ describe('PopulationPoolView', () => {
 		const config = createTestConfig({
 			viewConfigs: { populationPool: { columnWidthConfig: { name: 280, path: 400 } } }
 		});
-		render(<PopulationPoolView appState={{ config, updateState: vi.fn() }} />);
+		render(<PopulationPoolView appState={{ config, updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>() }} />);
 		fireEvent.change(screen.getByRole('spinbutton', { name: 'Saved width for Name column' }), {
 			target: { value: '' }
 		});
@@ -192,7 +224,11 @@ describe('PopulationPoolView', () => {
 	});
 
 	it('keeps column controls independent of the visibility label', async () => {
-		render(<PopulationPoolView appState={{ config: createTestConfig(), updateState: vi.fn() }} />);
+		render(
+			<PopulationPoolView
+				appState={{ config: createTestConfig(), updateState: vi.fn<(state: Partial<{ config: AppConfig }>) => void>() }}
+			/>
+		);
 		const visibility = screen.getByRole('checkbox', { name: 'Name' });
 		const width = screen.getByRole('spinbutton', { name: 'Saved width for Name column' });
 		expect(visibility).toBeChecked();

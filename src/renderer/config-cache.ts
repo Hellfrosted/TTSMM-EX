@@ -23,6 +23,7 @@ export async function readConfigCache(): Promise<AppConfig | null> {
 		const cachedConfig = configCacheRef.value;
 		if (cachedConfig !== undefined) return cachedConfig;
 		const generation = configCacheGeneration;
+		// oxlint-disable-next-line no-await-in-loop -- retry loop must re-check the cache generation after each read; parallelizing would race cache writers.
 		const config = await runRenderer(readConfigEffect());
 		if (generation === configCacheGeneration) {
 			configCacheRef.set(config);

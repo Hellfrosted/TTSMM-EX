@@ -20,7 +20,7 @@ const techPayload = {
 };
 
 function response(payload: unknown, ok = true) {
-	return { ok, status: ok ? 200 : 503, json: async () => payload } as unknown as Response;
+	return new Response(JSON.stringify(payload), { status: ok ? 200 : 503 });
 }
 
 function optionsWith(fetchImpl: typeof fetch, overrides: Record<string, unknown> = {}) {
@@ -34,7 +34,7 @@ function optionsWith(fetchImpl: typeof fetch, overrides: Record<string, unknown>
 
 describe('getPublicSubscribedTechsProgram', () => {
 	it('returns public tech details', async () => {
-		const fetchImpl = vi.fn(async () => response(techPayload));
+		const fetchImpl = vi.fn<typeof fetch>(async () => response(techPayload));
 		const warnings: string[] = [];
 
 		const details = await Effect.runPromise(getPublicSubscribedTechsProgram(warnings, optionsWith(fetchImpl)));
@@ -67,7 +67,7 @@ describe('getPublicSubscribedTechsProgram', () => {
 	});
 
 	it('does not retry a malformed response', async () => {
-		const fetchImpl = vi.fn(async () => response({}));
+		const fetchImpl = vi.fn<typeof fetch>(async () => response({}));
 
 		await expect(Effect.runPromise(getPublicSubscribedTechsProgram([], optionsWith(fetchImpl)))).rejects.toMatchObject({
 			_tag: 'WorkshopFallbackFailure',
@@ -77,7 +77,7 @@ describe('getPublicSubscribedTechsProgram', () => {
 	});
 
 	it('fails with a timeout when the deadline has passed', async () => {
-		const fetchImpl = vi.fn(async () => response(techPayload));
+		const fetchImpl = vi.fn<typeof fetch>(async () => response(techPayload));
 		let clock = 1_000;
 		const options = optionsWith(fetchImpl, {
 			now: () => {

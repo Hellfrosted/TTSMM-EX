@@ -98,7 +98,7 @@ export function discoverPopulationPoolPathStatuses(request: PopulationPoolScanRe
 	];
 }
 
-function getSourceLabel(source: PopulationPoolRow['source']) {
+function getSourceLabel(source: PopulationPoolRow['source']): string {
 	switch (source) {
 		case 'active':
 			return 'Active Population Entry';
@@ -110,6 +110,8 @@ function getSourceLabel(source: PopulationPoolRow['source']) {
 			return 'Workshop Tech Candidate';
 		case 'workshop-request':
 			return 'Workshop Population Request';
+		default:
+			return source;
 	}
 }
 
@@ -216,6 +218,7 @@ export function readWorkshopPopulationRequests(userDataPath: string): WorkshopPo
 			if (!request || typeof request !== 'object') {
 				throw new Error('Invalid Workshop population request');
 			}
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- request is a checked object above, and each field read below is type-checked before use.
 			const record = request as Record<string, unknown>;
 			if (typeof record.workshopId !== 'string' || typeof record.title !== 'string' || typeof record.requestedAt !== 'string') {
 				throw new Error('Invalid Workshop population request');
@@ -230,7 +233,7 @@ export function readWorkshopPopulationRequests(userDataPath: string): WorkshopPo
 			];
 		});
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+		if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
 		throw error;
 	}
 }
@@ -328,6 +331,7 @@ async function scanWorkshopTechRows(warnings: string[]): Promise<PopulationPoolR
 		do {
 			const remaining = deadline - Date.now();
 			if (remaining <= 0) throw new Error('Workshop discovery timed out');
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Steam Workshop pages must be fetched sequentially; the Steamworks layer allows a single pending query.
 			const result = await getSubscribedTechPage(page, remaining);
 			total = result.totalItems;
 			details.push(...result.items);

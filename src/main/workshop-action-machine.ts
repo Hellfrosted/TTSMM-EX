@@ -35,6 +35,7 @@ export type WorkshopActionEvent =
 	| { readonly type: 'threw' };
 
 export const workshopActionMachine = setup({
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input/output shapes.
 	types: {} as {
 		context: WorkshopActionContext;
 		events: WorkshopActionEvent;

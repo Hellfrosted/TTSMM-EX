@@ -71,6 +71,7 @@ export async function fetchBlockLookupBootstrap() {
 			return blockLookupBootstrapCacheRef.value;
 		}
 		const generation = bootstrapCacheGeneration;
+		// oxlint-disable-next-line no-await-in-loop -- retry loop must re-check the cache generation after each read; parallelizing would race cache writers.
 		const data = await runRenderer(readBlockLookupBootstrapEffect());
 		if (generation === bootstrapCacheGeneration) {
 			blockLookupBootstrapCacheRef.set(data);

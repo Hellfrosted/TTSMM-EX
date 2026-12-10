@@ -72,7 +72,7 @@ describe('block lookup ipc handlers', () => {
 
 	it('emits determinate progress while building the index', async () => {
 		const { invokeWithEvent } = createBlockLookupHandlerHarness();
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 
 		await expect(
 			invokeWithEvent(

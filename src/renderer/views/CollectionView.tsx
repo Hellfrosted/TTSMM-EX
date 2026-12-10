@@ -82,7 +82,7 @@ function MeasuredArea({ children, onSizeChange }: MeasuredAreaProps) {
 	useEffect(() => {
 		const element = containerRef.current;
 		if (!element) {
-			return;
+			return undefined;
 		}
 
 		const updateSize = (width: number, height: number) => {
@@ -100,7 +100,7 @@ function MeasuredArea({ children, onSizeChange }: MeasuredAreaProps) {
 		updateSize(width, height);
 
 		if (typeof ResizeObserver === 'undefined') {
-			return;
+			return undefined;
 		}
 
 		const observer = new ResizeObserver((entries) => {
@@ -128,7 +128,7 @@ function MeasuredArea({ children, onSizeChange }: MeasuredAreaProps) {
 function collectionOverlaySizeStyle(size: number): CSSProperties {
 	return {
 		'--collection-details-overlay-size': `${size}px`
-	} as CSSProperties;
+	};
 }
 
 const collectionContentStageBaseClassName =
@@ -245,17 +245,13 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		layout: HalfDetailsLayout;
 		size: number;
 	} | null>(null);
-	useEffect(() => {
-		if (!draftDetailsOverlaySize) {
-			return;
-		}
-
+	if (draftDetailsOverlaySize) {
 		const persistedSize =
 			draftDetailsOverlaySize.layout === 'side' ? currentViewConfig?.detailsOverlayWidth : currentViewConfig?.detailsOverlayHeight;
 		if (persistedSize === draftDetailsOverlaySize.size) {
 			setDraftDetailsOverlaySize(null);
 		}
-	}, [currentViewConfig?.detailsOverlayHeight, currentViewConfig?.detailsOverlayWidth, draftDetailsOverlaySize]);
+	}
 	const detailsLayout = getDetailsLayout({
 		contentSize,
 		preferredLayout: preferredHalfDetailsLayout,
@@ -334,7 +330,7 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 	useEffect(() => {
 		if (!displayedCurrentRecord || loadingMods) {
 			if (!prewarmAlternateDetails) {
-				return;
+				return undefined;
 			}
 
 			const resetTimeout = window.setTimeout(() => {
@@ -347,7 +343,7 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		}
 
 		if (prewarmAlternateDetails) {
-			return;
+			return undefined;
 		}
 
 		let cancelled = false;
@@ -361,7 +357,9 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		};
 
 		if (typeof window.requestIdleCallback === 'function') {
-			const idleHandle = window.requestIdleCallback(warmDetailsLayouts, { timeout: 1000 });
+			const idleHandle = window.requestIdleCallback(warmDetailsLayouts, {
+				timeout: 1000
+			});
 			return () => {
 				cancelled = true;
 				window.cancelIdleCallback(idleHandle);
@@ -1032,7 +1030,7 @@ function CollectionViewComponent(props: CollectionViewRouteProps) {
 						appState={appState}
 						launchAnyway={handleLaunchAnyway}
 						modalType={modalType}
-						launchGameWithErrors={!!launchGameWithErrors}
+						launchGameWithErrors={launchGameWithErrors}
 						currentView={currentView}
 						collectionErrors={currentCollectionErrors}
 						openNotification={openNotification}

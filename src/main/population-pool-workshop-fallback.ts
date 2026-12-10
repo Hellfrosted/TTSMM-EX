@@ -24,14 +24,16 @@ export interface WorkshopFallbackOptions {
 }
 
 function readTech(item: Record<string, unknown>): WorkshopDetails | undefined {
-	if (item.consumer_app_id !== Number(TERRATECH_STEAM_APP_ID) || !Array.isArray(item.tags)) return undefined;
+	if (item.consumer_app_id !== Number(TERRATECH_STEAM_APP_ID) || !Array.isArray(item.tags) || typeof item.publishedfileid !== 'string')
+		return undefined;
 	const tags = item.tags.flatMap((tag: unknown) => {
-		if (!tag || typeof tag !== 'object' || typeof (tag as { tag?: unknown }).tag !== 'string') return [];
-		return [(tag as { tag: string }).tag];
+		if (!tag || typeof tag !== 'object') return [];
+		const tagValue = Reflect.get(tag, 'tag');
+		return typeof tagValue === 'string' ? [tagValue] : [];
 	});
 	if (!tags.some((tag) => tag.toLowerCase() === 'techs')) return undefined;
 	return {
-		publishedFileId: BigInt(item.publishedfileid as string),
+		publishedFileId: BigInt(item.publishedfileid),
 		title: typeof item.title === 'string' ? item.title : '',
 		tagsDisplayNames: tags,
 		previewURL: typeof item.preview_url === 'string' ? item.preview_url : ''
@@ -45,6 +47,7 @@ function readDetails(entries: unknown[], batch: string[]) {
 	let incomplete = false;
 	for (const entry of entries) {
 		if (!entry || typeof entry !== 'object') continue;
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- entry is a checked object above, and every field read below is type-checked before use.
 		const item = entry as Record<string, unknown>;
 		if (typeof item.publishedfileid !== 'string' || !remainingIds.delete(item.publishedfileid)) continue;
 		if (item.result !== 1 || !Array.isArray(item.tags)) {
@@ -94,6 +97,7 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 		let response: Response | undefined;
 		for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
 			try {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- retries are sequential by design: each attempt must finish (or fail) before the next, within the overall deadline.
 				response = await fetchImpl('https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/', {
 					method: 'POST',
 					body,
@@ -103,8 +107,12 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 				break;
 			} catch (cause) {
 				if (attempt === maxRetries) {
-					throw new WorkshopFallbackFailure({ reason: 'request-failed', cause });
+					throw new WorkshopFallbackFailure({
+						reason: 'request-failed',
+						cause
+					});
 				}
+				// oxlint-disable-next-line eslint/no-await-in-loop -- the retry delay must elapse before the next attempt.
 				await delay(retryDelayMs);
 			}
 		}
@@ -118,11 +126,14 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 
 		let payload: unknown;
 		try {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- batches are fetched sequentially within the deadline; each batch response is parsed before the next request.
 			payload = await response.json();
 		} catch (cause) {
 			throw new WorkshopFallbackFailure({ reason: 'invalid-response', cause });
 		}
-		const entries = (payload as { response?: { publishedfiledetails?: unknown } })?.response?.publishedfiledetails;
+		const responsePayload = payload && typeof payload === 'object' ? Reflect.get(payload, 'response') : undefined;
+		const entries =
+			responsePayload && typeof responsePayload === 'object' ? Reflect.get(responsePayload, 'publishedfiledetails') : undefined;
 		if (!Array.isArray(entries)) {
 			throw new WorkshopFallbackFailure({
 				reason: 'invalid-response',
@@ -146,6 +157,11 @@ export const getPublicSubscribedTechsProgram = Effect.fnUntraced(function* (
 	return yield* Effect.tryPromise({
 		try: () => getPublicSubscribedTechs(warnings, options),
 		catch: (error) =>
-			error instanceof WorkshopFallbackFailure ? error : new WorkshopFallbackFailure({ reason: 'request-failed', cause: error })
+			error instanceof WorkshopFallbackFailure
+				? error
+				: new WorkshopFallbackFailure({
+						reason: 'request-failed',
+						cause: error
+					})
 	});
 });

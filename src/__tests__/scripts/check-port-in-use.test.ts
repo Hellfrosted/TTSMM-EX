@@ -56,7 +56,7 @@ async function waitForPortCheckAttempt(port: string | number, attempt: number): 
 			throw error;
 		}
 		await new Promise((resolve) => setTimeout(resolve, 10));
-		return waitForPortCheckAttempt(port, attempt + 1);
+		await waitForPortCheckAttempt(port, attempt + 1);
 	}
 }
 
@@ -120,7 +120,7 @@ describe('check-port-in-use', () => {
 		try {
 			server = await listen(0, '::1');
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === 'EADDRNOTAVAIL') {
+			if (error instanceof Error && 'code' in error && error.code === 'EADDRNOTAVAIL') {
 				ctx.skip();
 				return;
 			}
