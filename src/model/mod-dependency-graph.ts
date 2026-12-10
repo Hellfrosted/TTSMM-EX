@@ -1,4 +1,4 @@
-import { getSteamDependencyName, getWorkshopDependencySnapshotState } from '../shared/workshop-dependency-snapshot';
+import { getSteamDependencyName } from '../shared/workshop-dependency-snapshot';
 import { getModDataId, getModDescriptorKey, type ModData, type ModDataOverride, type ModDescriptor, ModType } from './Mod';
 import { createModDependencyTargetSatisfactionPolicy, type ModDependencyTargetSatisfactionPolicy } from './mod-dependency-target';
 import {
@@ -262,27 +262,29 @@ function applyDependencyEdges(
 		const myDescriptor = getModDependencyDescriptor(graph, mod);
 		const myDescriptorKey = myDescriptor ? getRegisteredDescriptorKey(graph, myDescriptor) : undefined;
 		if (myDescriptorKey) {
-			const workshopDependencySnapshotState = getWorkshopDependencySnapshotState(mod);
-			const steamDependencies = workshopDependencySnapshotState.hasKnownSnapshot ? (mod.steamDependencies ?? []) : [];
+			// hasKnownSnapshot is true exactly when steamDependencies is present.
+			const steamDependencies = mod.steamDependencies ?? [];
 			steamDependencies.forEach((workshopID) => {
-				const dependencyName = getSteamDependencyName(mod.steamDependencyNames, workshopID);
-				const equivalentDependencyId = targetPolicy.getEquivalentDependencyIdForTarget({
-					workshopID,
-					name: dependencyName
-				});
-				const equivalentDescriptorId = targetPolicy.getEquivalentDescriptorIdForTarget({
-					workshopID,
-					name: dependencyName
-				});
-				const descriptor =
-					graph.workshopIdToDescriptor.get(workshopID) ||
-					findExistingDescriptorForModId(equivalentDependencyId, graph, policy) ||
-					(equivalentDescriptorId ? ensureDescriptorForModId(equivalentDescriptorId, graph, policy) : undefined) ||
-					ensureDescriptorForWorkshopId(workshopID, graph);
-				graph.workshopIdToDescriptor.set(workshopID, descriptor);
-				registerDescriptor(graph, descriptor);
-				if (dependencyName && !descriptor.name) {
-					descriptor.name = dependencyName;
+				let descriptor = graph.workshopIdToDescriptor.get(workshopID);
+				if (!descriptor) {
+					const dependencyName = getSteamDependencyName(mod.steamDependencyNames, workshopID);
+					const target = { workshopID, name: dependencyName };
+					const equivalentDependencyId = targetPolicy.getEquivalentDependencyIdForTarget(target);
+					const equivalentDescriptorId = targetPolicy.getEquivalentDescriptorIdForTarget(target);
+					descriptor =
+						findExistingDescriptorForModId(equivalentDependencyId, graph, policy) ||
+						(equivalentDescriptorId ? ensureDescriptorForModId(equivalentDescriptorId, graph, policy) : undefined) ||
+						ensureDescriptorForWorkshopId(workshopID, graph);
+					graph.workshopIdToDescriptor.set(workshopID, descriptor);
+					registerDescriptor(graph, descriptor);
+					if (dependencyName && !descriptor.name) {
+						descriptor.name = dependencyName;
+					}
+				} else if (!descriptor.name) {
+					const dependencyName = getSteamDependencyName(mod.steamDependencyNames, workshopID);
+					if (dependencyName) {
+						descriptor.name = dependencyName;
+					}
 				}
 				addDependencyEdge(graph, myDescriptorKey, descriptor);
 			});
