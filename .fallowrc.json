@@ -5,6 +5,7 @@
 		"scripts/block-lookup-search-workload.mts",
 		"scripts/check-native-dep.ts",
 		"scripts/collection-row-filter-workload.mts",
+		"scripts/dependency-graph-workload.mts",
 		"scripts/electron-rebuild.ts",
 		"scripts/fast-anything-hooks.mjs",
 		"scripts/fast-anything-register.mjs",
