@@ -44,3 +44,42 @@ target/
 
 test.html
 .steamworks-sdk-path
+
+# Windows shell junk (created by Explorer in every browsed folder)
+desktop.ini
+Thumbs.db
+ehthumbs.db
+
+# Local-only agent/tooling files and folders (per-machine, never commit)
+# Root-anchored unless noted: these live at the repo root.
+/.debug-journal.md
+/AGENTS.md
+/CONTEXT.md
+/DESIGN.json
+/DESIGN.md
+/PRODUCT.md
+/docs/agents/
+/.agents/
+/.codex-worktrees/
+/.codex/
+/.claude/
+/CLAUDE.md
+/.cursor/
+/.cursorrules
+/.windsurf/
+/.gemini/
+/.copilot/
+/.continue/
+/.evo/
+/.impeccable/
+/.omo/
+/.aider*
+/.bg-shell/
+/.codegraph/
+/.opencode/
+/.zed/
+/.fallow/
+/.auto/
+/.scratch/
+/.idea/
+/.worktree-sync.local.yml
