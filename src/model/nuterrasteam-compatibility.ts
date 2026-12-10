@@ -31,15 +31,21 @@ function isNuterraSteamCompatibilityEnabled(options: NuterraSteamCompatibilityOp
 
 export function createNuterraSteamBetaMatchingPolicy(options: NuterraSteamCompatibilityOptions = {}): NuterraSteamBetaMatchingPolicy {
 	const enabled = isNuterraSteamCompatibilityEnabled(options);
+	// Dependency names repeat across mods/edges within a setup pass; the
+	// variant-text regex only needs to run once per distinct id.
+	const normalizeCache = new Map<string, string>();
 
 	function normalizeDependencyId(modID: string | undefined | null): string | undefined {
 		if (!modID) {
 			return undefined;
 		}
-		if (enabled && isNuterraSteamVariantText(modID)) {
-			return NUTERRASTEAM_CANONICAL_MOD_ID;
+		const cached = normalizeCache.get(modID);
+		if (cached !== undefined) {
+			return cached;
 		}
-		return modID;
+		const result = enabled && isNuterraSteamVariantText(modID) ? NUTERRASTEAM_CANONICAL_MOD_ID : modID;
+		normalizeCache.set(modID, result);
+		return result;
 	}
 
 	function areDependencyTextsEquivalent(left: string | undefined | null, right: string | undefined | null): boolean {
