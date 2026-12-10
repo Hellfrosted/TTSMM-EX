@@ -10,26 +10,17 @@
 import { sortMainCollectionRows, type MainCollectionSorter } from '../src/renderer/components/collections/main-collection-table-model';
 import { compareModDataAuthors, compareModDataDisplayId, compareModDataDisplayName, type ModData } from '../src/model/Mod';
 import type { DisplayModData } from '../src/model/CollectionValidation';
-
-function mulberry32(seed: number) {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6d2b79f5) >>> 0;
-		let t = state;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
+import { addToMap, averageMs, createPick, runTimedLoop, seededRandom } from './workload-shared';
 
 const NAME_PARTS = ['Laser Blaster', 'Battery', 'Turret', 'Wheel', 'Shield', 'Rocket', 'Antenna'];
 const PREFIXES = ['', 'GSO', 'Venture', 'Hawke', 'Better Future', 'GeoCorp', 'Reticule', 'ga', 'GA'];
 const AUTHORS = ['Ada', 'Bob', 'GA Team', 'ModSmith', 'Nova', 'Seph', 'xXBuilderXx'];
 
 function buildRows(rowCount: number): DisplayModData[] {
-	const rand = mulberry32(0xfa57);
-	const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
+	const rand = seededRandom(0xfa57);
+	const pick = createPick(rand);
 
+	// fallow-ignore-next-line complexity -- synthetic row generator; branching mirrors ModData field-shape coverage
 	return Array.from({ length: rowCount }, (_, index) => {
 		const prefix = pick(PREFIXES);
 		const name = `${prefix ? `${prefix} ` : ''}${pick(NAME_PARTS)}`;
@@ -96,30 +87,26 @@ function main() {
 		hash = (hash + orderHash(sortMainCollectionRows(rows, sortCase.columns, sortCase.sortState))) % 1000000007;
 	}
 
-	const startedAt = performance.now();
-	let iterations = 0;
 	let checksum = 0;
 	const perTitleMs = new Map<string, number>();
 	const perTitleCount = new Map<string, number>();
-	while (performance.now() - startedAt < durationMs) {
-		const subset = subsets[iterations % subsets.length];
-		const sortCase = SORT_CASES[iterations % SORT_CASES.length];
+	// Pair subsets and cases by combined index so every subset x case
+	// combination runs (gcd(subsets, cases) would otherwise bias coverage).
+	const { elapsedSeconds, iterations } = runTimedLoop(durationMs, (iteration) => {
+		const subset = subsets[Math.floor(iteration / SORT_CASES.length) % subsets.length];
+		const sortCase = SORT_CASES[iteration % SORT_CASES.length];
 		const caseStartedAt = performance.now();
 		const sorted = sortMainCollectionRows(subset, sortCase.columns, sortCase.sortState);
-		const took = performance.now() - caseStartedAt;
-		const title = sortCase.sortState.columnTitle;
-		perTitleMs.set(title, (perTitleMs.get(title) ?? 0) + took);
-		perTitleCount.set(title, (perTitleCount.get(title) ?? 0) + 1);
+		addToMap(perTitleMs, sortCase.sortState.columnTitle, performance.now() - caseStartedAt);
+		addToMap(perTitleCount, sortCase.sortState.columnTitle, 1);
 		checksum += sorted.length;
-		iterations += 1;
-	}
+	});
 
-	const elapsedSeconds = (performance.now() - startedAt) / 1000;
 	console.log(
 		`collection-sort-workload: ${iterations} sorts over ${rowCount} rows in ${elapsedSeconds.toFixed(2)}s (checksum ${checksum})`
 	);
 	console.log(
-		`SECONDARY name_ms=${((perTitleMs.get('Name') ?? 0) / Math.max(1, perTitleCount.get('Name') ?? 1)).toFixed(3)} id_ms=${((perTitleMs.get('ID') ?? 0) / Math.max(1, perTitleCount.get('ID') ?? 1)).toFixed(3)} authors_ms=${((perTitleMs.get('Authors') ?? 0) / Math.max(1, perTitleCount.get('Authors') ?? 1)).toFixed(3)} order_hash=${hash}`
+		`SECONDARY name_ms=${averageMs(perTitleMs, perTitleCount, 'Name')} id_ms=${averageMs(perTitleMs, perTitleCount, 'ID')} authors_ms=${averageMs(perTitleMs, perTitleCount, 'Authors')} order_hash=${hash}`
 	);
 }
 

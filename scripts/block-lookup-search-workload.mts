@@ -3,7 +3,7 @@
 // keystroke (createWarmBlockLookupSearchIndex once, then
 // searchWarmBlockLookupRecordMatches per query).
 //
-// Usage: node --import=tsx ./scripts/block-lookup-search-workload.ts
+// Usage: node --import=./scripts/fast-anything-register.mjs ./scripts/block-lookup-search-workload.mts
 // Env: FA_WORKLOAD_RECORDS (default 20000), FA_WORKLOAD_SECONDS (default 12)
 
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupRecord, type PersistedBlockLookupIndex } from '../src/shared/block-lookup';
@@ -13,16 +13,7 @@ import {
 	searchWarmBlockLookupRecordMatches
 } from '../src/main/block-lookup-search';
 
-function mulberry32(seed: number) {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6d2b79f5) >>> 0;
-		let t = state;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
+import { createPick, runTimedLoop, seededRandom } from './workload-shared';
 
 const MOD_TITLES = [
 	'Better Batteries',
@@ -91,10 +82,11 @@ function snake(value: string) {
 }
 
 function buildSyntheticIndex(recordCount: number): PersistedBlockLookupIndex {
-	const rand = mulberry32(0xfa57);
-	const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
+	const rand = seededRandom(0xfa57);
+	const pick = createPick(rand);
 
 	const sourceCount = 240;
+	// fallow-ignore-next-line complexity -- synthetic index generator; branching mirrors source/record field-shape coverage
 	const sources = Array.from({ length: sourceCount }, (_, index) => ({
 		sourcePath: index === 0 ? 'StreamingAssets/aa/standalone.json' : `workshop/content/322170/${2500000000 + index}/mod.json`,
 		workshopId: index === 0 ? '0' : `${2500000000 + index}`,
@@ -104,6 +96,7 @@ function buildSyntheticIndex(recordCount: number): PersistedBlockLookupIndex {
 		mtimeMs: 1_750_000_000_000 + Math.floor(rand() * 100_000_000)
 	}));
 
+	// fallow-ignore-next-line complexity -- synthetic record generator; branching mirrors BlockLookupRecord field-shape coverage
 	const records: BlockLookupRecord[] = Array.from({ length: recordCount }, (_, index) => {
 		const corp = pick(CORPS);
 		const part = pick(PARTS);
@@ -176,18 +169,12 @@ function main() {
 	});
 	const coldMsPerCall = (performance.now() - coldStartedAt) / QUERIES.length;
 
-	const startedAt = performance.now();
-	let iterations = 0;
 	let returnedRows = 0;
-	while (performance.now() - startedAt < durationMs) {
-		const query = QUERIES[iterations % QUERIES.length];
-		const limit = iterations % 7 === 3 ? 50 : undefined;
-		const result = searchWarmBlockLookupRecordMatches(warmIndex, query, limit);
-		returnedRows += result.records.length;
-		iterations += 1;
-	}
-
-	const elapsedSeconds = (performance.now() - startedAt) / 1000;
+	const { elapsedSeconds, iterations } = runTimedLoop(durationMs, (iteration) => {
+		const query = QUERIES[iteration % QUERIES.length];
+		const limit = iteration % 7 === 3 ? 50 : undefined;
+		returnedRows += searchWarmBlockLookupRecordMatches(warmIndex, query, limit).records.length;
+	});
 	console.log(
 		`block-lookup-search-workload: ${iterations} searches over ${recordCount} records in ${elapsedSeconds.toFixed(2)}s (${returnedRows} rows returned)`
 	);

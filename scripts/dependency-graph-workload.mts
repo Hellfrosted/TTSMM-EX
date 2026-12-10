@@ -7,17 +7,7 @@
 
 import { hydrateSessionMods, SessionMods } from '../src/model/SessionMods';
 import type { ModData, ModDataOverride, ModType } from '../src/model/Mod';
-
-function mulberry32(seed: number) {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6d2b79f5) >>> 0;
-		let t = state;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
+import { buildSteamDependencies, buildWorkshopIds, createPick, runTimedLoop, seededRandom } from './workload-shared';
 
 const NAME_PARTS = [
 	'Laser Blaster',
@@ -41,30 +31,26 @@ const PREFIXES = ['GSO', 'Venture', 'Hawke', 'Better Future', 'GeoCorp', 'Reticu
 const DEP_NAME_VARIANTS = ['NuterraSteam', 'nuterrasteambeta', 'Nuterra Steam!', 'Some Other Mod'];
 
 function buildSession(modCount: number): { session: SessionMods; overrides: Map<string, ModDataOverride> } {
-	const rand = mulberry32(0xfa57);
-	const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
+	const rand = seededRandom(0xfa57);
+	const pick = createPick(rand);
 	const now = Date.now();
 
-	const workshopIds: bigint[] = Array.from({ length: 400 }, (_, i) => BigInt(2_600_000_000 + i * 7919));
-	workshopIds.push(BigInt(2790966966)); // NuterraSteam beta workshop id
+	// Unique workshop id per mod (as in reality); dependencies sample from
+	// these ids plus the external NuterraSteam beta id.
+	const workshopIds = buildWorkshopIds(modCount);
+	const dependencyIds: bigint[] = [...workshopIds, BigInt(2790966966)];
 
+	// fallow-ignore-next-line complexity -- synthetic mod generator; branching mirrors ModData field-shape coverage
 	const mods: ModData[] = Array.from({ length: modCount }, (_, index) => {
-		const workshopID = workshopIds[index % workshopIds.length];
+		const workshopID = workshopIds[index];
 		const isWorkshop = rand() < 0.75;
-		const depCount = Math.floor(rand() * 7);
-		const steamDependencies: bigint[] = [];
-		const steamDependencyNames: Record<string, string> = {};
-		for (let d = 0; d < depCount; d += 1) {
-			const depId = pick(workshopIds);
-			steamDependencies.push(depId);
-			if (rand() < 0.8) {
-				steamDependencyNames[depId.toString()] = rand() < 0.08 ? pick(DEP_NAME_VARIANTS) : `${pick(PREFIXES)} ${pick(NAME_PARTS)}`;
-			}
-		}
+		const { steamDependencies, steamDependencyNames } = buildSteamDependencies(rand, pick, dependencyIds, 0.8, () =>
+			rand() < 0.08 ? pick(DEP_NAME_VARIANTS) : `${pick(PREFIXES)} ${pick(NAME_PARTS)}`
+		);
 		const snapshotRoll = rand();
 		const name = `${pick(PREFIXES)} ${pick(NAME_PARTS)} ${index}`;
 		return {
-			uid: isWorkshop ? `workshop:${workshopID}:${index}` : `local:${index}`,
+			uid: isWorkshop ? `workshop:${workshopID}` : `local:${index}`,
 			id: rand() < 0.8 ? name.replace(/\s+/g, '') : null,
 			type: (isWorkshop ? 'workshop' : rand() < 0.8 ? 'local' : 'ttqmm') as ModType,
 			name,
@@ -91,16 +77,12 @@ function main() {
 	const durationMs = Number(process.env.FA_GRAPH_SECONDS ?? 6) * 1000;
 	const { session, overrides } = buildSession(modCount);
 
-	const startedAt = performance.now();
-	let iterations = 0;
 	let checksum = 0;
-	while (performance.now() - startedAt < durationMs) {
+	const { elapsedSeconds, iterations } = runTimedLoop(durationMs, () => {
 		hydrateSessionMods(session, overrides);
 		checksum += session.dependencyGraph.descriptorByKey.size;
-		iterations += 1;
-	}
+	});
 
-	const elapsedSeconds = (performance.now() - startedAt) / 1000;
 	console.log(
 		`dependency-graph-workload: ${iterations} hydrations over ${modCount} mods in ${elapsedSeconds.toFixed(2)}s (checksum ${checksum})`
 	);
