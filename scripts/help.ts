@@ -57,8 +57,7 @@ function printPackageScripts() {
 		const packageScripts = readPackageScripts(manifestPath);
 		return packageScripts ? [packageScripts] : [];
 	});
-	// oxlint-disable-next-line unicorn/no-array-sort -- flatMap just created this array for this function, and the ES2022 lib has no toSorted typing.
-	const packageScriptSets = unsortedPackageScriptSets.sort((left, right) =>
+	const packageScriptSets = unsortedPackageScriptSets.toSorted((left, right) =>
 		left.relativeManifestPath.localeCompare(right.relativeManifestPath)
 	);
 

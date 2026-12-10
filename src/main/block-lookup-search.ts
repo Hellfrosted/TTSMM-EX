@@ -88,8 +88,7 @@ export function searchWarmBlockLookupRecordMatches(
 
 			return tokens.every((token) => record.blob.includes(token));
 		})
-		// oxlint-disable-next-line unicorn/no-array-sort -- project lib target predates ES2023 toSorted; filter() just created this array, so in-place sort is unobservable.
-		.sort((left, right) => {
+		.toSorted((left, right) => {
 			const leftRank =
 				left.blockName === normalizedQuery ? 0 : left.internalName === normalizedQuery ? 1 : left.blockId === normalizedQuery ? 2 : 3;
 			const rightRank =

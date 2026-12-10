@@ -232,8 +232,7 @@ try {
 		}
 		itemsById.set(item.workshopID, item);
 	}
-	// oxlint-disable-next-line unicorn/no-array-sort -- the spread just created this array for the snapshot, and the ES2022 lib has no toSorted typing.
-	const items = [...itemsById.values()].sort((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
+	const items = [...itemsById.values()].toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
 
 	// Fill content manifests from the keyless Web API: hcontent_file is the
 	// same 64-bit GID as the local acf manifest, so every item gets an exact

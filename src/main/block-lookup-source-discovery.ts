@@ -360,8 +360,7 @@ export function collectBlockLookupSources(request: BlockLookupBuildRequest): {
 	}
 
 	return {
-		// oxlint-disable-next-line unicorn/no-array-sort -- project lib target predates ES2023 toSorted; Array.from just created this array, so in-place sort is unobservable.
-		sources: Array.from(sourceMap.values()).sort((left, right) => left.sourcePath.localeCompare(right.sourcePath)),
+		sources: Array.from(sourceMap.values()).toSorted((left, right) => left.sourcePath.localeCompare(right.sourcePath)),
 		workshopRoot
 	};
 }
