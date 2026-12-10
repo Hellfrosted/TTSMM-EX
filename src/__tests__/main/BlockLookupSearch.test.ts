@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { readBlockLookupIndex, searchBlockLookupIndex } from '../../main/block-lookup';
 import { searchBlockLookupRecords } from '../../main/block-lookup-search-projection';
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupSearchRow } from '../../shared/block-lookup';
@@ -53,7 +53,13 @@ describe('block lookup search adapter', () => {
 
 		expect(
 			searchBlockLookupRecords(
-				{ version: BLOCK_LOOKUP_INDEX_VERSION, builtAt: '', renderedPreviewsEnabled: false, sources: [], records: [] },
+				{
+					version: BLOCK_LOOKUP_INDEX_VERSION,
+					builtAt: '',
+					renderedPreviewsEnabled: false,
+					sources: [],
+					records: []
+				},
 				'',
 				10
 			)

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	addStablePopulationEntry,
 	createWorkshopPopulationRequest,
@@ -156,7 +156,11 @@ describe('population pool scanner', () => {
 			'Population Pool writes require running-game guard confirmation.'
 		);
 		await expect(
-			disablePopulationEntry(tempDir, { row: activeRow!, localDir, confirmedWhileGameRunning: 'false' as never })
+			disablePopulationEntry(tempDir, {
+				row: activeRow!,
+				localDir,
+				confirmedWhileGameRunning: 'false' as never
+			})
 		).rejects.toThrow('Population Pool writes require running-game guard confirmation.');
 	});
 
@@ -198,7 +202,11 @@ describe('population pool scanner', () => {
 		fs.mkdirSync(snapshotDir, { recursive: true });
 		fs.writeFileSync(path.join(snapshotDir, 'Candidate.rawtech'), '{"blocks":[]}');
 		const savedRow = (await scanPopulationPool(tempDir, { localDir })).rows.find((row) => row.source === 'saved-candidate')!;
-		const result = await addStablePopulationEntry(tempDir, { row: savedRow, localDir, confirmedWhileGameRunning: true });
+		const result = await addStablePopulationEntry(tempDir, {
+			row: savedRow,
+			localDir,
+			confirmedWhileGameRunning: true
+		});
 		expect(result.rows.some((row) => row.source === 'active' && row.name === 'Candidate')).toBe(true);
 	});
 
@@ -213,9 +221,17 @@ describe('population pool scanner', () => {
 			const sourcePath = path.join(snapshotDir, 'Candidate.rawtech');
 			fs.writeFileSync(sourcePath, '{"version":2}');
 			const savedRow = (await scanPopulationPool(tempDir, { localDir })).rows.find((row) => row.source === 'saved-candidate')!;
-			await addStablePopulationEntry(tempDir, { row: savedRow, localDir, confirmedWhileGameRunning: true });
+			await addStablePopulationEntry(tempDir, {
+				row: savedRow,
+				localDir,
+				confirmedWhileGameRunning: true
+			});
 			fs.writeFileSync(sourcePath, '{"version":3}');
-			await addStablePopulationEntry(tempDir, { row: savedRow, localDir, confirmedWhileGameRunning: true });
+			await addStablePopulationEntry(tempDir, {
+				row: savedRow,
+				localDir,
+				confirmedWhileGameRunning: true
+			});
 			const contents = fs
 				.readdirSync(path.dirname(activePath))
 				.map((name) => fs.readFileSync(path.join(path.dirname(activePath), name), 'utf8'));
@@ -302,8 +318,16 @@ describe('population pool scanner', () => {
 				totalItems: 2,
 				numReturned: 2,
 				items: [
-					createWorkshopDetails({ publishedFileId: 101n, title: 'Usable Tech', tagsDisplayNames: ['Techs', 'GSO'] }),
-					createWorkshopDetails({ publishedFileId: 202n, title: 'Mod Pack', tagsDisplayNames: ['Techs', 'Mods'] })
+					createWorkshopDetails({
+						publishedFileId: 101n,
+						title: 'Usable Tech',
+						tagsDisplayNames: ['Techs', 'GSO']
+					}),
+					createWorkshopDetails({
+						publishedFileId: 202n,
+						title: 'Mod Pack',
+						tagsDisplayNames: ['Techs', 'Mods']
+					})
 				]
 			});
 		});
@@ -336,7 +360,15 @@ describe('population pool scanner', () => {
 			let finishPending!: () => void;
 			const query = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation((props) => {
 				if (props.options?.page_num === 1) {
-					setTimeout(() => props.success_callback({ totalItems: 2, numReturned: 1, items: [createWorkshopDetails({})] }), 20_000);
+					setTimeout(
+						() =>
+							props.success_callback({
+								totalItems: 2,
+								numReturned: 1,
+								items: [createWorkshopDetails({})]
+							}),
+						20_000
+					);
 				} else {
 					finishPending = () => props.success_callback({ totalItems: 0, numReturned: 0, items: [] });
 				}
@@ -376,7 +408,13 @@ describe('population pool scanner', () => {
 							JSON.stringify({
 								response: {
 									publishedfiledetails: [
-										{ result: 1, publishedfileid: '101', consumer_app_id: 285920, title: 'Fallback Tech', tags: [{ tag: 'Techs' }] }
+										{
+											result: 1,
+											publishedfileid: '101',
+											consumer_app_id: 285920,
+											title: 'Fallback Tech',
+											tags: [{ tag: 'Techs' }]
+										}
 									]
 								}
 							}),

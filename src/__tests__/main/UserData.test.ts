@@ -1,5 +1,5 @@
 import path from 'path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { FORK_USER_DATA_DIR, resolveUserDataPath } from '../../main/user-data';
 import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
 

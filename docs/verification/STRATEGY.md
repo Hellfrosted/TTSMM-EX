@@ -51,18 +51,18 @@ invariants and review counterexamples; machines write proofs.
 
 ### Invariant vocabulary (I1–I10)
 
-| ID | Class | Meaning |
-|---|---|---|
-| I1 | Referential integrity | Every named thing resolves to something that exists |
-| I2 | Uniqueness | One logical entity, one identity |
-| I3 | Liveness / progress | Every loop or wait terminates or reports |
-| I4 | Exactly-once settlement | Every intent ends in exactly one terminal outcome |
-| I5 | Freshness | A cached decision's key covers every input that can change it |
-| I6 | Serialization / ordering | Concurrent writers cannot interleave destructively |
-| I7 | Atomicity / recoverability | A crash leaves a state the app can recover from |
-| I8 | Single writer | Exactly one owner per mutable fact |
-| I9 | Boundedness | Every wait has a timeout, every loop a cap |
-| I10 | Totality | No path silently discards an item, error, or request |
+| ID  | Class                      | Meaning                                                       |
+| --- | -------------------------- | ------------------------------------------------------------- |
+| I1  | Referential integrity      | Every named thing resolves to something that exists           |
+| I2  | Uniqueness                 | One logical entity, one identity                              |
+| I3  | Liveness / progress        | Every loop or wait terminates or reports                      |
+| I4  | Exactly-once settlement    | Every intent ends in exactly one terminal outcome             |
+| I5  | Freshness                  | A cached decision's key covers every input that can change it |
+| I6  | Serialization / ordering   | Concurrent writers cannot interleave destructively            |
+| I7  | Atomicity / recoverability | A crash leaves a state the app can recover from               |
+| I8  | Single writer              | Exactly one owner per mutable fact                            |
+| I9  | Boundedness                | Every wait has a timeout, every loop a cap                    |
+| I10 | Totality                   | No path silently discards an item, error, or request          |
 
 ## Principles (non-negotiable)
 
@@ -91,7 +91,7 @@ invariants and review counterexamples; machines write proofs.
 
 Not phased. Not "as each module achieves verified status."
 
-A unit test encodes *current behavior as expected behavior*. When the inverted
+A unit test encodes _current behavior as expected behavior_. When the inverted
 ignore rule existed, its test asserted the inverted result and passed. The suite
 is not a neutral safety net — it is a **ratchet that resists correction**.
 Gradual migration maintains two sources of truth, one of which actively encodes
@@ -99,7 +99,7 @@ the old buggy contract. Every fix becomes a two-front war.
 
 Delete `src/__tests__/` wholesale. Replace it with generated trace conformance.
 Keep only UI smoke, native integration, and benchmarks — those verify the
-*world*, not policy.
+_world_, not policy.
 
 ### 2. Make TypeScript a rendering DSL, not the source of truth
 
@@ -186,14 +186,14 @@ native/block-lookup-extractor/src/kani/   Rust proof harnesses
 
 ## Tooling rationale
 
-| Need | Tool | Why |
-|---|---|---|
-| Workflow safety + liveness | TLA+ / PlusCal + TLC | Exhaustive exploration; concrete counterexample traces; `<>` liveness |
-| Structural / identity invariants | Alloy | Relational logic; ideal for "is there any state where X names no file?" |
-| Pure-function proofs, JS extraction | Dafny or F★ | Real proof kernel with JavaScript backend |
-| Executable spec on-ramp | `fast-check` + Effect Schema arbitraries | Cheap invariant discovery; bounded, not proof |
-| Rust sidecar | Kani | Small, pure, bounded, existing toolchain — cleanest true-proof target |
-| Boundary contracts | Effect Schema + `Effect.acquireRelease` + `Settled<T>` | Already in the stack |
+| Need                                | Tool                                                   | Why                                                                     |
+| ----------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Workflow safety + liveness          | TLA+ / PlusCal + TLC                                   | Exhaustive exploration; concrete counterexample traces; `<>` liveness   |
+| Structural / identity invariants    | Alloy                                                  | Relational logic; ideal for "is there any state where X names no file?" |
+| Pure-function proofs, JS extraction | Dafny or F★                                            | Real proof kernel with JavaScript backend                               |
+| Executable spec on-ramp             | `fast-check` + Effect Schema arbitraries               | Cheap invariant discovery; bounded, not proof                           |
+| Rust sidecar                        | Kani                                                   | Small, pure, bounded, existing toolchain — cleanest true-proof target   |
+| Boundary contracts                  | Effect Schema + `Effect.acquireRelease` + `Settled<T>` | Already in the stack                                                    |
 
 The 872-line Rust extractor is the lowest-friction true machine-checked proof
 target in the repo. Start proof work there in parallel with the kernel rewrite.
@@ -203,14 +203,14 @@ target in the repo. Start proof work there in parallel with the kernel rewrite.
 The test suite is the only big-bang step. Everything else is ordered by
 leverage.
 
-| Phase | Work | Exit condition |
-|---|---|---|
-| 0 | Reconstruct `docs/verification/INVARIANTS.md` from the taxonomy above; add `pnpm verify` skeleton; emit abstract events | Catalog canonical; gate script exists |
-| 1 | Rewrite the launch/save machine as a Dafny/F★ function with settlement invariants; extract to JS; wire as sole launch-state owner; delete `src/__tests__/` in one commit; add replay harness | One vertical slice proven; no hand-authored tests remain |
-| 2 | Types-as-proofs sweep: `LaunchState`, `DraftState`, `Settled<T>`, `CollectionId`, `ConfigDocument{revision}` | Zero multi-writer booleans; identity by id, never name |
-| 3 | Property and proof suites for pure derivations; Kani harnesses for the Rust sidecar; Alloy for identity invariants | Core derivations carry proofs; sidecar harnesses pass |
-| 4 | Flip CI: `verify` blocking, smoke informational; retire the old gate | Quality metrics reported from the new gate |
-| 5 | Merge rule: every new state needs a named invariant and owner | Durable culture change |
+| Phase | Work                                                                                                                                                                                         | Exit condition                                           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 0     | Reconstruct `docs/verification/INVARIANTS.md` from the taxonomy above; add `pnpm verify` skeleton; emit abstract events                                                                      | Catalog canonical; gate script exists                    |
+| 1     | Rewrite the launch/save machine as a Dafny/F★ function with settlement invariants; extract to JS; wire as sole launch-state owner; delete `src/__tests__/` in one commit; add replay harness | One vertical slice proven; no hand-authored tests remain |
+| 2     | Types-as-proofs sweep: `LaunchState`, `DraftState`, `Settled<T>`, `CollectionId`, `ConfigDocument{revision}`                                                                                 | Zero multi-writer booleans; identity by id, never name   |
+| 3     | Property and proof suites for pure derivations; Kani harnesses for the Rust sidecar; Alloy for identity invariants                                                                           | Core derivations carry proofs; sidecar harnesses pass    |
+| 4     | Flip CI: `verify` blocking, smoke informational; retire the old gate                                                                                                                         | Quality metrics reported from the new gate               |
+| 5     | Merge rule: every new state needs a named invariant and owner                                                                                                                                | Durable culture change                                   |
 
 Phase 1 is the proof-of-concept of proof. Let the model checker rediscover the
 launch lock before the fix lands. If it does, the method is validated and the

@@ -52,7 +52,13 @@ function recordIpcCall(channel: ValidChannel, transport: IpcCallTransport, outco
 		return;
 	}
 	try {
-		ipcCallRecorder.records.push({ seq: ipcCallRecorder.nextSeq, channel, transport, outcome, durationMs });
+		ipcCallRecorder.records.push({
+			seq: ipcCallRecorder.nextSeq,
+			channel,
+			transport,
+			outcome,
+			durationMs
+		});
 		ipcCallRecorder.nextSeq += 1;
 		ipcCallRecorder.totalRecorded += 1;
 		if (ipcCallRecorder.records.length > IPC_CALL_RECORDING_LIMIT) {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { ValidGreenworksChannels } from '../../main/steamworks/types';
 
 const mockSteamworks = {

@@ -217,7 +217,13 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 
 	const rows = useMemo(() => projectCollectionRowsWithErrors(baseRows, currentCollectionErrors), [baseRows, currentCollectionErrors]);
 	const { availableFilterTags, selectedFilterTags, setSelectedFilterTags, visibleRows, visibleSelectedCount, activeFilterCount } =
-		useCollectionRowFilters({ baseRows, rows, filteredRows, selectedModIds: activeCollection?.mods, searchString });
+		useCollectionRowFilters({
+			baseRows,
+			rows,
+			filteredRows,
+			selectedModIds: activeCollection?.mods,
+			searchString
+		});
 	const displayedCurrentRecord = getDisplayedCollectionRecord(mods, currentRecord, currentCollectionErrors);
 	const currentViewConfig = config.viewConfigs?.[currentView];
 	const tableCollection = useMemo(
@@ -235,7 +241,10 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		setMainColumnVisibility: persistMainColumnVisibility,
 		setMainColumnWidth: persistMainColumnWidth
 	} = useMainViewConfigCommands({ config, openNotification, updateState });
-	const [draftDetailsOverlaySize, setDraftDetailsOverlaySize] = useState<{ layout: HalfDetailsLayout; size: number } | null>(null);
+	const [draftDetailsOverlaySize, setDraftDetailsOverlaySize] = useState<{
+		layout: HalfDetailsLayout;
+		size: number;
+	} | null>(null);
 	useEffect(() => {
 		if (!draftDetailsOverlaySize) {
 			return;
@@ -815,7 +824,7 @@ function CollectionContentStage({
 							const overlayMaxSize = showSideBySideDetails ? maxSideDetailsWidth : maxBottomDetailsHeight;
 							if (showSideBySideDetails) {
 								detailsPane = (
-									// biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes this transient details region after child controls can handle it.
+									// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes this transient details region after child controls can handle it.
 									<div
 										aria-label="Collection details"
 										className={[
@@ -847,7 +856,7 @@ function CollectionContentStage({
 								);
 							} else {
 								detailsPane = (
-									// biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes this transient details region after child controls can handle it.
+									// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes this transient details region after child controls can handle it.
 									<div
 										aria-label="Collection details"
 										className={[

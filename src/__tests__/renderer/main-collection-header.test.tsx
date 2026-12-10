@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { MainColumnTitles } from '../../model';
 import {
 	canSetMainColumnVisibility,
@@ -46,7 +46,10 @@ describe('main-collection-header', () => {
 						selectionControl={<input type="checkbox" aria-label="select visible rows" />}
 						sortState={{ columnTitle: 'Name', order: 'ascend' }}
 						sortedRowsCount={3}
-						getHeaderCellProps={(column) => ({ 'data-column-title': column.title, width: column.width })}
+						getHeaderCellProps={(column) => ({
+							'data-column-title': column.title,
+							width: column.width
+						})}
 						isColumnSortable={(column) => !!column.sorter}
 						onSortStateChange={onSortStateChange}
 					/>

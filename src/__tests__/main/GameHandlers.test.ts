@@ -2,7 +2,7 @@ import child_process from 'child_process';
 import { Effect } from 'effect';
 import fs from 'fs';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	discoverGameExecutablePath,
 	launchGameProcess,

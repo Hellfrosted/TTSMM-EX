@@ -139,7 +139,12 @@ try {
 	const output = JSON.parse(fs.readFileSync(outputPath, 'utf8')) as {
 		error?: string;
 		results?: Array<{ name: string; screenshotPath: string; metrics: Record<string, unknown> }>;
-		consoleMessages?: Array<{ level: string; message: string; lineNumber: number; sourceId: string }>;
+		consoleMessages?: Array<{
+			level: string;
+			message: string;
+			lineNumber: number;
+			sourceId: string;
+		}>;
 		lifecycle?: unknown[];
 		packaged?: boolean;
 		ipcCalls?: unknown;

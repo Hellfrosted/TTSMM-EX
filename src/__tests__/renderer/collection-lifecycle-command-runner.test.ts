@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { type AppConfig, cloneCollection, type ModCollection } from '../../model';
 import type { AppStateUpdate } from '../../model/AppState';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';

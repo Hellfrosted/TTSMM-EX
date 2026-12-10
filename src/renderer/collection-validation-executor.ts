@@ -53,7 +53,11 @@ export function createCollectionValidationExecutor(input: {
 			if (Exit.hasInterrupts(exit)) return { type: 'cancelled' };
 			api.logger.error(Cause.squash((exit as { cause: Cause.Cause<unknown> }).cause));
 			input.openNotification(
-				{ message: 'Collection validation did not complete. Check the mod list and try again.', placement: 'bottomLeft', duration: null },
+				{
+					message: 'Collection validation did not complete. Check the mod list and try again.',
+					placement: 'bottomLeft',
+					duration: null
+				},
 				'error'
 			);
 			return { type: 'validation-run-failed' };

@@ -2,7 +2,7 @@
 
 import net from 'node:net';
 import os from 'node:os';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { assertConfiguredPortAvailable } from '../../../scripts/check-port-in-use';
 
 let openServers: net.Server[] = [];

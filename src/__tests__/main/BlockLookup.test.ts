@@ -2,7 +2,7 @@ import childProcess from 'node:child_process';
 import { Effect } from 'effect';
 import fs from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	buildBlockLookupAliases,
 	buildBlockLookupIndex,
@@ -501,7 +501,9 @@ describe('block lookup index', () => {
 			],
 			{
 				sourceExtractionAdapters: {
-					bundle: createBlockLookupBundleSourceExtractionAdapter({ extractBundleTextAssets: extractBundleTextAssetsAdapter })
+					bundle: createBlockLookupBundleSourceExtractionAdapter({
+						extractBundleTextAssets: extractBundleTextAssetsAdapter
+					})
 				}
 			}
 		);
@@ -581,7 +583,9 @@ describe('block lookup index', () => {
 			],
 			{
 				sourceExtractionAdapters: {
-					bundle: createBlockLookupBundleSourceExtractionAdapter({ extractBundleTextAssets: extractBundleTextAssetsAdapter })
+					bundle: createBlockLookupBundleSourceExtractionAdapter({
+						extractBundleTextAssets: extractBundleTextAssetsAdapter
+					})
 				}
 			}
 		);
@@ -929,8 +933,16 @@ describe('block lookup index', () => {
 		expect(result.sources.map((source) => source.sourcePath)).toEqual([path.normalize(jsonPath), path.normalize(bundlePath)].sort());
 		expect(result.sources).toEqual(
 			expect.arrayContaining([
-				expect.objectContaining({ modTitle: 'Source Test', sourceKind: 'json', workshopId: '13579' }),
-				expect.objectContaining({ modTitle: 'Source Test', sourceKind: 'bundle', workshopId: '13579' })
+				expect.objectContaining({
+					modTitle: 'Source Test',
+					sourceKind: 'json',
+					workshopId: '13579'
+				}),
+				expect.objectContaining({
+					modTitle: 'Source Test',
+					sourceKind: 'bundle',
+					workshopId: '13579'
+				})
 			])
 		);
 	});
@@ -1188,8 +1200,14 @@ describe('block lookup index', () => {
 		fs.mkdirSync(secondBlockJsonDir, { recursive: true });
 		fs.writeFileSync(firstBlockJsonPath, 'a', 'utf8');
 		fs.writeFileSync(secondBlockJsonPath, 'bbbbbbbbb', 'utf8');
-		const progress: Array<{ completed: number; countUnit?: string; percent: number; phase: string; phaseLabel: string; total: number }> =
-			[];
+		const progress: Array<{
+			completed: number;
+			countUnit?: string;
+			percent: number;
+			phase: string;
+			phaseLabel: string;
+			total: number;
+		}> = [];
 		const indexBlockLookupSourcesAdapter: typeof indexBlockLookupSources = vi.fn((sources, _adapters, options) => {
 			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
 			for (const [index, source] of sources.entries()) {
@@ -1434,7 +1452,13 @@ describe('block lookup index', () => {
 		});
 
 		const build = await runCreateBlockLookupIndexBuild(
-			{ version: BLOCK_LOOKUP_INDEX_VERSION, builtAt: '', renderedPreviewsEnabled: false, sources: [], records: [] },
+			{
+				version: BLOCK_LOOKUP_INDEX_VERSION,
+				builtAt: '',
+				renderedPreviewsEnabled: false,
+				sources: [],
+				records: []
+			},
 			{ workshopRoot, forceRebuild: true, renderedPreviewsEnabled: true },
 			{
 				extractBlockLookupBundleOutcomes: extractBlockLookupBundleOutcomesAdapter as never,

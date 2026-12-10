@@ -1,6 +1,6 @@
 import { type RenderOptions, render } from '@testing-library/react';
 import type { PropsWithChildren, ReactElement } from 'react';
-import { vi } from 'vitest';
+import { vi } from 'vite-plus/test';
 import { type AppConfig, type AppState, SessionMods } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 

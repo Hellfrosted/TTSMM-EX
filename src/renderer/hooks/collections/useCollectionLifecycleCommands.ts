@@ -92,14 +92,22 @@ export function useCollectionLifecycleCommands({
 
 	const duplicateCollection = useCallback(
 		async (name: string) => {
-			await lifecycleCommands.run({ kind: 'duplicate', name, sourceName: activeCollectionDraft?.name ?? name });
+			await lifecycleCommands.run({
+				kind: 'duplicate',
+				name,
+				sourceName: activeCollectionDraft?.name ?? name
+			});
 		},
 		[activeCollectionDraft?.name, lifecycleCommands]
 	);
 
 	const renameCollection = useCallback(
 		async (name: string) => {
-			await lifecycleCommands.run({ kind: 'rename', name, previousName: activeCollectionDraft?.name ?? name });
+			await lifecycleCommands.run({
+				kind: 'rename',
+				name,
+				previousName: activeCollectionDraft?.name ?? name
+			});
 		},
 		[activeCollectionDraft?.name, lifecycleCommands]
 	);
@@ -121,7 +129,12 @@ export function useCollectionLifecycleCommands({
 			const draftGeneration = getDraftGeneration?.();
 			await runQueuedCollectionWrite(async () => {
 				if (draftGeneration !== undefined && draftGeneration !== getDraftGeneration?.()) {
-					onCollectionContentSaveCompleted?.({ draftGeneration, launchSaveId: options.launchSaveId, pureSave, writeAccepted: false });
+					onCollectionContentSaveCompleted?.({
+						draftGeneration,
+						launchSaveId: options.launchSaveId,
+						pureSave,
+						writeAccepted: false
+					});
 					return;
 				}
 				setSavingCollection(true);
@@ -163,7 +176,12 @@ export function useCollectionLifecycleCommands({
 					}
 				} catch (error) {
 					api.logger.error(error);
-					onCollectionContentSaveCompleted?.({ draftGeneration, launchSaveId: options.launchSaveId, pureSave, writeAccepted: false });
+					onCollectionContentSaveCompleted?.({
+						draftGeneration,
+						launchSaveId: options.launchSaveId,
+						pureSave,
+						writeAccepted: false
+					});
 				} finally {
 					setSavingCollection(false);
 				}

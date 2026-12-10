@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import type { IpcMain } from 'electron';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import {
 	configureIpcCallRecorder,
 	IPC_CALL_RECORDING_LIMIT,
@@ -125,14 +125,24 @@ describe('IPC sender validation', () => {
 		const snapshot = snapshotIpcCallRecordings();
 		expect(snapshot.totalRecorded).toBe(3);
 		expect(snapshot.records).toHaveLength(3);
-		expect(snapshot.records[0]).toMatchObject({ seq: 1, channel: ValidChannel.READ_CONFIG, transport: 'invoke', outcome: 'ok' });
+		expect(snapshot.records[0]).toMatchObject({
+			seq: 1,
+			channel: ValidChannel.READ_CONFIG,
+			transport: 'invoke',
+			outcome: 'ok'
+		});
 		expect(snapshot.records[1]).toMatchObject({
 			seq: 2,
 			channel: ValidChannel.READ_CONFIG,
 			transport: 'invoke',
 			outcome: 'sender-rejected'
 		});
-		expect(snapshot.records[2]).toMatchObject({ seq: 3, channel: ValidChannel.UPDATE_CONFIG, transport: 'invoke', outcome: 'error' });
+		expect(snapshot.records[2]).toMatchObject({
+			seq: 3,
+			channel: ValidChannel.UPDATE_CONFIG,
+			transport: 'invoke',
+			outcome: 'error'
+		});
 		for (const record of snapshot.records) {
 			expect(record.durationMs).toBeGreaterThanOrEqual(0);
 		}

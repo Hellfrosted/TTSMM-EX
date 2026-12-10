@@ -107,7 +107,7 @@ export function ModDetailsFooterHeader({
 export function ModDetailsPreview({ altText, path }: ModDetailsPreviewProps) {
 	return (
 		<div className="ModDetailFooterPreview">
-			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: image error handling swaps in the bundled missing-preview asset. */}
+			{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- image error handling swaps in the bundled missing-preview asset. */}
 			<img
 				src={path || missing}
 				alt={altText}

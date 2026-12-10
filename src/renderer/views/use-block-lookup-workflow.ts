@@ -117,14 +117,23 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 				if (cancelled) {
 					return;
 				}
-				dispatchSessionEvent({ type: 'bootstrap-loaded', settings: nextSettings, stats: nextStats });
+				dispatchSessionEvent({
+					type: 'bootstrap-loaded',
+					settings: nextSettings,
+					stats: nextStats
+				});
 				savedSettingsRef.current = nextSettings;
 				await refreshResults(queryRef.current);
 			} catch (error) {
 				if (cancelled) return;
 				api.logger.error(error);
 				openNotification(
-					{ message: 'Could not load block lookup', description: formatErrorMessage(error), placement: 'topRight', duration: null },
+					{
+						message: 'Could not load block lookup',
+						description: formatErrorMessage(error),
+						placement: 'topRight',
+						duration: null
+					},
 					'error'
 				);
 			}
@@ -232,7 +241,12 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 		} catch (error) {
 			api.logger.error(error);
 			openNotification(
-				{ message: 'Could not open the file picker', description: formatErrorMessage(error), placement: 'topRight', duration: 3 },
+				{
+					message: 'Could not open the file picker',
+					description: formatErrorMessage(error),
+					placement: 'topRight',
+					duration: 3
+				},
 				'error'
 			);
 		}
@@ -308,7 +322,11 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 				);
 			} catch (error) {
 				api.logger.error(error);
-				dispatchSessionEvent({ type: 'build-index-failed', forceRebuild, message: formatErrorMessage(error) });
+				dispatchSessionEvent({
+					type: 'build-index-failed',
+					forceRebuild,
+					message: formatErrorMessage(error)
+				});
 				openNotification(
 					{
 						message: 'Block index update failed',
@@ -328,7 +346,13 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	}, []);
 
 	const selectBlockLookupRow = useCallback((rowKey: string, selection: { range: boolean; toggle: boolean }, orderedRowKeys: string[]) => {
-		dispatchSessionEvent({ type: 'selection-row-requested', rowKey, orderedRowKeys, range: selection.range, toggle: selection.toggle });
+		dispatchSessionEvent({
+			type: 'selection-row-requested',
+			rowKey,
+			orderedRowKeys,
+			range: selection.range,
+			toggle: selection.toggle
+		});
 	}, []);
 
 	const selectSingleBlockLookupRow = useCallback((rowKey?: string) => {
@@ -350,7 +374,10 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	const setRenderedPreviewsEnabled = useCallback(
 		(nextRenderedPreviewsEnabled: boolean) => {
 			const revision = ++previewToggleRevision.current;
-			dispatchSessionEvent({ type: 'rendered-previews-enabled-changed', renderedPreviewsEnabled: nextRenderedPreviewsEnabled });
+			dispatchSessionEvent({
+				type: 'rendered-previews-enabled-changed',
+				renderedPreviewsEnabled: nextRenderedPreviewsEnabled
+			});
 			void (async () => {
 				try {
 					const requested = {

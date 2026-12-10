@@ -329,7 +329,10 @@ function findVanillaAssemblyPath(gameExec: string | null | undefined): string | 
 	return fs.existsSync(assemblyPath) ? assemblyPath : null;
 }
 
-export function collectBlockLookupSources(request: BlockLookupBuildRequest): { sources: BlockLookupSourceRecord[]; workshopRoot: string } {
+export function collectBlockLookupSources(request: BlockLookupBuildRequest): {
+	sources: BlockLookupSourceRecord[];
+	workshopRoot: string;
+} {
 	const sourceMap = new Map<string, BlockLookupSourceRecord>();
 
 	(request.modSources || []).forEach((modSource) => {

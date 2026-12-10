@@ -1322,7 +1322,13 @@ function MainCollectionViewComponent(props: CollectionViewProps) {
 		<div
 			ref={tableRootRef}
 			className="MainCollectionTableRoot"
-			style={{ width: width ?? '100%', height: height ?? '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }}
+			style={{
+				width: width ?? '100%',
+				height: height ?? '100%',
+				minWidth: 0,
+				minHeight: 0,
+				overflow: 'hidden'
+			}}
 		>
 			<div className={`MainCollectionVirtualShell${launchingGame ? ' is-loading' : ''}`}>
 				<div

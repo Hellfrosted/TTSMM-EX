@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { type AppConfig, cloneCollection, type ModCollection } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { useCollections } from '../../renderer/hooks/collections/useCollections';
@@ -221,7 +221,10 @@ describe('useCollections', () => {
 	it('does not persist a queued save after its draft generation changes', async () => {
 		const draft = { name: 'default', mods: ['local:original'] };
 		const firstSave = createDeferred<CollectionContentSaveResult>();
-		const appState = createAppState({ activeCollection: draft, allCollections: new Map([[draft.name, draft]]) });
+		const appState = createAppState({
+			activeCollection: draft,
+			allCollections: new Map([[draft.name, draft]])
+		});
 		let generation = 0;
 		vi.mocked(window.electron.updateCollection).mockReturnValueOnce(firstSave.promise);
 		const { result } = renderCollectionsHook(appState, { getDraftGeneration: () => generation });

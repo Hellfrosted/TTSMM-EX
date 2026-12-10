@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DisplayModData, ModType } from '../../model';
 import { MainCollectionVirtualRow } from '../../renderer/components/collections/main-collection-row';
 

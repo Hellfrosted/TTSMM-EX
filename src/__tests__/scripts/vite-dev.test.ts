@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { EventEmitter } from 'node:events';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -25,7 +25,11 @@ it('keeps the current Electron process when the previous process exits late', as
 	vi.doMock('node:child_process', () => ({ spawn }));
 	vi.doMock('electron', () => ({ default: 'electron' }));
 	vi.doMock('vite', () => ({
-		createServer: vi.fn(async () => ({ listen: vi.fn(), printUrls: vi.fn(), resolvedUrls: { local: ['http://localhost:1212/'] } })),
+		createServer: vi.fn(async () => ({
+			listen: vi.fn(),
+			printUrls: vi.fn(),
+			resolvedUrls: { local: ['http://localhost:1212/'] }
+		})),
 		build: vi.fn().mockResolvedValueOnce(mainWatcher).mockResolvedValueOnce(preloadWatcher)
 	}));
 	vi.doMock('../../../vite.config', () => ({

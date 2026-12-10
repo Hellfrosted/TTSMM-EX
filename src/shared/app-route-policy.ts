@@ -22,10 +22,30 @@ export type StoredViewPath =
 export const DEFAULT_COLLECTIONS_PATH: StoredViewPath = APP_ROUTES.collectionMain;
 
 const routePolicies = [
-	{ kind: 'loading', prefix: APP_ROUTES.loading, storedPath: DEFAULT_COLLECTIONS_PATH, restoreOnStartup: false },
-	{ kind: 'settings', prefix: APP_ROUTES.settings, storedPath: APP_ROUTES.settings, restoreOnStartup: false },
-	{ kind: 'block-lookup', prefix: APP_ROUTES.blockLookup, storedPath: APP_ROUTES.blockLookup, restoreOnStartup: true },
-	{ kind: 'population-pool', prefix: APP_ROUTES.populationPool, storedPath: APP_ROUTES.populationPool, restoreOnStartup: true }
+	{
+		kind: 'loading',
+		prefix: APP_ROUTES.loading,
+		storedPath: DEFAULT_COLLECTIONS_PATH,
+		restoreOnStartup: false
+	},
+	{
+		kind: 'settings',
+		prefix: APP_ROUTES.settings,
+		storedPath: APP_ROUTES.settings,
+		restoreOnStartup: false
+	},
+	{
+		kind: 'block-lookup',
+		prefix: APP_ROUTES.blockLookup,
+		storedPath: APP_ROUTES.blockLookup,
+		restoreOnStartup: true
+	},
+	{
+		kind: 'population-pool',
+		prefix: APP_ROUTES.populationPool,
+		storedPath: APP_ROUTES.populationPool,
+		restoreOnStartup: true
+	}
 ] as const;
 
 function getRoutePolicy(pathname: string | undefined) {

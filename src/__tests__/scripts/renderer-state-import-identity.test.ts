@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript-legacy';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 const root = process.cwd();
 const rendererRoot = path.join(root, 'src', 'renderer');
@@ -19,7 +19,9 @@ function walkSourceFiles(directoryPath: string): string[] {
 	for (const entry of entries) {
 		const entryPath = path.join(directoryPath, entry.name);
 		if (entry.isDirectory()) {
-			if (entry.name === '__tests__' || entry.name === 'node_modules') {
+			// `.tmp` holds transient generated worker scripts (see smoke-steamworks),
+			// not source under layer governance; scanning it races worker cleanup.
+			if (entry.name === '__tests__' || entry.name === 'node_modules' || entry.name === '.tmp') {
 				continue;
 			}
 			files.push(...walkSourceFiles(entryPath));
@@ -171,20 +173,29 @@ function isTypeOnlyExportDeclaration(node: ts.ExportDeclaration): boolean {
 
 function getImportDeclarationInfo(node: ts.ImportDeclaration): ImportSpecifierInfo | undefined {
 	return ts.isStringLiteral(node.moduleSpecifier)
-		? { specifier: node.moduleSpecifier.text, isTypeOnly: isTypeOnlyImportDeclaration(node) }
+		? {
+				specifier: node.moduleSpecifier.text,
+				isTypeOnly: isTypeOnlyImportDeclaration(node)
+			}
 		: undefined;
 }
 
 function getExportDeclarationInfo(node: ts.ExportDeclaration): ImportSpecifierInfo | undefined {
 	return node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
-		? { specifier: node.moduleSpecifier.text, isTypeOnly: isTypeOnlyExportDeclaration(node) }
+		? {
+				specifier: node.moduleSpecifier.text,
+				isTypeOnly: isTypeOnlyExportDeclaration(node)
+			}
 		: undefined;
 }
 
 function getImportEqualsInfo(node: ts.ImportEqualsDeclaration): ImportSpecifierInfo | undefined {
 	const moduleReference = node.moduleReference;
 	return ts.isExternalModuleReference(moduleReference) && ts.isStringLiteral(moduleReference.expression)
-		? { specifier: moduleReference.expression.text, isTypeOnly: node.isTypeOnly }
+		? {
+				specifier: moduleReference.expression.text,
+				isTypeOnly: node.isTypeOnly
+			}
 		: undefined;
 }
 

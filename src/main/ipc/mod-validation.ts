@@ -46,5 +46,7 @@ export function parseReadModMetadataPayload(
 }
 
 export function parseModContextMenuPayload(channel: ValidChannel, payload: unknown): ModContextMenuRequest {
-	return parseEffectIpcPayload(channel, modContextMenuRequestSchema, payload, { onExcessProperty: 'error' });
+	return parseEffectIpcPayload(channel, modContextMenuRequestSchema, payload, {
+		onExcessProperty: 'error'
+	});
 }

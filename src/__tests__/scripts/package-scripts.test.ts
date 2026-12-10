@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { copyGreenworksRuntime } from '../../../scripts/lib/greenworks-runtime';
 import { BLOCK_LOOKUP_INDEX_VERSION } from '../../../src/shared/block-lookup';
 
@@ -15,7 +15,7 @@ interface BlockLookupHelpOutput {
 }
 
 function runHelpBlockLookup(args: string[]) {
-	return spawnSync(process.execPath, ['--import=tsx', './scripts/help.ts', 'block-lookup', ...args], {
+	return spawnSync(process.execPath, ['--import=vite-plus/register', './scripts/help.ts', 'block-lookup', ...args], {
 		cwd: process.cwd(),
 		encoding: 'utf8'
 	});
@@ -131,7 +131,7 @@ describe('package scripts', () => {
 	});
 
 	it('lists only source-owned package scripts in help output', () => {
-		const output = execFileSync(process.execPath, ['--import=tsx', './scripts/help.ts'], {
+		const output = execFileSync(process.execPath, ['--import=vite-plus/register', './scripts/help.ts'], {
 			cwd: process.cwd(),
 			encoding: 'utf8'
 		});
