@@ -11,6 +11,11 @@ interface SearchableBlockLookupRecord {
 	blockId: string;
 	deprecated: boolean;
 	sortLabel: string;
+	// Position in localeCompare(sortLabel) order, assigned by
+	// createWarmBlockLookupSearchIndex. Lets search skip per-comparison
+	// localeCompare calls; absent on hand-built warm indexes, which fall
+	// back to comparing sortLabel directly.
+	labelRank?: number;
 }
 
 export interface WarmBlockLookupSearchIndex {
@@ -45,23 +50,31 @@ export function createWarmBlockLookupSearchIndex(index: PersistedBlockLookupInde
 		return null;
 	}
 
+	const records: SearchableBlockLookupRecord[] = index.records.map((record) => {
+		const blockName = record.blockName.toLowerCase();
+		const internalName = record.internalName.toLowerCase();
+		const blockId = record.blockId.toLowerCase();
+		return {
+			record,
+			blob: buildSearchBlob(record),
+			blockName,
+			internalName,
+			blockId,
+			deprecated: internalName.startsWith('_deprecated_') || blockName.startsWith('deprecated '),
+			sortLabel: `${record.modTitle}\0${record.blockName}`
+		};
+	});
+	// Stable: collator-equal labels keep index order, matching the search
+	// comparator's tie behavior on the pre-sorted array.
+	records.sort((left, right) => left.sortLabel.localeCompare(right.sortLabel));
+	records.forEach((record, labelRank) => {
+		record.labelRank = labelRank;
+	});
+
 	return {
 		builtAt: index.builtAt,
 		stats: createBlockLookupIndexStats(index),
-		records: index.records.map((record) => {
-			const blockName = record.blockName.toLowerCase();
-			const internalName = record.internalName.toLowerCase();
-			const blockId = record.blockId.toLowerCase();
-			return {
-				record,
-				blob: buildSearchBlob(record),
-				blockName,
-				internalName,
-				blockId,
-				deprecated: internalName.startsWith('_deprecated_') || blockName.startsWith('deprecated '),
-				sortLabel: `${record.modTitle}\0${record.blockName}`
-			};
-		})
+		records
 	};
 }
 
@@ -99,6 +112,10 @@ export function searchWarmBlockLookupRecordMatches(
 
 			if (left.deprecated !== right.deprecated) {
 				return left.deprecated ? 1 : -1;
+			}
+
+			if (left.labelRank !== undefined && right.labelRank !== undefined) {
+				return left.labelRank - right.labelRank;
 			}
 
 			return left.sortLabel.localeCompare(right.sortLabel);
