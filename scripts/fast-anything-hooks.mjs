@@ -2,9 +2,9 @@
 // (fast-anything scan/port/verify): maps the tsconfig path aliases and adds the
 // ".ts" extension Node requires, so profile line numbers match the sources.
 import { existsSync, readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript-legacy';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALIASES = {
@@ -44,7 +44,15 @@ export function load(url, context, nextLoad) {
 		const filePath = fileURLToPath(url);
 		if (filePath.startsWith(root + path.sep) && (filePath.endsWith('.ts') || filePath.endsWith('.mts'))) {
 			const source = readFileSync(filePath, 'utf8');
-			return { format: 'module', source: stripTypeScriptTypes(source), shortCircuit: true };
+			// Full transpile (not Node's strip-only): repo sources use enums and
+			// bare type-only imports that strip mode cannot link. Line numbers
+			// drift versus the originals, which only affects fast-anything scan
+			// source mapping, not execution.
+			const { outputText } = ts.transpileModule(source, {
+				compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+				fileName: filePath
+			});
+			return { format: 'module', source: outputText, shortCircuit: true };
 		}
 	}
 	return nextLoad(url, context);
