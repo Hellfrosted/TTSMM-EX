@@ -209,15 +209,28 @@ describe('collection handlers', () => {
 		});
 	});
 
-	it('renames a collection to a case-variant name resolving to the same file in place', () => {
+	it('renames a collection to a case-variant name', () => {
 		expect(updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] })).toBe(true);
+		const collectionsDir = path.join(tempDir, 'collections');
+		// On a case-insensitive filesystem Default.json is the same file as
+		// default.json and the rename rewrites it in place; on a case-sensitive
+		// filesystem it is a distinct target and the source file is removed.
+		const caseVariantIsSameFile = fs.existsSync(path.join(collectionsDir, 'Default.json'));
 
 		expect(renameCollectionFile(tempDir, { name: 'default', mods: ['local:new'] }, 'Default')).toBe(true);
-		expect(readCollectionFile(tempDir, 'default')).toEqual({
-			name: 'default',
-			mods: ['local:new']
-		});
-		expect(fs.readdirSync(path.join(tempDir, 'collections'))).toHaveLength(1);
+		expect(fs.readdirSync(collectionsDir)).toHaveLength(1);
+		if (caseVariantIsSameFile) {
+			expect(readCollectionFile(tempDir, 'default')).toEqual({
+				name: 'default',
+				mods: ['local:new']
+			});
+		} else {
+			expect(readCollectionFile(tempDir, 'Default')).toEqual({
+				name: 'Default',
+				mods: ['local:new']
+			});
+			expect(readCollectionFile(tempDir, 'default')).toBeNull();
+		}
 	});
 
 	it('removes the newly written rename target when deleting the source collection fails', () => {
