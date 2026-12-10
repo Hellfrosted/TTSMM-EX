@@ -1,7 +1,8 @@
 import { Effect } from 'effect';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildWorkshopMod, createModInventoryContext, fetchWorkshopMods, processSteamModResults } from '../../main/mod-fetcher';
 import { ModInventoryProgress } from '../../main/mod-inventory-progress';
 import { scanModInventory } from '../../main/mod-inventory-scan';
@@ -15,6 +16,7 @@ import Steamworks from '../../main/steamworks';
 import { UGCItemState } from '../../main/steamworks/types';
 import { WorkshopMetadataLookupFailure, WorkshopPagingFailure } from '../../main/workshop-errors';
 import { ModType } from '../../model/Mod';
+import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
 import { createTempDir, createWorkshopDetails } from './test-utils';
 
 function runWithSteamPersonaCache<A, E>(effect: Effect.Effect<A, E, SteamPersonaCache>): Promise<A> {
@@ -22,7 +24,16 @@ function runWithSteamPersonaCache<A, E>(effect: Effect.Effect<A, E, SteamPersona
 }
 
 describe('ModFetcher', () => {
+	let workshopCacheDir = '';
+
+	beforeEach(() => {
+		workshopCacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttsmm-workshop-cache-'));
+		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, workshopCacheDir);
+	});
+
 	afterEach(() => {
+		vi.unstubAllEnvs();
+		fs.rmSync(workshopCacheDir, { recursive: true, force: true });
 		vi.restoreAllMocks();
 	});
 
@@ -588,8 +599,8 @@ describe('ModFetcher', () => {
 			]);
 
 			expect(getSubscribedItems).toHaveBeenCalledTimes(1);
-			expect(getUGCDetails).toHaveBeenCalledTimes(3);
-			expect(getUGCDetails).toHaveBeenNthCalledWith(3, ['789'], expect.any(Function), expect.any(Function));
+			expect(getUGCDetails).toHaveBeenCalledTimes(2);
+			expect(getUGCDetails).toHaveBeenNthCalledWith(2, ['789'], expect.any(Function), expect.any(Function));
 			expect(ugcGetUserItems).not.toHaveBeenCalled();
 		} finally {
 			fs.rmSync(tempDir, { recursive: true, force: true });

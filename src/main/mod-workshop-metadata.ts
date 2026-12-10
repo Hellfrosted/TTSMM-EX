@@ -1,9 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Duration, Effect } from 'effect';
+import { app } from 'electron';
 import log from 'electron-log';
 import type { ModData } from '../model';
 import { createWorkshopPlaceholderMod } from '../model';
 import { SteamPersonaCache } from './steam-persona-cache';
 import Steamworks, { type SteamUGCDetails, UGCItemState } from './steamworks';
+import { writeUtf8FileAtomicEffect } from './storage';
+import { getDefaultAppDataDir, resolveUserDataPath } from './user-data';
 import { WorkshopMetadataLookupFailure } from './workshop-errors';
 import workshopSnapshotData from './workshop-snapshot.json';
 
@@ -36,26 +41,109 @@ interface WorkshopSnapshotEntry {
 
 type SteamUGCDetailsWithSnapshotAuthor = SteamUGCDetails & { readonly authorName?: string | null };
 
+interface WorkshopMetadataCacheEntry extends WorkshopSnapshotEntry {
+	fetchedAt: number;
+}
+
+const WORKSHOP_METADATA_CACHE_FILENAME = 'workshop-metadata-cache.json';
+
 // Bundled snapshot of TerraTech workshop metadata (see
 // scripts/ship-workshop-data.ts). The scene is stable, so known items are
-// served from here; only missing or locally-stale ids are fetched from Steam.
-const workshopSnapshotById = new Map<string, WorkshopSnapshotEntry>(
-	(workshopSnapshotData.items as WorkshopSnapshotEntry[]).map((entry) => [entry.workshopID, entry])
+// served from here or from the persistent local cache; only missing or
+// locally-stale ids are fetched from Steam at runtime. Locally fetched
+// entries are persisted under the user data dir so they survive relaunch:
+// a player who installs everything after a snapshot ships fetches each item
+// once, then never again until Steam itself flags it stale.
+const workshopSnapshotGeneratedAtMs = Date.parse(workshopSnapshotData.generatedAt);
+const workshopSnapshotById = new Map<string, WorkshopMetadataCacheEntry>(
+	(workshopSnapshotData.items as WorkshopSnapshotEntry[]).map((entry) => [
+		entry.workshopID,
+		{ ...entry, fetchedAt: workshopSnapshotGeneratedAtMs }
+	])
 );
 
-function hasLocalUpdateSignal(entry: WorkshopSnapshotEntry): boolean {
+let workshopMetadataCache: { cachePath: string; entries: Map<string, WorkshopMetadataCacheEntry> } | undefined;
+
+function getWorkshopMetadataCachePath(): string {
+	const appDataDir = app?.getPath('appData') ?? getDefaultAppDataDir();
+	return path.join(resolveUserDataPath({ getPath: () => appDataDir }, process.env), WORKSHOP_METADATA_CACHE_FILENAME);
+}
+
+function readWorkshopMetadataCacheEntries(cachePath: string): Map<string, WorkshopMetadataCacheEntry> {
+	try {
+		const raw = fs.readFileSync(cachePath, 'utf8');
+		const parsed = JSON.parse(raw) as { entries?: WorkshopMetadataCacheEntry[] };
+		return new Map((parsed.entries ?? []).map((entry) => [entry.workshopID, entry]));
+	} catch {
+		return new Map();
+	}
+}
+
+function loadWorkshopMetadataCache(): Map<string, WorkshopMetadataCacheEntry> {
+	const cachePath = getWorkshopMetadataCachePath();
+	if (workshopMetadataCache?.cachePath !== cachePath) {
+		workshopMetadataCache = { cachePath, entries: readWorkshopMetadataCacheEntries(cachePath) };
+	}
+	return workshopMetadataCache.entries;
+}
+
+function toWorkshopMetadataCacheEntry(detail: SteamUGCDetails, authorName: string | null, fetchedAt: number): WorkshopMetadataCacheEntry {
+	return {
+		authorName,
+		children: (detail.children ?? []).map((childId) => childId.toString()),
+		description: detail.description ?? '',
+		fetchedAt,
+		fileSize: detail.fileSize ?? 0,
+		previewURL: detail.previewURL ?? '',
+		result: detail.result,
+		steamIDOwner: String(detail.steamIDOwner ?? '0'),
+		tagsDisplayNames: detail.tagsDisplayNames ?? [],
+		timeAddedToUserList: detail.timeAddedToUserList ?? 0,
+		timeCreated: detail.timeCreated ?? 0,
+		timeUpdated: detail.timeUpdated ?? 0,
+		title: detail.title ?? '',
+		visibility: detail.visibility ?? 0,
+		workshopID: detail.publishedFileId.toString()
+	};
+}
+
+const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEntry>) =>
+	writeUtf8FileAtomicEffect(
+		getWorkshopMetadataCachePath(),
+		JSON.stringify({
+			version: 1,
+			entries: [...cache.values()].sort((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
+		})
+	).pipe(Effect.catch((error) => Effect.sync(() => log.warn('Failed to persist workshop metadata cache', error))));
+
+function getFreshestWorkshopEntry(
+	workshopID: string,
+	localCache: Map<string, WorkshopMetadataCacheEntry>
+): WorkshopMetadataCacheEntry | undefined {
+	const snapshotEntry = workshopSnapshotById.get(workshopID);
+	const cachedEntry = localCache.get(workshopID);
+	if (!cachedEntry || (snapshotEntry && snapshotEntry.fetchedAt > cachedEntry.fetchedAt)) {
+		return snapshotEntry;
+	}
+	return cachedEntry;
+}
+
+function hasLocalUpdateSignal(entry: WorkshopMetadataCacheEntry): boolean {
 	const state = Steamworks.ugcGetItemState(BigInt(entry.workshopID));
 	if ((state & UGCItemState.NeedsUpdate) !== 0) {
 		return true;
 	}
 	const installInfo = Steamworks.ugcGetItemInstallInfo(BigInt(entry.workshopID));
-	return installInfo !== undefined && installInfo.timestamp > entry.timeUpdated;
+	// installInfo.timestamp is the local download wall-clock time, so compare
+	// it against when the entry was captured — not the item's own last-edit
+	// time (a download always happens after the edit it installs).
+	return installInfo !== undefined && installInfo.timestamp * 1000 > entry.fetchedAt;
 }
 
 // Staleness is answered locally: the Steam client already tracks workshop
-// state (NeedsUpdate bit, installed-copy timestamp) without us fetching
-// anything. Only entries it flags are refetched from Steam.
-function isSnapshotEntryStale(entry: WorkshopSnapshotEntry): boolean {
+// state (NeedsUpdate bit, install timestamp) without us fetching anything.
+// Only entries it flags are refetched from Steam.
+function isWorkshopEntryStale(entry: WorkshopMetadataCacheEntry): boolean {
 	try {
 		return hasLocalUpdateSignal(entry);
 	} catch {
@@ -63,11 +151,7 @@ function isSnapshotEntryStale(entry: WorkshopSnapshotEntry): boolean {
 	}
 }
 
-function getSnapshotWorkshopDetails(workshopID: bigint): SteamUGCDetailsWithSnapshotAuthor | undefined {
-	const entry = workshopSnapshotById.get(workshopID.toString());
-	if (!entry) {
-		return undefined;
-	}
+function materializeWorkshopEntry(entry: WorkshopMetadataCacheEntry): SteamUGCDetailsWithSnapshotAuthor {
 	return {
 		acceptForUse: true,
 		authorName: entry.authorName,
@@ -84,7 +168,7 @@ function getSnapshotWorkshopDetails(workshopID: bigint): SteamUGCDetailsWithSnap
 		previewFile: '',
 		previewFileSize: 0,
 		previewURL: entry.previewURL,
-		publishedFileId: workshopID,
+		publishedFileId: BigInt(entry.workshopID),
 		result: entry.result,
 		score: 0,
 		steamIDOwner: entry.steamIDOwner,
@@ -136,15 +220,30 @@ const fetchRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 	workshopIDs: bigint[]
 ): Effect.fn.Return<SteamUGCDetails[], WorkshopMetadataLookupFailure> {
+	const localCache = yield* Effect.sync(loadWorkshopMetadataCache);
 	const missingWorkshopIDs = workshopIDs.filter((workshopID) => {
-		const entry = workshopSnapshotById.get(workshopID.toString());
-		return !entry || isSnapshotEntryStale(entry);
+		const entry = getFreshestWorkshopEntry(workshopID.toString(), localCache);
+		return !entry || isWorkshopEntryStale(entry);
 	});
 	const fetchedDetails = missingWorkshopIDs.length > 0 ? yield* fetchRawWorkshopDetailsForList(missingWorkshopIDs) : [];
+	if (fetchedDetails.length > 0) {
+		const fetchedAt = Date.now();
+		for (const detail of fetchedDetails) {
+			const workshopID = detail.publishedFileId.toString();
+			const previousEntry = getFreshestWorkshopEntry(workshopID, localCache);
+			localCache.set(workshopID, toWorkshopMetadataCacheEntry(detail, previousEntry?.authorName ?? null, fetchedAt));
+		}
+		yield* persistWorkshopMetadataCache(localCache);
+	}
 	const fetchedById = new Map(fetchedDetails.map((detail) => [detail.publishedFileId.toString(), detail]));
 	return workshopIDs.flatMap((workshopID) => {
-		const detail = fetchedById.get(workshopID.toString()) ?? getSnapshotWorkshopDetails(workshopID);
-		return detail ? [detail] : [];
+		const fetched = fetchedById.get(workshopID.toString());
+		if (fetched) {
+			return [fetched];
+		}
+		const entry = getFreshestWorkshopEntry(workshopID.toString(), localCache);
+		const materialized = entry ? materializeWorkshopEntry(entry) : undefined;
+		return materialized ? [materialized] : [];
 	});
 });
 
