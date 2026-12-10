@@ -53,7 +53,7 @@ describe('steam persona resolution', () => {
 		await expect(secondLookup).resolves.toBe('Player One');
 	});
 
-	it('falls back to the raw steam id after the timeout', async () => {
+	it('returns undefined after the timeout and caches names that arrive late', async () => {
 		vi.useFakeTimers();
 		mockSteamworks.requestUserInformation.mockReturnValue(true);
 		mockSteamworks.getFriendPersonaName.mockReturnValue('');
@@ -70,10 +70,17 @@ describe('steam persona resolution', () => {
 		});
 		vi.advanceTimersByTime(60_000);
 
-		await expect(lookup).resolves.toBe('456');
+		await expect(lookup).resolves.toBeUndefined();
+
+		mockSteamworks.getFriendPersonaName.mockReturnValue('Late Player');
+		personaStateChangeListener?.('456');
+		await vi.advanceTimersByTimeAsync(0);
+
+		await expect(runtime.runPromise(SteamPersonaCache['use']((cache) => cache.resolve('456')))).resolves.toBe('Late Player');
+		expect(mockSteamworks.requestUserInformation).toHaveBeenCalledTimes(1);
 	});
 
-	it('does not let a completed lookup timeout resolve a later lookup for the same user', async () => {
+	it('keeps a resolved persona name for later lookups instead of requesting it again', async () => {
 		vi.useFakeTimers();
 		mockSteamworks.requestUserInformation.mockReturnValue(true);
 		mockSteamworks.getFriendPersonaName.mockReturnValue('');
@@ -87,12 +94,12 @@ describe('steam persona resolution', () => {
 		mockSteamworks.getFriendPersonaName.mockReturnValue('First name');
 		personaStateChangeListener?.('123');
 		await expect(first).resolves.toBe('First name');
-		mockSteamworks.getFriendPersonaName.mockReturnValue('');
-		const second = runtime.runPromise(SteamPersonaCache['use']((cache) => cache.resolve('123', 5000)));
-		await vi.waitFor(() => expect(mockSteamworks.requestUserInformation).toHaveBeenCalledTimes(2));
+
+		// The first lookup's 1s timeout fork is still pending; firing it must
+		// not evict or overwrite the resolved name.
 		await vi.advanceTimersByTimeAsync(1000);
-		mockSteamworks.getFriendPersonaName.mockReturnValue('Second name');
-		personaStateChangeListener?.('123');
-		await expect(second).resolves.toBe('Second name');
+		mockSteamworks.getFriendPersonaName.mockReturnValue('');
+		await expect(runtime.runPromise(SteamPersonaCache['use']((cache) => cache.resolve('123', 5000)))).resolves.toBe('First name');
+		expect(mockSteamworks.requestUserInformation).toHaveBeenCalledTimes(1);
 	});
 });

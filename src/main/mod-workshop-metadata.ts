@@ -77,7 +77,9 @@ export const populateWorkshopModMetadata = Effect.fnUntraced(function* (
 
 	const personaCache = yield* SteamPersonaCache;
 	const author = yield* personaCache.resolve(steamUGCDetails.steamIDOwner);
-	potentialMod.authors = [author];
+	if (author !== undefined) {
+		potentialMod.authors = [author];
+	}
 });
 
 export const getWorkshopDetailsMap = Effect.fnUntraced(function* (
