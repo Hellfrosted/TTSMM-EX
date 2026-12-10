@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import {
 	BlockLookupColumnTitles,
 	type BlockLookupViewConfig,
@@ -23,11 +23,41 @@ import { normalizePopulationPoolViewConfig } from '../../shared/population-pool-
 
 function createDefaultBlockLookupColumns(): BlockLookupColumnConfig[] {
 	return [
-		{ key: 'preview', title: BlockLookupColumnTitles.PREVIEW, visible: true, defaultWidth: 92, minWidth: 76 },
-		{ key: 'blockName', title: BlockLookupColumnTitles.BLOCK, visible: true, defaultWidth: 200, minWidth: 96 },
-		{ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND, visible: true, defaultWidth: 320, minWidth: 140 },
-		{ key: 'internalName', title: BlockLookupColumnTitles.INTERNAL_NAME, visible: true, defaultWidth: 220, minWidth: 136 },
-		{ key: 'modTitle', title: BlockLookupColumnTitles.MOD, visible: true, defaultWidth: 176, minWidth: 96 }
+		{
+			key: 'preview',
+			title: BlockLookupColumnTitles.PREVIEW,
+			visible: true,
+			defaultWidth: 92,
+			minWidth: 76
+		},
+		{
+			key: 'blockName',
+			title: BlockLookupColumnTitles.BLOCK,
+			visible: true,
+			defaultWidth: 200,
+			minWidth: 96
+		},
+		{
+			key: 'spawnCommand',
+			title: BlockLookupColumnTitles.SPAWN_COMMAND,
+			visible: true,
+			defaultWidth: 320,
+			minWidth: 140
+		},
+		{
+			key: 'internalName',
+			title: BlockLookupColumnTitles.INTERNAL_NAME,
+			visible: true,
+			defaultWidth: 220,
+			minWidth: 136
+		},
+		{
+			key: 'modTitle',
+			title: BlockLookupColumnTitles.MOD,
+			visible: true,
+			defaultWidth: 176,
+			minWidth: 96
+		}
 	];
 }
 
@@ -317,9 +347,17 @@ describe('view-config-persistence', () => {
 	});
 
 	it('preserves each workspace’s persisted defaults and rejects invalid table values', () => {
-		expect(normalizeMainCollectionConfig({ smallRows: false, columnWidthConfig: { Name: 288, ID: Number.NaN } })).toEqual({});
 		expect(
-			normalizeBlockLookupViewConfig({ smallRows: false, columnWidthConfig: { preview: 92, blockName: Number.POSITIVE_INFINITY } })
+			normalizeMainCollectionConfig({
+				smallRows: false,
+				columnWidthConfig: { Name: 288, ID: Number.NaN }
+			})
+		).toEqual({});
+		expect(
+			normalizeBlockLookupViewConfig({
+				smallRows: false,
+				columnWidthConfig: { preview: 92, blockName: Number.POSITIVE_INFINITY }
+			})
 		).toEqual({});
 		const pool = normalizePopulationPoolViewConfig({
 			smallRows: false,

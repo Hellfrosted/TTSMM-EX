@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 type AppModule = typeof import('../renderer/App');
 type AppRoutesModule = typeof import('../renderer/routes');
@@ -188,7 +188,9 @@ describe('App', () => {
 			</MemoryRouter>
 		);
 
-		const collectionsButton = await screen.findByTitle('Mod Collections', undefined, { timeout: 5000 });
+		const collectionsButton = await screen.findByTitle('Mod Collections', undefined, {
+			timeout: 5000
+		});
 
 		expect(screen.getByTestId('location')).toHaveTextContent('/settings');
 		expect(document.querySelector('[data-view-stage="collections"]')).not.toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import type { ModData } from '../../model';
 import { ModType, SessionMods, setupDescriptors } from '../../model';
 import { getDisplayedCollectionRecord, projectCollectionRowsWithErrors } from '../../renderer/collection-mod-display';
@@ -108,8 +108,20 @@ describe('collection-mod-projection', () => {
 
 	it('ignores non-printable workshop tags when filtering', () => {
 		const rows: ModData[] = [
-			{ uid: 'workshop:1', id: 'BadTag', name: 'Bad Tag Mod', type: ModType.WORKSHOP, tags: ['\u0000\u0000\u0000\u0000'] },
-			{ uid: 'workshop:2', id: 'GoodTag', name: 'Good Tag Mod', type: ModType.WORKSHOP, tags: ['Blocks', ' mods ', 'bf'] }
+			{
+				uid: 'workshop:1',
+				id: 'BadTag',
+				name: 'Bad Tag Mod',
+				type: ModType.WORKSHOP,
+				tags: ['\u0000\u0000\u0000\u0000']
+			},
+			{
+				uid: 'workshop:2',
+				id: 'GoodTag',
+				name: 'Good Tag Mod',
+				type: ModType.WORKSHOP,
+				tags: ['Blocks', ' mods ', 'bf']
+			}
 		];
 
 		expect(getCollectionRowFilterTags(rows[0])).toEqual([]);
@@ -121,7 +133,12 @@ describe('collection-mod-projection', () => {
 
 	it('uses the latest session record for the displayed details row and falls back to the current record', () => {
 		const staleRecord = { uid: 'workshop:1', id: 'Old', name: 'Old Name', type: ModType.WORKSHOP };
-		const refreshedRecord = { uid: 'workshop:1', id: 'New', name: 'New Name', type: ModType.WORKSHOP };
+		const refreshedRecord = {
+			uid: 'workshop:1',
+			id: 'New',
+			name: 'New Name',
+			type: ModType.WORKSHOP
+		};
 		const session = sessionWithRows([refreshedRecord]);
 
 		expect(getDisplayedCollectionRecord(session, staleRecord)).toBe(refreshedRecord);

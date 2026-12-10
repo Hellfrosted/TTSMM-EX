@@ -167,7 +167,9 @@ export function createContextMenuTemplate(record: ModData, mainWindowProvider: M
 		template.push({
 			label: 'Show in Explorer',
 			click: () => {
-				shell.openPath(record.path!);
+				shell.openPath(record.path!).catch((error: unknown) => {
+					log.error(`Failed to open mod path in Explorer. path=${record.path} error=${String(error)}`);
+				});
 			}
 		});
 	}

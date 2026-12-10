@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { MainColumnTitles } from '../../model';
 import { createMainTableSettingsFormValues, toMainCollectionConfig } from '../../renderer/collection-manager-form-validation';
 

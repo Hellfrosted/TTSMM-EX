@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { AppConfigKeys, type AppState, LogLevel, NLogLevel } from '../../model';
 import { SettingsView } from '../../renderer/views/SettingsView';
 import { createAppState, createTestConfig, renderWithTestProviders } from './test-utils';
@@ -40,7 +40,9 @@ afterEach(() => {
 
 describe('SettingsView', () => {
 	it('keeps the remaining override row when an earlier row is removed', async () => {
-		renderSettingsView({ config: createTestConfig({ logParams: { First: NLogLevel.ERROR, Second: NLogLevel.INFO } }) });
+		renderSettingsView({
+			config: createTestConfig({ logParams: { First: NLogLevel.ERROR, Second: NLogLevel.INFO } })
+		});
 		const secondInput = screen.getByDisplayValue('Second');
 		fireEvent.click(screen.getByRole('button', { name: 'Remove logger override 1' }));
 		await waitFor(() => expect(screen.getByDisplayValue('Second')).toBe(secondInput));
@@ -48,7 +50,9 @@ describe('SettingsView', () => {
 	it('saves close-on-launch through the settings form', async () => {
 		const { container } = renderSettingsView({ madeConfigEdits: true });
 
-		const closeOnLaunchSwitch = screen.getByRole('checkbox', { name: 'Close the app after launching TerraTech' });
+		const closeOnLaunchSwitch = screen.getByRole('checkbox', {
+			name: 'Close the app after launching TerraTech'
+		});
 		expect(closeOnLaunchSwitch).not.toBeChecked();
 
 		fireEvent.click(closeOnLaunchSwitch);
@@ -68,7 +72,9 @@ describe('SettingsView', () => {
 	it('saves NuterraSteam compatibility edits through the settings form', async () => {
 		const { container } = renderSettingsView({ madeConfigEdits: true });
 
-		const compatibilitySwitch = screen.getByRole('checkbox', { name: 'Treat NuterraSteam and NuterraSteam Beta as equivalent' });
+		const compatibilitySwitch = screen.getByRole('checkbox', {
+			name: 'Treat NuterraSteam and NuterraSteam Beta as equivalent'
+		});
 		expect(compatibilitySwitch).toBeChecked();
 
 		fireEvent.click(compatibilitySwitch);

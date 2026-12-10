@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import type { AppConfig } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { describeStartupBootError, resolveStartupNavigation, shouldAutoDiscoverGameExec } from '../../renderer/startup-loading';

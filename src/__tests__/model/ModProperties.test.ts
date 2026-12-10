@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { createModManagerUid, createModUid, parseModUid, parseWorkshopModUid } from '../../model/Mod';
 
 describe('mod UID properties', () => {

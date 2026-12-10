@@ -258,7 +258,10 @@ export const deleteActiveCollectionTransition = Effect.fnUntraced(function* (
 	if (!replacement) {
 		return yield* failActiveCollectionWithCompensation(
 			userDataPath,
-			activeCollectionCompensations.delete({ activeCollection: request.activeCollection, createdFallback: false }),
+			activeCollectionCompensations.delete({
+				activeCollection: request.activeCollection,
+				createdFallback: false
+			}),
 			'missing-target-collection',
 			'Failed to select a replacement collection'
 		);

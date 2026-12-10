@@ -293,7 +293,7 @@ export function DesktopDialog({
 	const portalTarget = document.querySelector<HTMLElement>('.AppRoot') ?? document.body;
 
 	const dialog = (
-		// biome-ignore lint/a11y/noStaticElementInteractions: the backdrop listens for outside-click dismissal while the dialog content remains semantic.
+		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the backdrop listens for outside-click dismissal while the dialog content remains semantic.
 		<div
 			ref={overlayRef}
 			className={joinClassNames(

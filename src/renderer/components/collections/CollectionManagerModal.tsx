@@ -418,7 +418,9 @@ function CollectionManagerModal({
 		mode: 'onSubmit',
 		resolver: modOverrideResolver
 	});
-	const mainConfigDraft = useWatch({ control: tableSettingsForm.control }) as MainCollectionTableSettingsFormValues;
+	const mainConfigDraft = useWatch({
+		control: tableSettingsForm.control
+	}) as MainCollectionTableSettingsFormValues;
 	const activeCollectionName = appState.activeCollection?.name || 'this collection';
 
 	useEffect(() => {
@@ -550,7 +552,10 @@ function CollectionManagerModal({
 					<MainTableSettingsForm
 						mainConfigDraft={mainConfigDraft}
 						setSmallRows={(checked) => {
-							tableSettingsForm.setValue('smallRows', checked, { shouldDirty: true, shouldValidate: true });
+							tableSettingsForm.setValue('smallRows', checked, {
+								shouldDirty: true,
+								shouldValidate: true
+							});
 						}}
 						setColumnActive={(id, checked) => {
 							tableSettingsForm.setValue(`columnActiveConfig.${id}`, checked, {

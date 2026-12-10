@@ -381,10 +381,25 @@ export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 				const confirmedWhileGameRunning = true;
 				const result =
 					operation === 'disable'
-						? await api.disablePopulationEntry({ row, localDir: config.localDir, confirmedWhileGameRunning, scanRequest })
+						? await api.disablePopulationEntry({
+								row,
+								localDir: config.localDir,
+								confirmedWhileGameRunning,
+								scanRequest
+							})
 						: operation === 'restore'
-							? await api.restorePopulationEntry({ row, localDir: config.localDir, confirmedWhileGameRunning, scanRequest })
-							: await api.addStablePopulationEntry({ row, localDir: config.localDir, confirmedWhileGameRunning, scanRequest });
+							? await api.restorePopulationEntry({
+									row,
+									localDir: config.localDir,
+									confirmedWhileGameRunning,
+									scanRequest
+								})
+							: await api.addStablePopulationEntry({
+									row,
+									localDir: config.localDir,
+									confirmedWhileGameRunning,
+									scanRequest
+								});
 				refreshRequestId.current++;
 				setLoading(false);
 				setScanResult(result);

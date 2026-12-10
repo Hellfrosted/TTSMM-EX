@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import React, { useEffect, useRef } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import SteamworksVerification from '../../renderer/components/loading/SteamworksVerification';
 import { AppStateProvider, useAppStateSelector } from '../../renderer/state/app-state';
 import type { SteamworksReadinessKind, SteamworksStatus } from '../../shared/ipc';

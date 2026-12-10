@@ -50,5 +50,12 @@ export function getDetailsLayout({
 		detailsOpen && !bigDetails && !showSideBySideDetails
 			? clampDetailsOverlaySize(height, MAIN_DETAILS_OVERLAY_MIN_HEIGHT, maxBottomDetailsHeight)
 			: 0;
-	return { halfDetailsLayout, showSideBySideDetails, sideDetailsWidth, bottomDetailsHeight, maxSideDetailsWidth, maxBottomDetailsHeight };
+	return {
+		halfDetailsLayout,
+		showSideBySideDetails,
+		sideDetailsWidth,
+		bottomDetailsHeight,
+		maxSideDetailsWidth,
+		maxBottomDetailsHeight
+	};
 }

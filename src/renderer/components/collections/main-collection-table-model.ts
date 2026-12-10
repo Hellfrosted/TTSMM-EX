@@ -26,7 +26,9 @@ type MainCollectionSortOrder = 'ascend' | 'descend' | null | undefined;
 
 export type MainCollectionSorter =
 	| ((a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number)
-	| { compare?: (a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number }
+	| {
+			compare?: (a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number;
+	  }
 	| undefined;
 
 interface MainCollectionSortableColumn {

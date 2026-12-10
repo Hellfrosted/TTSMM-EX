@@ -81,7 +81,10 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 	for (let offset = 0; offset < ids.length; offset += 100) {
 		const remaining = deadline - now();
 		if (remaining <= 0) {
-			throw new WorkshopFallbackFailure({ reason: 'timeout', cause: 'Workshop discovery timed out' });
+			throw new WorkshopFallbackFailure({
+				reason: 'timeout',
+				cause: 'Workshop discovery timed out'
+			});
 		}
 
 		const batch = ids.slice(offset, offset + 100);
@@ -107,7 +110,10 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 		}
 
 		if (!response?.ok) {
-			throw new WorkshopFallbackFailure({ reason: 'request-failed', cause: `HTTP ${response?.status ?? 'no response'}` });
+			throw new WorkshopFallbackFailure({
+				reason: 'request-failed',
+				cause: `HTTP ${response?.status ?? 'no response'}`
+			});
 		}
 
 		let payload: unknown;
@@ -118,7 +124,10 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 		}
 		const entries = (payload as { response?: { publishedfiledetails?: unknown } })?.response?.publishedfiledetails;
 		if (!Array.isArray(entries)) {
-			throw new WorkshopFallbackFailure({ reason: 'invalid-response', cause: 'Missing publishedfiledetails' });
+			throw new WorkshopFallbackFailure({
+				reason: 'invalid-response',
+				cause: 'Missing publishedfiledetails'
+			});
 		}
 
 		const page = readDetails(entries, batch);

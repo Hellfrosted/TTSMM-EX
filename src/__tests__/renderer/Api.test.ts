@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import api from '../../renderer/Api';
 import { createGameLaunchCommand } from '../../renderer/game-launch-command';
 import { ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels } from '../../shared/ipc-contract';
@@ -26,7 +26,12 @@ describe('renderer API helpers', () => {
 			createGameLaunchCommand({
 				workshopID: BigInt(2571814511),
 				modList: [
-					{ uid: 'workshop:2571814511', id: 'ModManager', type: 'workshop', workshopID: BigInt(2571814511) },
+					{
+						uid: 'workshop:2571814511',
+						id: 'ModManager',
+						type: 'workshop',
+						workshopID: BigInt(2571814511)
+					},
 					{ uid: 'local:My Mod', id: 'MyMod', type: 'local' }
 				],
 				logParams: {
@@ -55,7 +60,14 @@ describe('renderer API helpers', () => {
 		expect(
 			createGameLaunchCommand({
 				workshopID: BigInt(2571814511),
-				modList: [{ uid: 'workshop:2571814511', id: 'ModManager', type: 'workshop', workshopID: BigInt(2571814511) }],
+				modList: [
+					{
+						uid: 'workshop:2571814511',
+						id: 'ModManager',
+						type: 'workshop',
+						workshopID: BigInt(2571814511)
+					}
+				],
 				pureVanilla: true
 			})
 		).toEqual({

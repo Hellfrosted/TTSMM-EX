@@ -42,5 +42,12 @@ export function useCollectionRowFilters({
 		return visibleRows.reduce((count, row) => count + (selected.has(row.uid) ? 1 : 0), 0);
 	}, [selectedModIds, visibleRows]);
 	const activeFilterCount = selectedFilterTags.length + (searchString.trim().length > 0 ? 1 : 0);
-	return { availableFilterTags, selectedFilterTags, setSelectedFilterTags, visibleRows, visibleSelectedCount, activeFilterCount };
+	return {
+		availableFilterTags,
+		selectedFilterTags,
+		setSelectedFilterTags,
+		visibleRows,
+		visibleSelectedCount,
+		activeFilterCount
+	};
 }

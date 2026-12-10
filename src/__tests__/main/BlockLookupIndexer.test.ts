@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import fs from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createBlockLookupIndexModule } from '../../main/block-lookup-indexer';
 import { collectBlockLookupSources } from '../../main/block-lookup-source-discovery';
 import Steamworks from '../../main/steamworks';
@@ -67,7 +67,10 @@ describe('block lookup indexer facade', () => {
 			})
 		);
 
-		expect(indexModule.readSettings()).toEqual({ workshopRoot: '', renderedPreviewsEnabled: false });
+		expect(indexModule.readSettings()).toEqual({
+			workshopRoot: '',
+			renderedPreviewsEnabled: false
+		});
 
 		const persistedIndex = JSON.parse(fs.readFileSync(path.join(userDataPath, 'block-lookup-index.json'), 'utf8'));
 		expect(persistedIndex).toEqual({
@@ -178,9 +181,13 @@ describe('block lookup indexer facade', () => {
 		const indexModule = createBlockLookupIndexModule(userDataPath);
 
 		expect(indexModule.autoDetectWorkshopRoot({ workshopRoot: configuredRoot })).toBe(path.normalize(configuredRoot));
-		expect(collectBlockLookupSources({ workshopRoot: configuredRoot, modSources: [], forceRebuild: true }).workshopRoot).toBe(
-			path.normalize(configuredRoot)
-		);
+		expect(
+			collectBlockLookupSources({
+				workshopRoot: configuredRoot,
+				modSources: [],
+				forceRebuild: true
+			}).workshopRoot
+		).toBe(path.normalize(configuredRoot));
 	});
 
 	it('falls back to configured workshop roots when Steamworks autodetection throws', () => {
@@ -199,7 +206,11 @@ describe('block lookup indexer facade', () => {
 		});
 
 		const indexModule = createBlockLookupIndexModule(userDataPath);
-		expect(indexModule.autoDetectWorkshopRoot({ modSources: [{ uid: 'workshop:12345', workshopID: '12345' }] })).toBeNull();
+		expect(
+			indexModule.autoDetectWorkshopRoot({
+				modSources: [{ uid: 'workshop:12345', workshopID: '12345' }]
+			})
+		).toBeNull();
 		expect(
 			collectBlockLookupSources({
 				workshopRoot,
@@ -272,7 +283,12 @@ describe('block lookup indexer facade', () => {
 		const workshopRoot = path.normalize('C:/Steam/workshop/content/285920');
 
 		expect(indexer.readSettings()).toEqual({ workshopRoot: '', renderedPreviewsEnabled: false });
-		expect(indexer.saveSettings({ workshopRoot: '  C:/Steam/workshop/content/285920  ', renderedPreviewsEnabled: true })).toEqual({
+		expect(
+			indexer.saveSettings({
+				workshopRoot: '  C:/Steam/workshop/content/285920  ',
+				renderedPreviewsEnabled: true
+			})
+		).toEqual({
 			workshopRoot,
 			renderedPreviewsEnabled: true
 		});
@@ -353,7 +369,11 @@ describe('block lookup indexer facade', () => {
 		expect(indexer.search({ query: 'cannon', limit: 10 }).rows).toHaveLength(1);
 
 		await Effect.runPromise(
-			indexer.buildIndex({ workshopRoot: path.join(userDataPath, 'missing-workshop-root'), modSources: [], forceRebuild: true })
+			indexer.buildIndex({
+				workshopRoot: path.join(userDataPath, 'missing-workshop-root'),
+				modSources: [],
+				forceRebuild: true
+			})
 		);
 
 		expect(indexer.search({ query: 'alpha', limit: 10 })).toMatchObject({

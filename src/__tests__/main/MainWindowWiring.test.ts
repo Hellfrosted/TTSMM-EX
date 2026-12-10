@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const electronMock = vi.hoisted(() => {
 	const instances: MockBrowserWindow[] = [];
 
 	class MockBrowserWindow {
 		options: Record<string, unknown>;
-		loadURL = vi.fn();
+		loadURL = vi.fn(() => Promise.resolve());
 		show = vi.fn();
 		focus = vi.fn();
 		minimize = vi.fn();
@@ -97,7 +97,10 @@ describe('main window wiring', () => {
 		const { createMainWindow } = await import('../../main/window');
 		const onDidFinishLoad = vi.fn();
 
-		const mainWindow = await createMainWindow({ isDevelopment: false, onDidFinishLoad });
+		const mainWindow = await createMainWindow({
+			isDevelopment: false,
+			onDidFinishLoad
+		});
 
 		expect(electronMock.BrowserWindow).toHaveBeenCalledTimes(1);
 		expect(mainWindow).toBe(electronMock.instances[0]);
@@ -132,7 +135,9 @@ describe('main window wiring', () => {
 		expect(electronMock.instances[0].focus).toHaveBeenCalledTimes(1);
 
 		const windowOpenHandler = vi.mocked(electronMock.instances[0].webContents.setWindowOpenHandler).mock.calls[0]?.[0];
-		expect(windowOpenHandler?.({ url: 'https://example.com' })).toEqual({ action: 'deny' });
+		expect(windowOpenHandler?.({ url: 'https://example.com' })).toEqual({
+			action: 'deny'
+		});
 		expect(externalLinksMock.openExternalUrl).toHaveBeenCalledWith('https://example.com');
 		const navigateHandler = vi
 			.mocked(electronMock.instances[0].webContents.on)

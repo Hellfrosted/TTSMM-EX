@@ -202,7 +202,12 @@ export class WorkshopInventoryExpansion {
 		const records = observation.mods.flatMap((mod) => {
 			if (mod.workshopID === undefined) return [];
 			requested.delete(mod.workshopID);
-			return [{ mod, source: getWorkshopInventorySourceForKnownItem(mod.workshopID, knownWorkshopMods, 'dependency') }];
+			return [
+				{
+					mod,
+					source: getWorkshopInventorySourceForKnownItem(mod.workshopID, knownWorkshopMods, 'dependency')
+				}
+			];
 		});
 		this.addResolvedRecords(records);
 		for (const workshopID of requested) {

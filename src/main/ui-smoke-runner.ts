@@ -52,14 +52,26 @@ interface UiSmokeInteractionResult {
 
 const CHECKPOINTS: UiSmokeCheckpoint[] = [
 	{ name: 'startup', selector: '.AppRoot' },
-	{ name: 'collections', label: 'Mod Collections', selector: '[data-view-stage="collections"][data-active="true"]' },
+	{
+		name: 'collections',
+		label: 'Mod Collections',
+		selector: '[data-view-stage="collections"][data-active="true"]'
+	},
 	{
 		name: 'population-pool',
 		label: 'Population Pool',
 		selector: '[data-view-stage="population-pool"][data-active="true"] .PopulationPoolView'
 	},
-	{ name: 'block-lookup', label: 'Block Lookup', selector: '[data-view-stage="block-lookup"][data-active="true"], .BlockLookupViewLayout' },
-	{ name: 'settings', label: 'Settings', selector: '[data-view-stage="settings"][data-active="true"], .SettingsView' }
+	{
+		name: 'block-lookup',
+		label: 'Block Lookup',
+		selector: '[data-view-stage="block-lookup"][data-active="true"], .BlockLookupViewLayout'
+	},
+	{
+		name: 'settings',
+		label: 'Settings',
+		selector: '[data-view-stage="settings"][data-active="true"], .SettingsView'
+	}
 ];
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -728,10 +740,20 @@ export async function runUiSmoke(window: BrowserWindow, env: NodeJS.ProcessEnv =
 		});
 	});
 	window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-		lifecycle.push({ event: 'did-fail-load', errorCode, errorDescription, validatedURL, isMainFrame });
+		lifecycle.push({
+			event: 'did-fail-load',
+			errorCode,
+			errorDescription,
+			validatedURL,
+			isMainFrame
+		});
 	});
 	window.webContents.on('preload-error', (_event, preloadPath, error) => {
-		lifecycle.push({ event: 'preload-error', preloadPath, error: error instanceof Error ? error.stack || error.message : String(error) });
+		lifecycle.push({
+			event: 'preload-error',
+			preloadPath,
+			error: error instanceof Error ? error.stack || error.message : String(error)
+		});
 	});
 	window.webContents.on('render-process-gone', (_event, details) => {
 		lifecycle.push({ event: 'render-process-gone', details });

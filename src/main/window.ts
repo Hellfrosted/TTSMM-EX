@@ -221,7 +221,9 @@ export async function createMainWindow({ isDevelopment, onDidFinishLoad }: Windo
 		}
 	});
 
-	mainWindow.loadURL(resolveHtmlPath('index.html'));
+	mainWindow.loadURL(resolveHtmlPath('index.html')).catch((error: unknown) => {
+		log.error(`Renderer initial load failed. error=${String(error)}`);
+	});
 
 	mainWindow.webContents.on('console-message', (event) => {
 		forwardRendererConsoleMessage(event);

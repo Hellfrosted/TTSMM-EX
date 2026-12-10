@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { readConfigFile, writeConfigFile } from '../../main/config-store';
 import { registerConfigHandlers } from '../../main/ipc/config-handlers';
 import { type AppConfig, ModErrorType } from '../../model';
@@ -42,7 +42,10 @@ describe('config handlers', () => {
 		const first = { ...base, language: 'fr' };
 		const second = { ...base, gameExec: 'new-game.exe' };
 		await Promise.all([invoke(ValidChannel.UPDATE_CONFIG, first, base), invoke(ValidChannel.UPDATE_CONFIG, second, base)]);
-		expect(readConfigFile(path.join(tempDir, 'config.json'), true)).toMatchObject({ language: 'fr', gameExec: 'new-game.exe' });
+		expect(readConfigFile(path.join(tempDir, 'config.json'), true)).toMatchObject({
+			language: 'fr',
+			gameExec: 'new-game.exe'
+		});
 	});
 
 	it('merges independent view and override edits even when both start from empty containers', async () => {
@@ -74,7 +77,10 @@ describe('config handlers', () => {
 		const base = createValidConfig({ activeCollection: 'old' });
 		const result = await invoke(ValidChannel.UPDATE_CONFIG, { ...base, language: 'fr' }, base);
 		expect(result).toMatchObject({ activeCollection: 'current', language: 'fr' });
-		expect(readConfigFile(configPath, true)).toMatchObject({ activeCollection: 'current', language: 'fr' });
+		expect(readConfigFile(configPath, true)).toMatchObject({
+			activeCollection: 'current',
+			language: 'fr'
+		});
 	});
 
 	it('rejects a snapshot overwrite without a base once config exists', async () => {
@@ -281,7 +287,13 @@ describe('config handlers', () => {
 		const configPath = path.join(tempDir, 'config.json');
 		fs.writeFileSync(
 			configPath,
-			JSON.stringify({ gameExec: 'old.exe', workshopID: '1', ignoredValidationErrors: {}, userOverrides: {}, viewConfigs: {} }),
+			JSON.stringify({
+				gameExec: 'old.exe',
+				workshopID: '1',
+				ignoredValidationErrors: {},
+				userOverrides: {},
+				viewConfigs: {}
+			}),
 			'utf8'
 		);
 

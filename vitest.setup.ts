@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import '@testing-library/jest-dom/vitest';
 import { TextDecoder, TextEncoder } from 'node:util';
-import { beforeEach, vi } from 'vitest';
+import { beforeEach, vi } from 'vite-plus/test';
 import type { AppConfig, ModCollection } from './src/model';
 import { SessionMods } from './src/model';
 import type { CollectionLifecycleResult } from './src/shared/collection-lifecycle';
@@ -129,7 +129,10 @@ function createElectronMock() {
 		pathExists: vi.fn(async () => true),
 		discoverGameExecutable: vi.fn(async () => null),
 		selectPath: vi.fn(async () => null),
-		readBlockLookupSettings: vi.fn(async () => ({ workshopRoot: '', renderedPreviewsEnabled: false })),
+		readBlockLookupSettings: vi.fn(async () => ({
+			workshopRoot: '',
+			renderedPreviewsEnabled: false
+		})),
 		saveBlockLookupSettings: vi.fn(async (settings) => settings),
 		buildBlockLookupIndex: vi.fn(async () => ({
 			stats: {
@@ -149,10 +152,29 @@ function createElectronMock() {
 		getBlockLookupStats: vi.fn(async () => null),
 		autoDetectBlockLookupWorkshopRoot: vi.fn(async () => null),
 		scanPopulationPool: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [] })),
-		disablePopulationEntry: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [], operationStatus: '' })),
-		restorePopulationEntry: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [], operationStatus: '' })),
-		addStablePopulationEntry: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [], operationStatus: '' })),
-		createWorkshopPopulationRequest: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [] })),
+		disablePopulationEntry: vi.fn(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: [],
+			operationStatus: ''
+		})),
+		restorePopulationEntry: vi.fn(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: [],
+			operationStatus: ''
+		})),
+		addStablePopulationEntry: vi.fn(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: [],
+			operationStatus: ''
+		})),
+		createWorkshopPopulationRequest: vi.fn(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: []
+		})),
 		launchGame: vi.fn(async () => true),
 		isGameRunning: vi.fn(async () => false),
 		readModMetadata: vi.fn(async () => new SessionMods('', [])),

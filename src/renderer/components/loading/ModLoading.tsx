@@ -111,7 +111,11 @@ export default function ModLoadingComponent({ appState, modLoadCompleteCallback 
 			}
 			if (type === ProgressTypes.MOD_LOAD) {
 				api.logger.silly(`Mod loading progress: ${nextProgress}`);
-				dispatchLoading({ type: 'progress', progress: nextProgress, message: nextProgressMessage });
+				dispatchLoading({
+					type: 'progress',
+					progress: nextProgress,
+					message: nextProgressMessage
+				});
 			}
 		});
 

@@ -73,7 +73,10 @@ export async function readCollectionCache(collectionName: string): Promise<ModCo
 		const collection = await runRenderer(readCollectionEffect(collectionName));
 		if (generation === collectionCacheGeneration) {
 			const state = collectionCacheRef.value;
-			collectionCacheRef.set({ ...state, collections: new Map(state.collections).set(collectionName, collection) });
+			collectionCacheRef.set({
+				...state,
+				collections: new Map(state.collections).set(collectionName, collection)
+			});
 			return collection;
 		}
 	}

@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import type { MenuItemConstructorOptions } from 'electron';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	createContextMenuTemplate,
 	createDownloadModHandler,
@@ -308,7 +308,9 @@ describe('mod handlers', () => {
 		});
 
 		expect(Steamworks.ugcUnsubscribe).toHaveBeenCalledWith(BigInt(42), expect.any(Function), expect.any(Function));
-		expect(send).toHaveBeenCalledWith(ValidChannel.MOD_METADATA_UPDATE, 'workshop:42', { subscribed: false });
+		expect(send).toHaveBeenCalledWith(ValidChannel.MOD_METADATA_UPDATE, 'workshop:42', {
+			subscribed: false
+		});
 	});
 
 	it('updates subscription state when a timed-out context-menu action succeeds later', async () => {
@@ -322,7 +324,14 @@ describe('mod handlers', () => {
 			vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
 			const send = vi.fn();
 			const template = createContextMenuTemplate(
-				{ uid: 'workshop:125', type: ModType.WORKSHOP, workshopID: 125n, id: 'test', name: 'Test', subscribed: false },
+				{
+					uid: 'workshop:125',
+					type: ModType.WORKSHOP,
+					workshopID: 125n,
+					id: 'test',
+					name: 'Test',
+					subscribed: false
+				},
 				{ getWebContents: () => ({ send }) as never }
 			);
 			getSubmenuItems(template.find((item) => item.label === 'Steam Subscription'))[0].click?.({} as never, {} as never, {} as never);
@@ -330,7 +339,9 @@ describe('mod handlers', () => {
 			expect(send).not.toHaveBeenCalled();
 			finish?.(EResult.k_EResultOK);
 			await vi.advanceTimersByTimeAsync(0);
-			expect(send).toHaveBeenCalledWith(ValidChannel.MOD_METADATA_UPDATE, 'workshop:125', { subscribed: true });
+			expect(send).toHaveBeenCalledWith(ValidChannel.MOD_METADATA_UPDATE, 'workshop:125', {
+				subscribed: true
+			});
 		} finally {
 			finish?.(EResult.k_EResultOK);
 			vi.useRealTimers();
@@ -385,7 +396,14 @@ describe('mod handlers', () => {
 			await vi.advanceTimersByTimeAsync(30 * 60_000);
 			expect(await pending).toBe(false);
 			const template = createContextMenuTemplate(
-				{ uid: 'workshop:42', type: ModType.WORKSHOP, workshopID: 42n, id: 'test', name: 'Test', subscribed: false },
+				{
+					uid: 'workshop:42',
+					type: ModType.WORKSHOP,
+					workshopID: 42n,
+					id: 'test',
+					name: 'Test',
+					subscribed: false
+				},
 				{ getWebContents: () => null }
 			);
 			const action = getSubmenuItems(template.find((item) => item.label === 'Steam Subscription'))[0];
@@ -427,7 +445,14 @@ describe('mod handlers', () => {
 			vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
 			const send = vi.fn();
 			const template = createContextMenuTemplate(
-				{ uid: 'workshop:124', type: ModType.WORKSHOP, workshopID: 124n, id: 'test', name: 'Test', needsUpdate: true },
+				{
+					uid: 'workshop:124',
+					type: ModType.WORKSHOP,
+					workshopID: 124n,
+					id: 'test',
+					name: 'Test',
+					needsUpdate: true
+				},
 				{ getWebContents: () => ({ send }) as never }
 			);
 			template.find((item) => item.label === 'Update')?.click?.({} as never, {} as never, {} as never);

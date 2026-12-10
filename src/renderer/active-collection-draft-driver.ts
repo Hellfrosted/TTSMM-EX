@@ -214,7 +214,10 @@ export function createActiveCollectionDraftDriver({
 					return;
 				}
 				if (inventoryRevision !== 0 && 'validationResult' in outcome && outcome.validationResult) {
-					outcome = { ...outcome, validationResult: { ...outcome.validationResult, inventoryRevision } };
+					outcome = {
+						...outcome,
+						validationResult: { ...outcome.validationResult, inventoryRevision }
+					};
 				}
 				applyAcceptedValidationOutcome(requestId, outcome);
 			})
@@ -299,7 +302,11 @@ export function createActiveCollectionDraftDriver({
 		}
 		switch (event.type) {
 			case 'active-draft-changed':
-				applyWorkflowEvent({ type: 'active-draft-changed', config: event.config, currentDraft: event.currentDraft });
+				applyWorkflowEvent({
+					type: 'active-draft-changed',
+					config: event.config,
+					currentDraft: event.currentDraft
+				});
 				break;
 			case 'collection-content-save-completed':
 				applyWorkflowEvent({ type: 'collection-content-save-completed', ...event.completion });
@@ -318,7 +325,10 @@ export function createActiveCollectionDraftDriver({
 				applyWorkflowEvent({ type: 'runtime-facts-changed', facts: event.facts });
 				break;
 			case 'has-unsaved-draft-changed':
-				applyWorkflowEvent({ type: 'has-unsaved-draft-changed', hasUnsavedDraft: event.hasUnsavedDraft });
+				applyWorkflowEvent({
+					type: 'has-unsaved-draft-changed',
+					hasUnsavedDraft: event.hasUnsavedDraft
+				});
 				break;
 			case 'launch-anyway-requested':
 				applyWorkflowEvent({ type: 'launch-anyway-requested' });
