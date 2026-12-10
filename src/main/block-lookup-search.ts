@@ -30,7 +30,8 @@ export interface BlockLookupRecordSearchResult {
 }
 
 function buildSearchBlob(record: BlockLookupSearchRecord) {
-	return [
+	let blob = '';
+	const parts = [
 		record.blockName,
 		record.internalName,
 		record.blockId,
@@ -39,10 +40,17 @@ function buildSearchBlob(record: BlockLookupSearchRecord) {
 		record.preferredAlias,
 		record.fallbackAlias,
 		record.spawnCommand
-	]
-		.filter(Boolean)
-		.join(' ')
-		.toLowerCase();
+	];
+	for (const part of parts) {
+		if (!part) {
+			continue;
+		}
+		if (blob) {
+			blob += ' ';
+		}
+		blob += part;
+	}
+	return blob.toLowerCase();
 }
 
 export function createWarmBlockLookupSearchIndex(index: PersistedBlockLookupIndex): WarmBlockLookupSearchIndex | null {

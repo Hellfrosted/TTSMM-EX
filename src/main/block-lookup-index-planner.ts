@@ -27,7 +27,12 @@ export function createBlockLookupIndexStats(
 	removed = 0,
 	updatedBlocks = 0
 ): BlockLookupIndexStats {
-	const renderedPreviews = index.records.filter((record) => !!record.renderedPreview).length;
+	let renderedPreviews = 0;
+	for (const record of index.records) {
+		if (record.renderedPreview) {
+			renderedPreviews += 1;
+		}
+	}
 
 	return {
 		sources: index.sources.length,
