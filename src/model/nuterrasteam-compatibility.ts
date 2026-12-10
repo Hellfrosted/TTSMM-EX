@@ -29,11 +29,17 @@ function isNuterraSteamCompatibilityEnabled(options: NuterraSteamCompatibilityOp
 	return options.treatNuterraSteamBetaAsEquivalent !== false;
 }
 
+// Dependency names repeat across mods/edges and across setup passes (policies
+// are recreated per pass); the variant-text regex only needs to run once per
+// distinct id per enabled setting.
+const normalizeCaches = {
+	enabled: new Map<string, string>(),
+	disabled: new Map<string, string>()
+};
+
 export function createNuterraSteamBetaMatchingPolicy(options: NuterraSteamCompatibilityOptions = {}): NuterraSteamBetaMatchingPolicy {
 	const enabled = isNuterraSteamCompatibilityEnabled(options);
-	// Dependency names repeat across mods/edges within a setup pass; the
-	// variant-text regex only needs to run once per distinct id.
-	const normalizeCache = new Map<string, string>();
+	const normalizeCache = enabled ? normalizeCaches.enabled : normalizeCaches.disabled;
 
 	function normalizeDependencyId(modID: string | undefined | null): string | undefined {
 		if (!modID) {
