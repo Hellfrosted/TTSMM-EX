@@ -1,6 +1,7 @@
 import { CheckSquare, CircleHelp, Clock3, Edit3, FolderOpen, LoaderCircle, TriangleAlert } from 'lucide-react';
 import {
 	CollectionManagerModalType,
+	compareModDataAuthors,
 	compareModDataDisplayId,
 	compareModDataDisplayName,
 	createModDependencyProjection,
@@ -267,35 +268,7 @@ const AUTHORS_SCHEMA: DetailColumn = {
 	title: 'Authors',
 	dataIndex: 'authors',
 	defaultSortOrder: 'ascend',
-	sorter: (a, b) => {
-		const v1 = a;
-		const v2 = b;
-		if (v1.authors) {
-			if (v2.authors) {
-				const l1 = v1.authors.length;
-				const l2 = v2.authors.length;
-				let ind = 0;
-				while (ind < l1 && ind < l2) {
-					if (v1.authors[ind] > v2.authors[ind]) {
-						return 1;
-					}
-					if (v1.authors[ind] < v2.authors[ind]) {
-						return -1;
-					}
-					ind += 1;
-				}
-				if (l1 > l2) {
-					return 1;
-				}
-				if (l1 < l2) {
-					return -1;
-				}
-				return 0;
-			}
-			return 1;
-		}
-		return -1;
-	},
+	sorter: compareModDataAuthors,
 	render: (authors: string[] | undefined) => {
 		return (authors || []).map((author) => <DetailTag key={author}>{author}</DetailTag>);
 	}

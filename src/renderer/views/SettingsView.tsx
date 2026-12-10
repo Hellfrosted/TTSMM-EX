@@ -14,6 +14,7 @@ import {
 	useRef,
 	useState
 } from 'react';
+import api from 'renderer/Api';
 import {
 	DesktopButton,
 	DesktopInlineControls,
@@ -27,8 +28,8 @@ import { useSettingsForm } from 'renderer/hooks/useSettingsForm';
 import { type RendererElectron, runRenderer } from 'renderer/runtime';
 import { APP_LOG_LEVEL_OPTIONS, getSettingsFormErrors, NLOG_LEVEL_OPTIONS } from 'renderer/settings-validation';
 import { formatErrorMessage } from 'renderer/util/error-message';
+import { validateSettingsPath } from 'renderer/util/Validation';
 import { DEFAULT_WORKSHOP_ID } from 'shared/app-config-defaults';
-import { validateSettingsPath } from 'util/Validation';
 
 type SettingsViewAppState = Pick<AppState, 'config' | 'configErrors' | 'madeConfigEdits' | 'savingConfig' | 'updateState'>;
 
@@ -178,7 +179,7 @@ function SettingsField({ id, label, required, error, extra, tooltip, children }:
 
 function useSettingsViewController({ appState }: SettingsViewProps) {
 	const { config, configErrors: appConfigErrors, madeConfigEdits, savingConfig, updateState } = appState;
-	const isLinux = window.electron.platform === 'linux';
+	const isLinux = api.platform === 'linux';
 	const { openNotification } = useNotifications();
 	const [loggingOverridesOpen, setLoggingOverridesOpen] = useState(false);
 	const loggerIdInputRef = useRef<HTMLInputElement>(null);
@@ -601,7 +602,7 @@ function renderSettingsViewContent(controller: SettingsViewController) {
 					autoComplete="off"
 					className="SettingsForm"
 				>
-					<div className="SettingsPanels CollectionSettings">
+					<div className="SettingsPanels">
 						<div key="misc-app-settings" className="SettingsPanelWrap">
 							<div className="SettingsPanel">
 								<SettingsField

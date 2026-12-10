@@ -344,8 +344,8 @@ describe('population pool scanner', () => {
 			const scan = scanPopulationPool(tempDir, {});
 			await vi.advanceTimersByTimeAsync(30_000);
 			expect((await scan).warnings).toContain('Workshop Tech Candidate discovery is unavailable.');
-			expect((await scanPopulationPool(tempDir, {})).warnings).toContain('Workshop Tech Candidate discovery is unavailable.');
 			expect(query).toHaveBeenCalledTimes(2);
+			// The timed-out page's late callback must not disturb the next scan.
 			finishPending();
 			query.mockImplementation((props) => props.success_callback({ totalItems: 0, numReturned: 0, items: [] }));
 			await scanPopulationPool(tempDir, {});
@@ -357,12 +357,46 @@ describe('population pool scanner', () => {
 
 	it('recovers Workshop discovery on later scans when a native query never completes', async () => {
 		vi.useFakeTimers();
-		let finishPending!: () => void;
 		try {
+			let answerImmediately = false;
 			const query = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation((props) => {
-				finishPending = () => props.success_callback({ totalItems: 0, numReturned: 0, items: [] });
+				if (!answerImmediately) {
+					return;
+				}
+				props.success_callback({
+					totalItems: 1,
+					numReturned: 1,
+					items: [createWorkshopDetails({ publishedFileId: 101n, title: 'Recovered Tech' })]
+				});
 			});
-			vi.spyOn(Steamworks, 'getSubscribedItems').mockReturnValue([101n, 202n, 303n]);
+			const initial = scanPopulationPool(tempDir, {});
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect((await initial).warnings).toContain('Workshop Tech Candidate discovery is unavailable.');
+			expect(query).toHaveBeenCalledTimes(1);
+			answerImmediately = true;
+			const recovered = await scanPopulationPool(tempDir, {});
+			expect(query).toHaveBeenCalledTimes(2);
+			expect(recovered.rows.filter((row) => row.source === 'workshop-candidate')).toMatchObject([
+				{ workshopId: '101', name: 'Recovered Tech' }
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('ignores a late callback from a timed-out query so it cannot clear a newer pending query', async () => {
+		vi.useFakeTimers();
+		try {
+			let answerImmediately = false;
+			const finishers: Array<() => void> = [];
+			const query = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation((props) => {
+				if (answerImmediately) {
+					props.success_callback({ totalItems: 0, numReturned: 0, items: [] });
+					return;
+				}
+				finishers.push(() => props.success_callback({ totalItems: 0, numReturned: 0, items: [] }));
+			});
+			vi.spyOn(Steamworks, 'getSubscribedItems').mockReturnValue([101n]);
 			vi.stubGlobal(
 				'fetch',
 				vi.fn().mockImplementation(
@@ -371,8 +405,7 @@ describe('population pool scanner', () => {
 							JSON.stringify({
 								response: {
 									publishedfiledetails: [
-										{ result: 1, publishedfileid: '101', consumer_app_id: 285920, title: 'Recovered Tech', tags: [{ tag: 'Techs' }] },
-										{ result: 1, publishedfileid: '202', consumer_app_id: 285920, title: 'Mod', tags: [{ tag: 'Mods' }] }
+										{ result: 1, publishedfileid: '101', consumer_app_id: 285920, title: 'Fallback Tech', tags: [{ tag: 'Techs' }] }
 									]
 								}
 							}),
@@ -380,20 +413,22 @@ describe('population pool scanner', () => {
 						)
 				)
 			);
-			const initial = scanPopulationPool(tempDir, {});
+			const first = scanPopulationPool(tempDir, {});
 			await vi.advanceTimersByTimeAsync(30_000);
-			await initial;
-			const recovered = await scanPopulationPool(tempDir, {});
-			expect(recovered.rows.filter((row) => row.source === 'workshop-candidate')).toMatchObject([
-				{ workshopId: '101', name: 'Recovered Tech' }
-			]);
-			expect(recovered.warnings).toContain('Workshop Tech Candidate discovery returned incomplete results. Some items may not be public.');
-			expect((await scanPopulationPool(tempDir, {})).rows).toEqual(
-				expect.arrayContaining([expect.objectContaining({ workshopId: '101' })])
-			);
+			expect((await first).warnings).toContain('Workshop Tech Candidate discovery is unavailable.');
 			expect(query).toHaveBeenCalledTimes(1);
+			const second = scanPopulationPool(tempDir, {});
+			expect(query).toHaveBeenCalledTimes(2);
+			finishers[0]!();
+			const third = await scanPopulationPool(tempDir, {});
+			expect(query).toHaveBeenCalledTimes(2);
+			expect(third.rows.filter((row) => row.source === 'workshop-candidate')).toMatchObject([{ workshopId: '101', name: 'Fallback Tech' }]);
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect((await second).warnings).toContain('Workshop Tech Candidate discovery is unavailable.');
+			answerImmediately = true;
+			await scanPopulationPool(tempDir, {});
+			expect(query).toHaveBeenCalledTimes(3);
 		} finally {
-			finishPending?.();
 			vi.unstubAllGlobals();
 			vi.useRealTimers();
 		}

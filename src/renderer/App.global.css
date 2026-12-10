@@ -288,26 +288,6 @@
 }
 
 :root {
-	--resize-dur: 300ms;
-	--resize-ease: cubic-bezier(0.22, 1, 0.36, 1);
-	--digit-dur: 500ms;
-	--digit-distance: 8px;
-	--digit-stagger: 70ms;
-	--digit-blur: 2px;
-	--digit-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
-	--digit-dir-x: 0;
-	--digit-dir-y: 1;
-	--badge-slide-dur: 260ms;
-	--badge-pop-dur: 500ms;
-	--badge-pop-close-dur: 180ms;
-	--badge-fade-dur: 400ms;
-	--badge-fade-close-dur: 180ms;
-	--badge-blur: 2px;
-	--badge-offset-x: -8.2px;
-	--badge-offset-y: 12.4px;
-	--badge-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
-	--badge-pop-ease: cubic-bezier(0.34, 1.36, 0.64, 1);
-	--badge-close-ease: cubic-bezier(0.4, 0, 0.2, 1);
 	--text-swap-dur: 200ms;
 	--text-swap-translate-y: 8px;
 	--text-swap-blur: 2px;
@@ -1548,15 +1528,6 @@ a:hover {
 	}
 }
 
-.MainFooter {
-	flex: 0 0 auto;
-	display: flex;
-	justify-content: center;
-	padding: 10px;
-	background: var(--app-color-surface-alt);
-	border-top: 1px solid var(--app-color-border);
-}
-
 ::-webkit-scrollbar {
 	background: var(--app-color-background);
 	width: 12px;
@@ -1614,21 +1585,6 @@ a:hover {
 	min-height: 2.6125rem;
 	padding-inline: 0.6875rem;
 	font-size: var(--app-text-ui);
-}
-
-.BlockLookupIndexLabel {
-	padding-inline-end: 2px;
-	font-size: var(--app-text-caption);
-	font-weight: var(--app-weight-label);
-	line-height: var(--app-leading-ui);
-	letter-spacing: 0;
-}
-
-.BlockLookupIndexPathControl .BlockLookupIndexLabel {
-	position: absolute;
-	left: 12px;
-	z-index: 1;
-	pointer-events: none;
 }
 
 .BlockLookupIndexRunStatus {
@@ -1974,15 +1930,6 @@ a:hover {
 	padding-bottom: 2px;
 }
 
-.BlockLookupVirtualRow.CompactBlockLookupRow .BlockLookupTag {
-	margin-top: 1px;
-	margin-bottom: 1px;
-	padding-inline: 7px;
-	font-size: var(--app-text-caption);
-	line-height: 16px;
-	min-height: 18px;
-}
-
 .BlockLookupVirtualLoading,
 .BlockLookupVirtualEmpty {
 	position: absolute;
@@ -2132,27 +2079,6 @@ a:hover {
 
 .BlockLookupMutedText {
 	color: var(--app-color-text-muted);
-}
-
-.BlockLookupTag {
-	display: inline-flex;
-	align-items: center;
-	max-width: 100%;
-	min-height: 22px;
-	padding: 1px 8px;
-	color: var(--app-color-text);
-	background: var(--app-color-surface-elevated);
-	border: 1px solid var(--app-color-border);
-	border-radius: var(--app-radius-sm);
-	font-size: var(--app-text-caption);
-	font-weight: var(--app-weight-label);
-	line-height: 18px;
-}
-
-.CollectionSettingsColumnMoveControls {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
 }
 
 .ModDetailFooterTitle {
@@ -2768,120 +2694,6 @@ a:hover {
 .ModDetailTableEmpty {
 	color: var(--app-color-text-muted);
 	text-align: center;
-}
-
-.CollectionSettingsForm {
-	margin-top: 4px;
-}
-
-.CollectionSettingsForm--dense {
-	margin-top: 0;
-	display: grid;
-	gap: 12px;
-	width: fit-content;
-	max-width: 100%;
-}
-
-.CollectionSettingsTopBar {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	align-items: center;
-	gap: 16px;
-	width: 100%;
-	margin-bottom: 0;
-}
-
-.CollectionSettingsTopCopy {
-	display: flex;
-	align-items: center;
-	min-width: 0;
-}
-
-.CollectionSettingsSubheading {
-	margin: 0;
-	color: var(--app-color-text);
-	font-size: var(--app-text-body);
-	font-weight: var(--app-weight-heading);
-	line-height: var(--app-leading-ui);
-}
-
-.CollectionSettingsToggleCard {
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 0;
-	background: transparent;
-	border: 0;
-	border-radius: 0;
-}
-
-.CollectionSettingsToggleCopy {
-	min-width: 0;
-}
-
-.CollectionSettingsColumnsHeader {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(280px, 1fr));
-	gap: 20px;
-	width: 100%;
-	padding: 0 0 2px;
-}
-
-.CollectionSettingsColumnsHeaderGroup {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto minmax(136px, 152px);
-	align-items: center;
-	gap: 8px;
-}
-
-.CollectionSettingsColumnsHeader span {
-	color: var(--app-color-text-muted);
-	font-size: var(--app-text-caption);
-	font-weight: var(--app-weight-label);
-	line-height: var(--app-leading-ui);
-	text-transform: uppercase;
-	letter-spacing: 0;
-}
-
-.CollectionSettingsColumnsHeader span:nth-child(2),
-.CollectionSettingsColumnsHeader span:nth-child(3) {
-	justify-self: start;
-}
-
-.CollectionSettingsColumnsList {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(280px, 1fr));
-	gap: 8px 20px;
-	width: 100%;
-}
-
-.CollectionSettingsColumnRow {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto minmax(136px, 152px);
-	align-items: center;
-	gap: 8px;
-	padding: 4px 0;
-}
-
-.CollectionSettingsColumnLabel {
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.CollectionSettingsColumnSwitch {
-	display: flex;
-	justify-content: flex-start;
-	width: 52px;
-	min-height: 44px;
-	align-items: center;
-}
-
-.CollectionSettingsColumnWidth {
-	width: 100%;
-	max-width: none;
 }
 
 .MainCollectionVirtualShell {
@@ -3679,24 +3491,6 @@ a:hover {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.CollectionSettingsTopBar {
-		grid-template-columns: minmax(0, 1fr);
-		justify-items: start;
-	}
-
-	.CollectionSettingsColumnsList {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 6px;
-	}
-
-	.CollectionSettingsColumnsHeader {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.CollectionSettingsColumnsHeaderGroup:last-child {
-		display: none;
-	}
-
 	.ModDetailFooterHeader {
 		flex-direction: column;
 		align-items: flex-start;
@@ -3763,25 +3557,5 @@ a:hover {
 
 	.BlockLookupDetailsGrid {
 		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.CollectionSettingsTopBar {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.CollectionSettingsToggleCard {
-		min-width: 0;
-	}
-
-	.CollectionSettingsColumnsHeader {
-		display: none;
-	}
-
-	.CollectionSettingsColumnRow {
-		grid-template-columns: minmax(0, 1fr) auto;
-	}
-
-	.CollectionSettingsColumnWidth {
-		grid-column: 1 / -1;
 	}
 }

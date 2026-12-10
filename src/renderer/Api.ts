@@ -44,14 +44,18 @@ type ElectronSendMethod = keyof typeof ipcSendChannels;
 type ElectronSubscriptionMethod = keyof typeof ipcSubscriptionChannels;
 
 class API {
-	platform: ElectronPlatform;
+	uiSmokeMode: boolean;
 
 	userDataPath: string | undefined;
 
 	logger: ElectronLogFunctions;
 
+	get platform(): ElectronPlatform {
+		return window.electron.platform;
+	}
+
 	constructor(window: Window) {
-		this.platform = window.electron.platform;
+		this.uiSmokeMode = window.electron.uiSmokeMode;
 		this.logger = {
 			info: (message) => {
 				window.electron.log.info(message);
@@ -158,8 +162,8 @@ class API {
 		return this.invokeElectron('readConfig');
 	}
 
-	updateConfig(config: AppConfig): Promise<AppConfig | null> {
-		return this.invokeElectron('updateConfig', config);
+	updateConfig(config: AppConfig, baseConfig?: AppConfig): Promise<AppConfig | null> {
+		return baseConfig ? this.invokeElectron('updateConfig', config, baseConfig) : this.invokeElectron('updateConfig', config);
 	}
 
 	readCollection(collection: string): Promise<ModCollection | null> {

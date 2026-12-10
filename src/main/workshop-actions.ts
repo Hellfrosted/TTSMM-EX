@@ -4,8 +4,9 @@ import type { ModData } from 'model/Mod';
 import { ModType } from 'model/Mod';
 import { cloneModData } from 'model/SessionMods';
 import type { SteamworksStatus } from 'shared/ipc';
+import { type Actor, createActor } from 'xstate';
 import Steamworks, { EResult, UGCItemState } from './steamworks';
-import { idleWorkshopActionState, reduceWorkshopAction, type WorkshopActionEvent } from './workshop-action-machine';
+import { type WorkshopActionEvent, workshopActionMachine } from './workshop-action-machine';
 
 interface WorkshopMetadataRefreshOptions {
 	loadModDetailsFromPath: (mod: ModData, path: string, type: ModType) => Effect.Effect<ModData | null, unknown>;
@@ -18,7 +19,7 @@ interface WorkshopRuntimeStateOptions {
 	steamworks?: Pick<typeof Steamworks, 'ugcGetItemInstallInfo' | 'ugcGetItemState'>;
 }
 
-const pendingWorkshopActions = new Set<string>();
+const pendingWorkshopActions = new Map<string, Actor<typeof workshopActionMachine>>();
 
 export function runSteamworksAction(
 	status: SteamworksStatus | undefined,
@@ -39,51 +40,74 @@ export function runSteamworksAction(
 			resume(Effect.succeed(false));
 			return;
 		}
-		if (actionKey) pendingWorkshopActions.add(actionKey);
 
-		let state = idleWorkshopActionState;
+		const actor = createActor(workshopActionMachine, {
+			input: {
+				hasLateSuccess: typeof onLateSuccess === 'function',
+				onLateSuccess
+			}
+		});
+		// Register synchronously before starting the actor so a conflicting
+		// retry is blocked even if a native callback fires re-entrantly.
+		if (actionKey) pendingWorkshopActions.set(actionKey, actor);
+
 		let timeout: ReturnType<typeof setTimeout> | undefined;
-		const dispatch = (event: WorkshopActionEvent) => {
-			const next = reduceWorkshopAction(state, event);
-			state = next.state;
-			if (next.effects.clearTimeout && timeout !== undefined) {
+		let resumed = false;
+		const clearActionTimeout = () => {
+			if (timeout !== undefined) {
 				clearTimeout(timeout);
 				timeout = undefined;
 			}
-			if (next.effects.releaseKey && actionKey) {
-				pendingWorkshopActions.delete(actionKey);
-			}
-			if (next.effects.runLateSuccess && onLateSuccess) {
-				void Promise.resolve()
-					.then(onLateSuccess)
-					.catch((error) => logger.error(error))
-					.finally(() => {
-						if (next.effects.releaseKeyAfterLateSuccess && actionKey) {
-							pendingWorkshopActions.delete(actionKey);
-						}
-					});
-			}
-			if (next.effects.resume !== null) {
-				resume(Effect.succeed(next.effects.resume));
-			}
 		};
 
-		dispatch({ type: 'start', hasLateSuccess: typeof onLateSuccess === 'function' });
+		actor.subscribe((snapshot) => {
+			if (snapshot.matches({ awaitingCallback: 'timedOut' })) {
+				clearActionTimeout();
+				if (!resumed) {
+					resumed = true;
+					resume(Effect.succeed(false));
+				}
+				return;
+			}
+			if (snapshot.status !== 'done') {
+				return;
+			}
+			if (snapshot.context.lateError !== undefined) {
+				logger.error(snapshot.context.lateError);
+			}
+			clearActionTimeout();
+			if (actionKey && pendingWorkshopActions.get(actionKey) === actor) {
+				pendingWorkshopActions.delete(actionKey);
+			}
+			if (!resumed) {
+				resumed = true;
+				resume(Effect.succeed(snapshot.output ?? false));
+			}
+			actor.stop();
+		});
+		actor.start();
+
+		const send = (event: WorkshopActionEvent) => {
+			if (actor.getSnapshot().status !== 'active') {
+				return;
+			}
+			actor.send(event);
+		};
 		timeout = setTimeout(() => {
 			logger.error(`${failureMessage}: Steamworks did not respond`);
-			dispatch({ type: 'timeout' });
+			send({ type: 'timeout' });
 		}, timeoutMs);
 
 		const settle = (ok: boolean, result: EResult | undefined) => {
 			if (!ok) {
 				logger.error(`${failureMessage}. Status ${result?.toString() ?? 'unknown'}`);
 			}
-			dispatch({ type: 'callback', ok });
+			send({ type: 'callback', ok });
 		};
 		const fail = (error: unknown) => {
 			logger.error(failureMessage);
 			logger.error(error);
-			dispatch({ type: 'threw' });
+			send({ type: 'threw' });
 		};
 
 		try {

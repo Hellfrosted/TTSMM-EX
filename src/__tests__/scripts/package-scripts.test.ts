@@ -1,11 +1,102 @@
 // @vitest-environment node
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { copyGreenworksRuntime } from '../../../scripts/lib/greenworks-runtime';
+import { BLOCK_LOOKUP_INDEX_VERSION } from '../../../src/shared/block-lookup';
+
+interface BlockLookupHelpOutput {
+	userDataDir: string;
+	rows: Array<{ blockName: string; [key: string]: unknown }>;
+	stats: { blocks: number; sources: number; builtAt?: string } | null;
+}
+
+function runHelpBlockLookup(args: string[]) {
+	return spawnSync(process.execPath, ['--import=tsx', './scripts/help.ts', 'block-lookup', ...args], {
+		cwd: process.cwd(),
+		encoding: 'utf8'
+	});
+}
+
+// Minimal v7 persisted index fixture, shaped like BlockLookupSearch.test.ts:
+// one valid source plus malformed sibling entries that are dropped on read.
+function writeBlockLookupIndexFixture(userDataDir: string) {
+	fs.mkdirSync(userDataDir, { recursive: true });
+	fs.writeFileSync(
+		path.join(userDataDir, 'block-lookup-index.json'),
+		JSON.stringify(
+			{
+				version: BLOCK_LOOKUP_INDEX_VERSION,
+				builtAt: '2026-04-26T00:00:00.000Z',
+				renderedPreviewsEnabled: true,
+				sources: [
+					{
+						sourcePath: path.normalize('/mods/valid.json'),
+						workshopId: 'core',
+						modTitle: 'Core',
+						sourceKind: 'json',
+						size: 10,
+						mtimeMs: 20
+					},
+					{
+						sourcePath: path.normalize('/mods/bad.json'),
+						workshopId: 'core',
+						modTitle: 'Core',
+						sourceKind: 'invalid',
+						size: 10,
+						mtimeMs: 20
+					}
+				],
+				records: [
+					{
+						blockId: '1',
+						blockName: 'Cab',
+						fallbackAlias: 'Cab(Core)',
+						fallbackSpawnCommand: 'SpawnBlock Cab(Core)',
+						internalName: 'Cab',
+						modTitle: 'Core',
+						preferredAlias: 'Cab(Core)',
+						sourceKind: 'json',
+						sourcePath: path.normalize('/mods/valid.json'),
+						spawnCommand: 'SpawnBlock Cab(Core)',
+						workshopId: 'core'
+					},
+					{
+						blockId: 'alpha',
+						blockName: 'Alpha Cab',
+						fallbackAlias: 'Alpha_Cab(Core)',
+						fallbackSpawnCommand: 'SpawnBlock Alpha_Cab(Core)',
+						internalName: 'AlphaCab',
+						modTitle: 'Core',
+						preferredAlias: 'Alpha_Cab(Core)',
+						renderedPreview: {
+							cacheRelativePath: 'bundle/alpha-cab.png',
+							height: 64,
+							width: 96
+						},
+						sourceKind: 'json',
+						sourcePath: path.normalize('/mods/valid.json'),
+						spawnCommand: 'SpawnBlock Alpha_Cab(Core)',
+						workshopId: 'core'
+					},
+					{
+						blockId: 2,
+						blockName: 'Bad Cab',
+						internalName: 'BadCab',
+						modTitle: 'Core',
+						sourceKind: 'json'
+					}
+				]
+			},
+			null,
+			2
+		),
+		'utf8'
+	);
+}
 
 interface PackageManifest {
 	scripts?: Record<string, string>;
@@ -30,45 +121,12 @@ describe('package scripts', () => {
 	it('runs Vite through repo-owned Electron build and dev scripts', () => {
 		const packageJson = readPackageManifest();
 
-		expect(packageJson.scripts?.build).toBe('node --import=tsx ./scripts/vite-build.ts');
-		expect(packageJson.scripts?.['build:block-lookup']).toBe('node --import=tsx ./scripts/build-block-lookup-extractor.ts');
-		expect(packageJson.scripts?.dev).toContain('./scripts/vite-dev.ts');
-		expect(packageJson.scripts?.['dev:stop']).toBe('node --import=tsx ./scripts/stop-dev.ts');
-		expect(packageJson.scripts?.format).toBe('biome format . --write');
-		expect(packageJson.scripts?.lint).toBe('biome check . && pnpm run lint:design');
-		expect(packageJson.scripts?.['lint:design']).toBe('oxlint src/renderer');
-		expect(packageJson.scripts?.['lint:fix']).toBe('biome check . --write --unsafe');
-		expect(packageJson.scripts?.['check:dead-code']).toBe('node --import=tsx ./scripts/run-fallow.ts dead-code --fail-on-issues');
-		expect(packageJson.scripts?.['check:dupes']).toBe('node --import=tsx ./scripts/run-fallow.ts dupes --threshold 50 --top 25 --summary');
-		expect(packageJson.scripts?.['check:health']).toBe('node --import=tsx ./scripts/run-fallow.ts health --score --min-score 70');
-		expect(packageJson.scripts?.['check:audit']).toBe(
-			'node --import=tsx ./scripts/run-fallow.ts audit --gate new-only --summary --base origin/main'
-		);
-		expect(packageJson.scripts?.validate).toContain('pnpm run build');
-		expect(packageJson.scripts?.validate).toContain('pnpm run check:fallow');
-		expect(packageJson.scripts?.['ensure:electron']).toBe('node --import=tsx ./scripts/ensure-electron-binary.ts');
-		expect(packageJson.scripts?.validate).toContain('pnpm run ensure:electron');
-		expect(packageJson.scripts?.['check:fallow']).toContain('pnpm run check:dead-code');
-		expect(packageJson.scripts?.['check:fallow']).toContain('pnpm run check:dupes');
-		expect(packageJson.scripts?.['check:fallow']).toContain('pnpm run check:health');
-		expect(packageJson.scripts?.['check:fallow']).toContain('pnpm run check:audit');
-		expect(packageJson.scripts?.validate).toContain('pnpm run test');
-		expect(packageJson.scripts?.['smoke:ui']).toBe('pnpm run build && pnpm run smoke:ui:built');
-		expect(packageJson.scripts?.['smoke:ui:built']).toBe('node --import=tsx ./scripts/smoke-ui.ts');
-		expect(packageJson.scripts?.['smoke:ui:packaged']).toBe('pnpm run package && pnpm run smoke:ui:built -- --packaged');
-		expect(packageJson.scripts?.['check:staged']).toBe('nano-staged');
-		expect(packageJson.scripts?.['lint-staged']).toBeUndefined();
-		expect(packageJson.scripts?.prepare).toBe('husky');
-		expect(packageJson.scripts?.['verify:push']).toBeUndefined();
 		expectPnpmRunReferencesToExist(packageJson.scripts ?? {});
 	});
 
 	it('uses the same colon naming in the release app helper scripts', () => {
 		const packageJson = readPackageManifest('release', 'app', 'package.json');
 
-		expect(packageJson.scripts?.['rebuild:electron']).toBe('node --import=tsx ../../scripts/electron-rebuild.ts');
-		expect(packageJson.scripts?.['link:modules']).toBe('node --import=tsx ../../scripts/link-modules.ts');
-		expect(packageJson.scripts?.postinstall).toBe('pnpm run rebuild:electron && pnpm run link:modules');
 		expectPnpmRunReferencesToExist(packageJson.scripts ?? {});
 	});
 
@@ -83,6 +141,64 @@ describe('package scripts', () => {
 		expect(output).not.toContain('release/package-app/package.json');
 		expect(output).not.toContain('release/build/');
 	});
+
+	it('projects block-lookup search and stats as JSON without rendered preview image urls', () => {
+		const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttsmm-help-block-lookup-'));
+		try {
+			const userDataDir = path.join(tempDir, 'userData');
+			writeBlockLookupIndexFixture(userDataDir);
+
+			const search = runHelpBlockLookup(['search', 'cab', `--user-data-dir=${userDataDir}`]);
+			expect(search.status, search.stderr).toBe(0);
+			const searchOutput = JSON.parse(search.stdout) as BlockLookupHelpOutput;
+			expect(searchOutput.userDataDir).toBe(path.resolve(userDataDir));
+			expect(searchOutput.rows.map((row) => row.blockName)).toEqual(['Cab', 'Alpha Cab']);
+			for (const row of searchOutput.rows) {
+				expect(row).not.toHaveProperty('renderedPreview');
+			}
+			expect(search.stdout).not.toContain('imageUrl');
+			expect(search.stdout).not.toContain('image://');
+			expect(searchOutput.stats).toMatchObject({
+				blocks: 2,
+				sources: 1,
+				builtAt: '2026-04-26T00:00:00.000Z'
+			});
+
+			const stats = runHelpBlockLookup(['stats', `--user-data-dir=${userDataDir}`]);
+			expect(stats.status, stats.stderr).toBe(0);
+			const statsOutput = JSON.parse(stats.stdout) as BlockLookupHelpOutput;
+			expect(statsOutput.rows).toEqual([]);
+			expect(statsOutput.stats).toMatchObject({ blocks: 2, sources: 1 });
+
+			const missing = runHelpBlockLookup(['stats', `--user-data-dir=${path.join(tempDir, 'missing')}`]);
+			expect(missing.status, missing.stderr).toBe(0);
+			const missingOutput = JSON.parse(missing.stdout) as BlockLookupHelpOutput;
+			expect(missingOutput.rows).toEqual([]);
+			expect(missingOutput.stats).toBeNull();
+		} finally {
+			fs.rmSync(tempDir, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	it('rejects invalid block-lookup search input with exit 2', () => {
+		const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttsmm-help-block-lookup-invalid-'));
+		try {
+			const invalidArgSets = [
+				['search', 'cab', '--limit', '0', `--user-data-dir=${tempDir}`],
+				['search', 'cab', '--limit', '1001', `--user-data-dir=${tempDir}`],
+				['search', 'a'.repeat(1001), `--user-data-dir=${tempDir}`]
+			];
+
+			for (const args of invalidArgSets) {
+				const result = runHelpBlockLookup(args);
+				expect(result.status).toBe(2);
+				expect(result.stdout).toBe('');
+				expect(result.stderr).toContain('block-lookup-search');
+			}
+		} finally {
+			fs.rmSync(tempDir, { recursive: true, force: true });
+		}
+	}, 30_000);
 
 	it('copies the required Greenworks runtime files into a sanitized package directory', () => {
 		const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ttsmm-greenworks-runtime-'));

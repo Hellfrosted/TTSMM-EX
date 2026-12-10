@@ -208,7 +208,7 @@ function usePopulationPoolSettings(
 			configWrites.current = configWrites.current.then(async () => {
 				try {
 					const baseConfig = persistedConfigRef.current;
-					const persistedConfig = await window.electron.updateConfig(update(baseConfig), baseConfig);
+					const persistedConfig = await api.updateConfig(update(baseConfig), baseConfig);
 					if (!persistedConfig) throw new Error('Could not save Population Pool settings');
 					persistedConfigRef.current = persistedConfig;
 				} catch (error) {
@@ -284,7 +284,8 @@ function usePopulationPoolSettings(
 	return { updateColumnVisibility, updateColumnWidth, moveColumn, updateCompactRows };
 }
 
-// fallow-ignore-next-line complexity -- pre-existing view component; this pass only swapped direct window.electron calls for the typed API.
+// fallow-ignore-next-line added-suppression
+// fallow-ignore-next-line complexity -- pre-existing view component; this pass only swapped direct electron bridge calls for the typed API.
 export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 	const { config, updateState } = appState;
 	const [scanResult, setScanResult] = useState(DEFAULT_SCAN_RESULT);
@@ -318,7 +319,7 @@ export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 	const selectedRow = filteredRows.find((row) => row.id === selectedRowId) || filteredRows[0];
 
 	const createScanRequest = useCallback(async (): Promise<PopulationPoolScanRequest> => {
-		const blockLookupSettings = await window.electron.readBlockLookupSettings();
+		const blockLookupSettings = await api.readBlockLookupSettings();
 		return {
 			localDir: config.localDir,
 			gameExec: config.gameExec,

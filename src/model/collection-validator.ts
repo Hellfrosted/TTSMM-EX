@@ -1,5 +1,4 @@
 import { Effect } from 'effect';
-import type Logger from 'electron-log';
 import { toEffectOperationError } from 'shared/effect-errors';
 import { getWorkshopDependencySnapshotState } from '../shared/workshop-dependency-snapshot';
 import { type CollectionErrors, type ModErrors } from './CollectionValidation';
@@ -7,9 +6,12 @@ import { getModDataId, type ModData, type ModDescriptor, ModType } from './Mod';
 import { type ModCollection } from './ModCollection';
 import { getDependencies, getDescriptor, type SessionMods } from './SessionMods';
 
-type ElectronLogger = typeof Logger;
+export interface ValidationLogger {
+	debug: (...args: unknown[]) => void;
+	error: (...args: unknown[]) => void;
+}
 
-function validateMod(session: SessionMods, modData: ModData, logger?: ElectronLogger): ModErrors {
+function validateMod(session: SessionMods, modData: ModData, logger?: ValidationLogger): ModErrors {
 	logger?.debug(`validating ${modData.name}`);
 	const thisModErrors: ModErrors = {};
 
@@ -35,7 +37,7 @@ function validateMod(session: SessionMods, modData: ModData, logger?: ElectronLo
 	return thisModErrors;
 }
 
-export const validateCollection = Effect.fnUntraced(function* (session: SessionMods, collection: ModCollection, logger?: ElectronLogger) {
+export const validateCollection = Effect.fnUntraced(function* (session: SessionMods, collection: ModCollection, logger?: ValidationLogger) {
 	return yield* Effect.try({
 		try: () => {
 			const errors: CollectionErrors = {};

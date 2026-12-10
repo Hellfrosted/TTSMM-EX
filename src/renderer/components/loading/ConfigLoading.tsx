@@ -12,8 +12,8 @@ import { describeStartupBootError, resolveStartupNavigation, shouldAutoDiscoverG
 import { useAppStateSelector } from 'renderer/state/app-state';
 import { tryWriteConfig } from 'renderer/util/config-write';
 import { formatErrorMessage } from 'renderer/util/error-message';
+import { validateSettingsPath } from 'renderer/util/Validation';
 import { toEffectOperationError } from 'shared/effect-errors';
-import { validateSettingsPath } from 'util/Validation';
 import StatusCallout from '../StatusCallout';
 import {
 	StartupActions,
@@ -333,7 +333,7 @@ export default function ConfigLoading() {
 	});
 
 	const populateDiscoveredGameExec = useEffectEvent(async (baseConfig: AppConfig, hasStoredConfig: boolean) => {
-		if (!shouldAutoDiscoverGameExec(baseConfig, hasStoredConfig, window.electron.platform)) {
+		if (!shouldAutoDiscoverGameExec(baseConfig, hasStoredConfig, api.platform)) {
 			return baseConfig;
 		}
 

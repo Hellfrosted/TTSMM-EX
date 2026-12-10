@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import electronPath from 'electron';
 import { releaseAppNodeModulesPath, repoRoot } from './lib/paths';
+import { printAndAssertSmokeOutput } from './lib/terminal-style';
 
 const electronBinary = electronPath as unknown as string;
 const outputPath = path.join(os.tmpdir(), 'ttsmm-steamworks-smoke-output.json');
@@ -147,11 +148,7 @@ try {
 		steamId?: unknown;
 	};
 
-	console.log(JSON.stringify(output, null, 2));
-
-	if (result.status !== 0 || output.error) {
-		throw new Error(output.error || `Steamworks smoke test failed with exit code ${result.status}`);
-	}
+	printAndAssertSmokeOutput(output, result.status, 'Steamworks');
 
 	if (output.initialized !== true) {
 		throw new Error('Steamworks smoke test did not initialize successfully.');

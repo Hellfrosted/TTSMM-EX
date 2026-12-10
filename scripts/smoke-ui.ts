@@ -8,6 +8,7 @@ import { createDefaultAppConfig } from '../src/shared/app-config-defaults';
 import { UI_SMOKE_ENV, UI_SMOKE_OUTPUT_ENV, UI_SMOKE_SCREENSHOT_DIR_ENV } from '../src/shared/ui-smoke';
 import { USER_DATA_DIR_OVERRIDE_ENV } from '../src/shared/user-data';
 import { releaseAppDistPath, releaseBuildPath, repoRoot } from './lib/paths';
+import { printAndAssertSmokeOutput } from './lib/terminal-style';
 
 const electronBinary = electronPath as unknown as string;
 const mainEntryPath = path.join(releaseAppDistPath, 'main', 'main.js');
@@ -141,13 +142,10 @@ try {
 		consoleMessages?: Array<{ level: string; message: string; lineNumber: number; sourceId: string }>;
 		lifecycle?: unknown[];
 		packaged?: boolean;
+		ipcCalls?: unknown;
 	};
 
-	console.log(JSON.stringify(output, null, 2));
-
-	if (result.status !== 0 || output.error) {
-		throw new Error(output.error || `UI smoke test failed with exit code ${result.status}`);
-	}
+	printAndAssertSmokeOutput(output, result.status, 'UI');
 
 	if (!output.results || output.results.length < 4) {
 		throw new Error('UI smoke test did not complete all renderer checkpoints.');

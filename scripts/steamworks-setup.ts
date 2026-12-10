@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { releaseAppNodeModulesPath, releaseAppPath, repoRoot, srcNodeModulesPath } from './lib/paths';
+import { fenceMessage } from './lib/terminal-style';
 
 const sdkPathFile = path.join(repoRoot, '.steamworks-sdk-path');
 const greenworksPath = path.join(releaseAppNodeModulesPath, 'greenworks');
@@ -36,21 +37,34 @@ function validateSteamworksSdkPath(steamworksSdkPath: string) {
 	const resolvedSdkPath = path.resolve(steamworksSdkPath);
 
 	if (!fs.existsSync(resolvedSdkPath)) {
-		throw new Error(`Steamworks SDK path does not exist: ${resolvedSdkPath}`);
+		throw new Error(
+			fenceMessage(
+				`Steamworks SDK path does not exist: ${resolvedSdkPath}`,
+				'The configured SDK directory is missing',
+				'point `STEAMWORKS_SDK_PATH` at an existing extracted SDK directory'
+			)
+		);
 	}
 
 	const stats = fs.statSync(resolvedSdkPath);
 	if (!stats.isDirectory()) {
-		throw new Error(`Steamworks SDK path is not a directory: ${resolvedSdkPath}`);
+		throw new Error(
+			fenceMessage(
+				`Steamworks SDK path is not a directory: ${resolvedSdkPath}`,
+				'Setup stages files from a directory tree',
+				'point `STEAMWORKS_SDK_PATH` at the extracted SDK directory'
+			)
+		);
 	}
 
 	const topLevelEntries = fs.readdirSync(resolvedSdkPath);
 	if (topLevelEntries.length === 0) {
 		throw new Error(
-			[
+			fenceMessage(
 				`Steamworks SDK path is empty: ${resolvedSdkPath}`,
-				'Point STEAMWORKS_SDK_PATH at the extracted sdk directory that contains public and redistributable_bin.'
-			].join('\n')
+				'An empty directory cannot provide the Steamworks headers and libraries Greenworks builds against',
+				'point `STEAMWORKS_SDK_PATH` at the extracted SDK directory that contains `public` and `redistributable_bin`'
+			)
 		);
 	}
 
@@ -91,7 +105,11 @@ function validateSteamworksSdkPath(steamworksSdkPath: string) {
 	if (missingPaths.length > 0) {
 		throw new Error(
 			[
-				`Steamworks SDK path is missing required files for the current platform: ${resolvedSdkPath}`,
+				fenceMessage(
+					`Steamworks SDK path is missing required files for the current platform: ${resolvedSdkPath}`,
+					'Greenworks needs those SDK files to build for this platform',
+					'point `STEAMWORKS_SDK_PATH` at a complete extracted SDK directory for this platform'
+				),
 				...missingPaths.map((relativePath) => `- ${relativePath}`)
 			].join('\n')
 		);
@@ -108,12 +126,6 @@ const run = (command: string, env?: NodeJS.ProcessEnv, cwd = repoRoot) => {
 		}
 	});
 };
-
-function removeIfExists(targetPath: string) {
-	if (fs.existsSync(targetPath)) {
-		fs.rmSync(targetPath, { recursive: true, force: true });
-	}
-}
 
 function pathExistsOrIsDanglingLink(targetPath: string) {
 	try {
@@ -139,11 +151,23 @@ function assertSdkOutsideManagedDirectories(steamworksSdkPath: string) {
 	for (const managedPath of [releaseAppNodeModulesPath, releaseAppPnpmStorePath, greenworksSdkPath]) {
 		const managed = normalizePathForPlatform(fs.existsSync(managedPath) ? fs.realpathSync.native(managedPath) : path.resolve(managedPath));
 		if (isWithinDirectory(managed, source)) {
-			throw new Error('The Steamworks SDK must be outside the managed release/app dependency directories.');
+			throw new Error(
+				fenceMessage(
+					'The Steamworks SDK must be outside the managed `release/app` dependency directories',
+					'Setup reinstalls and restages the managed directories, so the source SDK would be overwritten',
+					'point `STEAMWORKS_SDK_PATH` at an SDK directory outside `release/app`'
+				)
+			);
 		}
 		if (managedPath === greenworksSdkPath) {
 			if (source !== managed && isWithinDirectory(source, managed)) {
-				throw new Error('The staged Steamworks SDK cannot be inside the source SDK directory.');
+				throw new Error(
+					fenceMessage(
+						'The staged Steamworks SDK cannot be inside the source SDK directory',
+						'Staging the SDK into itself would copy a directory into its own tree',
+						'use an SDK directory outside the managed `release/app` dependency directories'
+					)
+				);
 			}
 		}
 	}
@@ -160,14 +184,14 @@ function ensureGreenworksPresent() {
 			return;
 		}
 
-		removeIfExists(releaseAppNodeModulesPath);
-		removeIfExists(releaseAppPnpmStorePath);
+		fs.rmSync(releaseAppNodeModulesPath, { recursive: true, force: true });
+		fs.rmSync(releaseAppPnpmStorePath, { recursive: true, force: true });
 		run(releaseAppInstallCommand);
 		return;
 	}
 
-	removeIfExists(releaseAppNodeModulesPath);
-	removeIfExists(releaseAppPnpmStorePath);
+	fs.rmSync(releaseAppNodeModulesPath, { recursive: true, force: true });
+	fs.rmSync(releaseAppPnpmStorePath, { recursive: true, force: true });
 	run(releaseAppInstallCommand);
 }
 
@@ -353,7 +377,7 @@ function terminateSteamworksSmokeProcesses() {
 
 function stageSteamworksSdk(steamworksSdkPath: string) {
 	ensureGreenworksPresent();
-	removeIfExists(greenworksSdkPath);
+	fs.rmSync(greenworksSdkPath, { recursive: true, force: true });
 	fs.mkdirSync(path.dirname(greenworksSdkPath), { recursive: true });
 	stageSteamworksSdkCompat(steamworksSdkPath);
 }

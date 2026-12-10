@@ -1,6 +1,5 @@
 import type { AppConfig } from 'model/AppConfig';
 import { createDefaultAppConfig } from 'shared/app-config-defaults';
+import api from './Api';
 
-const { platform } = window.electron;
-
-export const DEFAULT_CONFIG: AppConfig = createDefaultAppConfig(platform);
+export const DEFAULT_CONFIG: AppConfig = createDefaultAppConfig(api.platform);

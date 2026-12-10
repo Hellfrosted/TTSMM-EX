@@ -7,7 +7,7 @@ import { mergeConfigChanges } from '../config-merge';
 import { applyLogLevel, configFilePath, readConfigFileEffect, writeConfigFileEffect } from '../config-store';
 import { runConfigTransaction } from '../config-transaction';
 import { runMain } from '../runtime';
-import { parseAppConfigPayload } from './config-validation';
+import { parseAppConfigPayload, parseLogLevelPayload } from './config-validation';
 import { registerValidatedIpcHandler, registerValidatedIpcListener } from './ipc-handler';
 
 interface UserDataPathProvider {
@@ -24,7 +24,7 @@ export function registerConfigHandlers(
 	const getUserDataPath = () => userDataPathProvider.getUserDataPath();
 
 	registerValidatedIpcListener(ipcMain, ValidChannel.UPDATE_LOG_LEVEL, (_event, level: LogLevel) => {
-		applyLogLevel(level, isDevelopment);
+		applyLogLevel(parseLogLevelPayload(ValidChannel.UPDATE_LOG_LEVEL, level), isDevelopment);
 	});
 
 	registerValidatedIpcHandler(ipcMain, ValidChannel.USER_DATA_PATH, async () => {

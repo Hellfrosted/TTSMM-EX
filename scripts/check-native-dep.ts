@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isExecutedDirectly } from './lib/is-main';
 import { repoRoot } from './lib/paths';
-import { terminalStyle } from './lib/terminal-style';
+import { fenceMessage, terminalStyle } from './lib/terminal-style';
 
 interface NativeDepCheckOptions {
 	existsSync?: typeof fs.existsSync;
@@ -58,8 +58,15 @@ export function runNativeDependencyCheckCli(options: NativeDepCheckOptions = {})
 
 	try {
 		return checkNativeDependencies(options);
-	} catch {
-		log('Native dependencies could not be checked');
+	} catch (error) {
+		const cause = error instanceof Error ? error.message.trim() : String(error).trim();
+		log(
+			fenceMessage(
+				'Native dependencies could not be checked',
+				cause || 'An unknown error occurred',
+				'ensure `package.json` exists and contains valid JSON, then rerun the check'
+			)
+		);
 		return 1;
 	}
 }

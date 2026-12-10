@@ -53,6 +53,35 @@ describe('active collection transition', () => {
 		expect(fs.statSync(configPath).isDirectory()).toBe(true);
 	});
 
+	it('reports rollback-failed when compensation for a created collection fails', () => {
+		fs.mkdirSync(path.join(tempDir, 'config.json'), { recursive: true });
+		const freshCollectionPath = path.join(tempDir, 'collections', 'fresh.json');
+		const originalUnlinkSync = fs.unlinkSync;
+		const spy = vi.spyOn(fs, 'unlinkSync').mockImplementation(((...args) => {
+			if (String(args[0]).endsWith(path.join('collections', 'fresh.json'))) {
+				throw new Error('unlink denied');
+			}
+			return (originalUnlinkSync as (...unlinkArgs: unknown[]) => unknown)(...args);
+		}) as typeof fs.unlinkSync);
+		try {
+			const result = Effect.runSync(
+				createActiveCollectionTransition(tempDir, {
+					config: createTestAppConfig(),
+					collection: { name: 'fresh', mods: [] }
+				})
+			);
+
+			expect(result).toMatchObject({
+				ok: false,
+				code: 'rollback-failed',
+				message: 'Created collection fresh but failed to activate it'
+			});
+			expect(fs.existsSync(freshCollectionPath)).toBe(true);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
 	it('switches active collections after saving dirty edits', () => {
 		writeTestCollection(tempDir, { name: 'default', mods: ['local:old'] });
 		writeTestCollection(tempDir, { name: 'alt', mods: ['local:alt'] });

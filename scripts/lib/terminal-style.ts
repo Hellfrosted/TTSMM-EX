@@ -4,6 +4,17 @@ type TerminalStyleFormat = Parameters<typeof styleText>[0];
 
 const paint = (format: TerminalStyleFormat, message: string) => styleText(format, message);
 
+const sentence = (text: string) => text.trim().replace(/\.+$/, '');
+
+export const printAndAssertSmokeOutput = (output: { error?: string }, status: number | null, testName: string) => {
+	console.log(JSON.stringify(output, null, 2));
+	if (status !== 0 || output.error) {
+		throw new Error(output.error || `${testName} smoke test failed with exit code ${status}`);
+	}
+};
+
+export const fenceMessage = (what: string, why: string, fix: string) => `${sentence(what)}. ${sentence(why)}. Fix: ${sentence(fix)}`;
+
 export const terminalStyle = {
 	bold: (message: string) => paint('bold', message),
 	cyan: (message: string) => paint('cyan', message),

@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import type { AppConfig } from 'model';
-import type { ValidChannel } from 'shared/ipc';
+import { LogLevel, type ValidChannel } from 'shared/ipc';
 import { parseEffectIpcPayload } from './ipc-validation';
 
 export const appConfigPayloadSchema = Schema.StructWithRest(
@@ -28,4 +28,17 @@ export const appConfigPayloadSchema = Schema.StructWithRest(
 
 export function parseAppConfigPayload(channel: ValidChannel, payload: unknown): AppConfig {
 	return parseEffectIpcPayload(channel, appConfigPayloadSchema, payload) as AppConfig;
+}
+
+const logLevelPayloadSchema = Schema.Literals([
+	LogLevel.ERROR,
+	LogLevel.WARN,
+	LogLevel.INFO,
+	LogLevel.VERBOSE,
+	LogLevel.DEBUG,
+	LogLevel.SILLY
+]);
+
+export function parseLogLevelPayload(channel: ValidChannel, payload: unknown): LogLevel {
+	return parseEffectIpcPayload(channel, logLevelPayloadSchema, payload) as LogLevel;
 }

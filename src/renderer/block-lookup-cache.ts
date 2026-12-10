@@ -2,11 +2,12 @@ import { Effect } from 'effect';
 import * as AtomRef from 'effect/reactivity/AtomRef';
 import type { BlockLookupBuildRequest, BlockLookupIndexStats, BlockLookupSearchRequest, BlockLookupSettings } from 'shared/block-lookup';
 import { toEffectOperationError } from 'shared/effect-errors';
+import type { ElectronApi } from 'shared/electron-api';
 import { useCacheMutation } from './cache-mutation';
 import { RendererElectron, runRenderer } from './runtime';
 
 type BlockLookupBootstrapQueryData = readonly [BlockLookupSettings, BlockLookupIndexStats | null];
-type BlockLookupSearchCacheData = Awaited<ReturnType<typeof window.electron.searchBlockLookup>>;
+type BlockLookupSearchCacheData = Awaited<ReturnType<ElectronApi['searchBlockLookup']>>;
 
 const blockLookupBootstrapCacheRef = AtomRef.make<BlockLookupBootstrapQueryData | undefined>(undefined);
 const blockLookupSearchCacheRef = AtomRef.make<Map<string, BlockLookupSearchCacheData>>(new Map());
@@ -56,7 +57,7 @@ function getBlockLookupSearchCacheKey(request: BlockLookupSearchRequest) {
 
 const searchBlockLookupEffect = Effect.fnUntraced(function* (
 	request: BlockLookupSearchRequest
-): Effect.fn.Return<Awaited<ReturnType<typeof window.electron.searchBlockLookup>>, unknown, RendererElectron> {
+): Effect.fn.Return<Awaited<ReturnType<ElectronApi['searchBlockLookup']>>, unknown, RendererElectron> {
 	const renderer = yield* RendererElectron;
 	return yield* Effect.tryPromise({
 		try: () => renderer.electron.searchBlockLookup(request),

@@ -198,3 +198,21 @@ export function compareModDataDisplayId(left: ModData, right: ModData): number {
 	}
 	return 0;
 }
+
+export function compareModDataAuthors(left: ModData, right: ModData): number {
+	if (!left.authors) {
+		return -1;
+	}
+	if (!right.authors) {
+		return 1;
+	}
+	const sharedLength = Math.min(left.authors.length, right.authors.length);
+	for (let index = 0; index < sharedLength; index += 1) {
+		const author = left.authors[index] ?? '';
+		const otherAuthor = right.authors[index] ?? '';
+		if (author !== otherAuthor) {
+			return author > otherAuthor ? 1 : -1;
+		}
+	}
+	return Math.sign(left.authors.length - right.authors.length);
+}

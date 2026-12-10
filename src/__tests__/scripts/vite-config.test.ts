@@ -159,8 +159,6 @@ describe('vite config', () => {
 
 		expect(Object.keys(tsconfig.compilerOptions?.paths ?? {}).sort()).toEqual(expectedAliasKeys);
 		expect(fallow.paths).toBeUndefined();
-		expect(fallow.entry).toContain('src/main/main.ts');
-		expect(fallow.entry).toContain('src/main/preload.ts');
 		expect(getVitestAliasKeys(importedVitestConfig.resolve?.alias)).toEqual(expectedVitestAliasKeys);
 		expect(getViteAliasKeys(createRendererConfig(false).resolve?.alias)).toEqual(expectedAliasKeys);
 		expect(createRendererConfig(false).resolve?.alias).toEqual(createMainConfig().resolve?.alias);

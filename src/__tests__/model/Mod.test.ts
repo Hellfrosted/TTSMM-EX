@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	compareModDataAuthors,
 	compareModDataDisplayId,
 	compareModDataDisplayName,
 	createModManagerUid,
@@ -107,5 +108,35 @@ describe('mod display names', () => {
 				}
 			)
 		).toBeLessThan(0);
+	});
+});
+
+describe('mod authors', () => {
+	const createRecord = (authors?: string[]) => ({
+		uid: `${ModType.WORKSHOP}:42`,
+		type: ModType.WORKSHOP,
+		id: 'ModWithAuthors',
+		authors
+	});
+
+	it('compares authors element-wise when both records have authors', () => {
+		expect(compareModDataAuthors(createRecord(['Alice', 'Bob']), createRecord(['Alice', 'Carol']))).toBe(-1);
+		expect(compareModDataAuthors(createRecord(['Alice', 'Carol']), createRecord(['Alice', 'Bob']))).toBe(1);
+		expect(compareModDataAuthors(createRecord(['Alice']), createRecord(['Bob']))).toBe(-1);
+		expect(compareModDataAuthors(createRecord(['Alice', 'Bob']), createRecord(['Alice', 'Bob']))).toBe(0);
+	});
+
+	it('uses length as the tiebreak when one author list is a prefix of the other', () => {
+		expect(compareModDataAuthors(createRecord(['Alice']), createRecord(['Alice', 'Bob']))).toBe(-1);
+		expect(compareModDataAuthors(createRecord(['Alice', 'Bob']), createRecord(['Alice']))).toBe(1);
+	});
+
+	it('returns -1 when the left record has no authors, including when neither record has authors', () => {
+		expect(compareModDataAuthors(createRecord(), createRecord(['Alice']))).toBe(-1);
+		expect(compareModDataAuthors(createRecord(), createRecord())).toBe(-1);
+	});
+
+	it('returns 1 when only the right record has no authors', () => {
+		expect(compareModDataAuthors(createRecord(['Alice']), createRecord())).toBe(1);
 	});
 });

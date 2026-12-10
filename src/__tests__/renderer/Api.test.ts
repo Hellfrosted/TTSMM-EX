@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import api from '../../renderer/Api';
 import { createGameLaunchCommand } from '../../renderer/game-launch-command';
-import { ipcInvokeChannels } from '../../shared/ipc-contract';
+import { ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels } from '../../shared/ipc-contract';
 
 describe('renderer API helpers', () => {
 	it('projects every invoke contract method onto the renderer API', () => {
@@ -9,6 +9,15 @@ describe('renderer API helpers', () => {
 
 		for (const method of Object.keys(ipcInvokeChannels) as Array<keyof typeof ipcInvokeChannels>) {
 			expect(typeof api[apiMethodFor(method) as keyof typeof api]).toBe('function');
+		}
+	});
+
+	it('projects every send and subscription contract method onto the renderer API', () => {
+		for (const method of Object.keys(ipcSendChannels) as Array<keyof typeof ipcSendChannels>) {
+			expect(typeof api[method as keyof typeof api]).toBe('function');
+		}
+		for (const method of Object.keys(ipcSubscriptionChannels) as Array<keyof typeof ipcSubscriptionChannels>) {
+			expect(typeof api[method as keyof typeof api]).toBe('function');
 		}
 	});
 

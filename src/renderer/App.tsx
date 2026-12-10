@@ -270,7 +270,7 @@ export function AppShell() {
 	}, []);
 
 	useEffect(() => {
-		if (window.electron.uiSmokeMode) {
+		if (api.uiSmokeMode) {
 			return undefined;
 		}
 
