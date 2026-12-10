@@ -117,14 +117,23 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 				if (cancelled) {
 					return;
 				}
-				dispatchSessionEvent({ type: 'bootstrap-loaded', settings: nextSettings, stats: nextStats });
+				dispatchSessionEvent({
+					type: 'bootstrap-loaded',
+					settings: nextSettings,
+					stats: nextStats
+				});
 				savedSettingsRef.current = nextSettings;
 				await refreshResults(queryRef.current);
 			} catch (error) {
 				if (cancelled) return;
 				api.logger.error(error);
 				openNotification(
-					{ message: 'Could not load block lookup', description: formatErrorMessage(error), placement: 'topRight', duration: null },
+					{
+						message: 'Could not load block lookup',
+						description: formatErrorMessage(error),
+						placement: 'topRight',
+						duration: null
+					},
 					'error'
 				);
 			}
@@ -138,7 +147,7 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	useEffect(() => {
 		if (!skippedInitialSearchEffectRef.current) {
 			skippedInitialSearchEffectRef.current = true;
-			return;
+			return undefined;
 		}
 
 		const timeoutId = window.setTimeout(() => {
@@ -157,7 +166,7 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 
 	useEffect(() => {
 		if (!indexRunStatus || indexRunStatus.phase === 'running') {
-			return;
+			return undefined;
 		}
 
 		const timeoutId = window.setTimeout(
@@ -171,19 +180,31 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 		};
 	}, [indexRunStatus]);
 
+	const applySavedBlockLookupSettings = useCallback(
+		(
+			baseState: Parameters<typeof reduceBlockLookupWorkspaceSession>[0],
+			nextSettings: Awaited<ReturnType<typeof saveSettings>>,
+			requested: Parameters<typeof saveSettings>[0]
+		) => {
+			const settingsState = reduceBlockLookupWorkspaceSession(baseState, {
+				type: 'settings-saved',
+				settings: nextSettings,
+				requested
+			});
+			dispatchSessionEvent({ type: 'settings-saved', settings: nextSettings, requested });
+			const cached = getBlockLookupBootstrapCacheData();
+			setBlockLookupBootstrapQueryData([nextSettings, cached ? cached[1] : settingsState.stats]);
+			return settingsState;
+		},
+		[dispatchSessionEvent]
+	);
+
 	const handleSaveSettings = useCallback(
 		async (notify = true) => {
 			try {
 				const requested = { workshopRoot, renderedPreviewsEnabled };
 				const nextSettings = await saveSettings(requested);
-				const settingsState = reduceBlockLookupWorkspaceSession(sessionState, {
-					type: 'settings-saved',
-					settings: nextSettings,
-					requested
-				});
-				dispatchSessionEvent({ type: 'settings-saved', settings: nextSettings, requested });
-				const cached = getBlockLookupBootstrapCacheData();
-				setBlockLookupBootstrapQueryData([nextSettings, cached ? cached[1] : settingsState.stats]);
+				applySavedBlockLookupSettings(sessionState, nextSettings, requested);
 				if (notify) {
 					openNotification(
 						{
@@ -208,7 +229,7 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 				);
 			}
 		},
-		[openNotification, renderedPreviewsEnabled, saveSettings, sessionState, workshopRoot]
+		[applySavedBlockLookupSettings, openNotification, renderedPreviewsEnabled, saveSettings, sessionState, workshopRoot]
 	);
 
 	useEffect(() => {
@@ -227,12 +248,20 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 		try {
 			const selectedPath = await api.selectPath(true, 'Select TerraTech workshop content folder');
 			if (selectedPath) {
-				dispatchSessionEvent({ type: 'workshop-root-changed', workshopRoot: selectedPath });
+				dispatchSessionEvent({
+					type: 'workshop-root-changed',
+					workshopRoot: selectedPath
+				});
 			}
 		} catch (error) {
 			api.logger.error(error);
 			openNotification(
-				{ message: 'Could not open the file picker', description: formatErrorMessage(error), placement: 'topRight', duration: 3 },
+				{
+					message: 'Could not open the file picker',
+					description: formatErrorMessage(error),
+					placement: 'topRight',
+					duration: 3
+				},
 				'error'
 			);
 		}
@@ -256,7 +285,10 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 					}
 					return false;
 				}
-				dispatchSessionEvent({ type: 'workshop-root-changed', workshopRoot: detectedRoot });
+				dispatchSessionEvent({
+					type: 'workshop-root-changed',
+					workshopRoot: detectedRoot
+				});
 				return true;
 			} catch (error) {
 				api.logger.error(error);
@@ -276,7 +308,9 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	);
 
 	const handleFindWorkshopRoot = useCallback(async () => {
-		const detected = await handleAutoDetectWorkshopRoot({ notifyMissing: false });
+		const detected = await handleAutoDetectWorkshopRoot({
+			notifyMissing: false
+		});
 		if (!detected) {
 			await handleBrowseWorkshopRoot();
 		}
@@ -291,7 +325,11 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 					forceRebuild,
 					modSources: modSources.length
 				});
-				dispatchSessionEvent({ type: 'build-index-completed', forceRebuild, result });
+				dispatchSessionEvent({
+					type: 'build-index-completed',
+					forceRebuild,
+					result
+				});
 				setBlockLookupBootstrapQueryData([getBlockLookupBootstrapCacheData()?.[0] ?? savedSettingsRef.current, result.stats]);
 				await invalidateBlockLookupSearchQueries();
 				await refreshResults(query);
@@ -308,7 +346,11 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 				);
 			} catch (error) {
 				api.logger.error(error);
-				dispatchSessionEvent({ type: 'build-index-failed', forceRebuild, message: formatErrorMessage(error) });
+				dispatchSessionEvent({
+					type: 'build-index-failed',
+					forceRebuild,
+					message: formatErrorMessage(error)
+				});
 				openNotification(
 					{
 						message: 'Block index update failed',
@@ -328,7 +370,13 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	}, []);
 
 	const selectBlockLookupRow = useCallback((rowKey: string, selection: { range: boolean; toggle: boolean }, orderedRowKeys: string[]) => {
-		dispatchSessionEvent({ type: 'selection-row-requested', rowKey, orderedRowKeys, range: selection.range, toggle: selection.toggle });
+		dispatchSessionEvent({
+			type: 'selection-row-requested',
+			rowKey,
+			orderedRowKeys,
+			range: selection.range,
+			toggle: selection.toggle
+		});
 	}, []);
 
 	const selectSingleBlockLookupRow = useCallback((rowKey?: string) => {
@@ -340,17 +388,26 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 	}, []);
 
 	const setSelectedFilterMods = useCallback((selectedMods: string[]) => {
-		dispatchSessionEvent({ type: 'selected-filter-mods-changed', selectedMods });
+		dispatchSessionEvent({
+			type: 'selected-filter-mods-changed',
+			selectedMods
+		});
 	}, []);
 
 	const setWorkshopRoot = useCallback((nextWorkshopRoot: string) => {
-		dispatchSessionEvent({ type: 'workshop-root-changed', workshopRoot: nextWorkshopRoot });
+		dispatchSessionEvent({
+			type: 'workshop-root-changed',
+			workshopRoot: nextWorkshopRoot
+		});
 	}, []);
 
 	const setRenderedPreviewsEnabled = useCallback(
 		(nextRenderedPreviewsEnabled: boolean) => {
 			const revision = ++previewToggleRevision.current;
-			dispatchSessionEvent({ type: 'rendered-previews-enabled-changed', renderedPreviewsEnabled: nextRenderedPreviewsEnabled });
+			dispatchSessionEvent({
+				type: 'rendered-previews-enabled-changed',
+				renderedPreviewsEnabled: nextRenderedPreviewsEnabled
+			});
 			void (async () => {
 				try {
 					const requested = {
@@ -362,14 +419,7 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 						...sessionState,
 						renderedPreviewsEnabled: nextRenderedPreviewsEnabled
 					};
-					const settingsState = reduceBlockLookupWorkspaceSession(optimisticState, {
-						type: 'settings-saved',
-						settings: nextSettings,
-						requested
-					});
-					dispatchSessionEvent({ type: 'settings-saved', settings: nextSettings, requested });
-					const cached = getBlockLookupBootstrapCacheData();
-					setBlockLookupBootstrapQueryData([nextSettings, cached ? cached[1] : settingsState.stats]);
+					applySavedBlockLookupSettings(optimisticState, nextSettings, requested);
 				} catch (error) {
 					api.logger.error(error);
 					await settingsWriteQueue.current;
@@ -391,11 +441,14 @@ export function useBlockLookupWorkflow({ appState }: BlockLookupWorkflowOptions)
 				}
 			})();
 		},
-		[openNotification, saveSettings, sessionState, workshopRoot]
+		[applySavedBlockLookupSettings, openNotification, saveSettings, sessionState, workshopRoot]
 	);
 
 	const syncSelectionCopyOrder = useCallback((orderedRowKeys: string[]) => {
-		dispatchSessionEvent({ type: 'selection-copy-order-changed', orderedRowKeys });
+		dispatchSessionEvent({
+			type: 'selection-copy-order-changed',
+			orderedRowKeys
+		});
 	}, []);
 
 	return {

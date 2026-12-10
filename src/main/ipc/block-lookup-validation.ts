@@ -40,13 +40,20 @@ const blockLookupSearchRequestSchema = Schema.Struct({
 });
 
 export function parseBlockLookupSettingsPayload(channel: ValidChannel, payload: unknown): BlockLookupSettings {
-	return parseEffectIpcPayload(channel, blockLookupSettingsSchema, payload, { onExcessProperty: 'ignore' });
+	return parseEffectIpcPayload(channel, blockLookupSettingsSchema, payload, {
+		onExcessProperty: 'ignore'
+	});
 }
 
 export function parseBlockLookupBuildRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupBuildRequest {
-	return parseEffectIpcPayload(channel, blockLookupBuildRequestSchema, payload, { onExcessProperty: 'ignore' }) as BlockLookupBuildRequest;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges readonly schema arrays (modSources) to the mutable contract type.
+	return parseEffectIpcPayload(channel, blockLookupBuildRequestSchema, payload, {
+		onExcessProperty: 'ignore'
+	}) as BlockLookupBuildRequest;
 }
 
 export function parseBlockLookupSearchRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupSearchRequest {
-	return parseEffectIpcPayload(channel, blockLookupSearchRequestSchema, payload, { onExcessProperty: 'ignore' });
+	return parseEffectIpcPayload(channel, blockLookupSearchRequestSchema, payload, {
+		onExcessProperty: 'ignore'
+	});
 }

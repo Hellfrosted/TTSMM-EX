@@ -12,16 +12,16 @@ import {
 	getCorpType,
 	getModDataDisplayId,
 	getModDataDisplayName,
-	MainCollectionConfig,
 	MainCollectionTableCommands,
 	MainColumnTitles,
 	ModErrors,
 	ModType
 } from 'model';
-import type { CSSProperties, Key, KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, Key, ReactNode } from 'react';
 import { memo, useCallback, useDeferredValue, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useOutletContext } from 'react-router-dom';
+import { getRenderedVirtualRows } from 'renderer/components/virtual-table-primitives';
 import api from 'renderer/Api';
 import { useColumnFilterMenu } from 'renderer/hooks/use-column-filter-menu';
 import { markPerfInteraction, measurePerf } from 'renderer/perf';
@@ -70,6 +70,7 @@ import {
 	getMainCollectionTableScrollWidth,
 	getMeasurementRowSignature,
 	getRenderedColumnBodyCells,
+	isMainColumnTitle,
 	measureBodyCellWidth,
 	setColumnWidthVariable
 } from './main-collection-table-layout';
@@ -95,7 +96,7 @@ function useCoarsePointer() {
 
 	useEffect(() => {
 		if (typeof window.matchMedia !== 'function') {
-			return;
+			return undefined;
 		}
 
 		const query = window.matchMedia('(pointer: coarse)');
@@ -187,7 +188,7 @@ function getSizeMeterStyle(size: number): CSSProperties {
 
 	return {
 		'--main-collection-size-meter-scale': Math.max(0.08, clampNumber(progress, 0, 1))
-	} as CSSProperties;
+	};
 }
 
 function MainCollectionTag({
@@ -456,7 +457,7 @@ const MAIN_COLUMN_SCHEMA: ColumnSchema[] = [
 		className: 'CollectionRowModType',
 		renderSetup: (props: MainCollectionSchemaProps) => {
 			const { config } = props;
-			const small = (config as MainCollectionConfig | undefined)?.smallRows;
+			const small = config?.smallRows;
 			return (type: ModType) => (
 				<span className="CollectionTypeIndicator">
 					<ModTypeIcon type={type} size={small ? 22 : 30} className="MainCollectionIcon" />
@@ -665,7 +666,7 @@ const MAIN_COLUMN_SCHEMA: ColumnSchema[] = [
 		},
 		filtersSetup: (props: MainCollectionSchemaProps) => {
 			return Array.from(new Set(props.rows.flatMap((record) => getAllTags(record))))
-				.sort((left, right) => left.localeCompare(right))
+				.toSorted((left, right) => left.localeCompare(right))
 				.map((tag) => ({ text: tag, value: tag }));
 		},
 		onFilter: (value, record) => {
@@ -674,7 +675,7 @@ const MAIN_COLUMN_SCHEMA: ColumnSchema[] = [
 		sorter: compareTagLabels,
 		renderSetup: (props: MainCollectionSchemaProps) => {
 			const { config } = props;
-			const small = (config as MainCollectionConfig | undefined)?.smallRows;
+			const small = config?.smallRows;
 			return (_tags: string[] | undefined, record: DisplayModData) => {
 				const iconTags: CorpType[] = [];
 				const actualTags: string[] = [];
@@ -718,7 +719,8 @@ function getColumnSchema(
 		}
 		return columns;
 	}, []);
-	const defaultSortColumnTitle = activeColumns.some((column) => column.title === MainColumnTitles.NAME)
+	const nameColumnTitle: string = MainColumnTitles.NAME;
+	const defaultSortColumnTitle: string = activeColumns.some((column) => column.title === nameColumnTitle)
 		? MainColumnTitles.NAME
 		: MainColumnTitles.ID;
 	return activeColumns.map((colSchema: ColumnSchema) => {
@@ -843,7 +845,7 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 			tableCommands
 		]
 	);
-	const mainConfig = config as MainCollectionConfig | undefined;
+	const mainConfig = config;
 	const small = mainConfig?.smallRows;
 	const coarsePointer = useCoarsePointer();
 	const estimatedRowHeight = getVirtualTableRowHeight({
@@ -860,7 +862,12 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 	});
 	const [draggingColumnTitle, setDraggingColumnTitle] = useState<MainColumnTitles>();
 	const tableModel = useMemo(
-		() => createMainCollectionTableModel({ config: mainConfig, autoColumnWidths, availableTableWidth }),
+		() =>
+			createMainCollectionTableModel({
+				config: mainConfig,
+				autoColumnWidths,
+				availableTableWidth
+			}),
 		[autoColumnWidths, availableTableWidth, mainConfig]
 	);
 	const { activeColumnTitles, hiddenColumnTitles, resolvedColumnWidths } = tableModel;
@@ -871,7 +878,7 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 		[activeColumnTitles]
 	);
 	const selectedModMeasurementKey = Array.from(collection.mods)
-		.sort((left, right) => left.localeCompare(right))
+		.toSorted((left, right) => left.localeCompare(right))
 		.join('|');
 	const measurementStateKey = `${measurementInputKey}::mods=${selectedModMeasurementKey}::validated=${lastValidationStatus ? '1' : '0'}`;
 	const measurementCacheKey = useMemo(
@@ -884,11 +891,14 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 	useEffect(() => {
 		const tableRoot = tableRootRef.current;
 		if (!tableRoot) {
-			return;
+			return undefined;
 		}
 
 		const syncAvailableWidth = (nextWidth: number) => {
-			dispatchMainTableMeasurement({ type: 'available-width-measured', width: nextWidth });
+			dispatchMainTableMeasurement({
+				type: 'available-width-measured',
+				width: nextWidth
+			});
 		};
 
 		syncAvailableWidth(getMainCollectionAvailableTableWidth(tableRoot));
@@ -915,9 +925,9 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 
 	useEffect(() => {
 		const nextColumnTitles = Object.keys(resolvedColumnWidths);
-		const activeColumnTitles = new Set(nextColumnTitles);
+		const activeColumnTitleSet = new Set(nextColumnTitles);
 		syncedColumnTitlesRef.current.forEach((columnTitle) => {
-			if (!activeColumnTitles.has(columnTitle)) {
+			if (!activeColumnTitleSet.has(columnTitle)) {
 				tableRootRef.current?.style.removeProperty(getColumnWidthVariableName(columnTitle));
 			}
 		});
@@ -934,27 +944,30 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 		let cancelled = false;
 
 		if (!tableRoot) {
-			return;
+			return undefined;
 		}
 
 		const applyAutoColumnWidthUpdate = (nextWidths: Record<string, number>) => {
-			dispatchMainTableMeasurement({ type: 'auto-widths-measured', widths: nextWidths });
+			dispatchMainTableMeasurement({
+				type: 'auto-widths-measured',
+				widths: nextWidths
+			});
 		};
 
 		if (!shouldAutoMeasureColumns) {
 			applyAutoColumnWidthUpdate({});
-			return;
+			return undefined;
 		}
 
 		if (missingColumnTitles.length === 0) {
 			applyAutoColumnWidthUpdate({});
-			return;
+			return undefined;
 		}
 
 		const cachedColumnWidths = getCachedColumnMeasurements(measurementCacheKey);
 		if (cachedColumnWidths) {
 			applyAutoColumnWidthUpdate(cachedColumnWidths);
-			return;
+			return undefined;
 		}
 
 		const runMeasurement = () => {
@@ -970,11 +983,11 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 
 					missingColumnTitles.forEach((columnTitle) => {
 						const measuredWidth = (renderedColumnCells[columnTitle] || []).reduce((largestWidth, renderedCell) => {
-							return Math.max(largestWidth, measureBodyCellWidth(columnTitle as MainColumnTitles, renderedCell));
+							return Math.max(largestWidth, measureBodyCellWidth(columnTitle, renderedCell));
 						}, 0);
 
 						if (measuredWidth > 0) {
-							measuredWidths[columnTitle] = Math.max(getResolvedMainColumnMinWidth(columnTitle as MainColumnTitles), measuredWidth);
+							measuredWidths[columnTitle] = Math.max(getResolvedMainColumnMinWidth(columnTitle), measuredWidth);
 						}
 					});
 
@@ -991,11 +1004,16 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 			}
 
 			cacheColumnMeasurements(measurementCacheKey, nextMeasuredWidths);
-			dispatchMainTableMeasurement({ type: 'auto-widths-measured', widths: nextMeasuredWidths });
+			dispatchMainTableMeasurement({
+				type: 'auto-widths-measured',
+				widths: nextMeasuredWidths
+			});
 		};
 
 		if (typeof window.requestIdleCallback === 'function') {
-			const idleHandle = window.requestIdleCallback(runMeasurement, { timeout: 200 });
+			const idleHandle = window.requestIdleCallback(runMeasurement, {
+				timeout: 200
+			});
 			return () => {
 				cancelled = true;
 				window.cancelIdleCallback(idleHandle);
@@ -1038,14 +1056,12 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 		return getColumnSchema(columnSchemaProps, activeColumnTitles, resolvedColumnWidths).map((column) => {
 			const columnTitle = typeof column.title === 'string' ? column.title : undefined;
 			const currentWidth = columnTitle ? resolvedColumnWidths[columnTitle] : undefined;
-			if (!columnTitle || !currentWidth) {
+			if (!columnTitle || !currentWidth || !isMainColumnTitle(columnTitle)) {
 				return column;
 			}
 
-			const typedColumnTitle = columnTitle as MainColumnTitles;
-			return {
-				...column,
-				...getMainCollectionHeaderColumnBehavior(typedColumnTitle, {
+			return Object.assign(column, {
+				...getMainCollectionHeaderColumnBehavior(columnTitle, {
 					columnActiveConfig,
 					currentWidth,
 					draggingColumnTitle,
@@ -1058,8 +1074,8 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 					setMainColumnWidthCallback: commands.setColumnWidth,
 					tableRootRef
 				})
-			};
-		}) as MainCollectionTableColumn[];
+			});
+		});
 	}, [columnActiveConfig, activeColumnTitles, commands, columnSchemaProps, draggingColumnTitle, hiddenColumnTitles, resolvedColumnWidths]);
 	useEffect(() => {
 		const nextSortState = getMainCollectionDefaultSortState(columns, sortState);
@@ -1081,6 +1097,7 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 		return availableTableWidth > 0 && tableContentWidth > availableTableWidth + 1;
 	}, [availableTableWidth, tableContentWidth]);
 	const scrollParentRef = useRef<HTMLDivElement | null>(null);
+	// oxlint-disable-next-line react/incompatible-library -- TanStack Virtualizer returns unmemoizable controller functions by design; React Compiler skips memoizing this hook.
 	const rowVirtualizer = useVirtualizer({
 		count: sortedRows.length,
 		getScrollElement: () => scrollParentRef.current,
@@ -1093,15 +1110,7 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 			width: typeof width === 'number' ? width : 1024
 		}
 	});
-	const virtualRows = rowVirtualizer.getVirtualItems();
-	const renderedVirtualRows =
-		virtualRows.length > 0
-			? virtualRows
-			: sortedRows.slice(0, Math.min(sortedRows.length, 50)).map((_, index) => ({
-					index,
-					start: index * estimatedRowHeight
-				}));
-	const virtualBodyHeight = Math.max(rowVirtualizer.getTotalSize(), sortedRows.length * estimatedRowHeight);
+	const { renderedVirtualRows, virtualBodyHeight } = getRenderedVirtualRows(rowVirtualizer, sortedRows.length, estimatedRowHeight);
 	const selectionState = useMemo(() => getMainCollectionSelectionModel(collection.mods, sortedRows), [collection.mods, sortedRows]);
 	const setAllVisibleSelected = useCallback(
 		(selected: boolean) => {
@@ -1156,7 +1165,16 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 		return true;
 	}, [detailsOpen, highlightedRowUid, openRowDetails, sortedRows]);
 	const navigateRowsByKeyboard = useCallback(
-		(event: KeyboardEvent<HTMLElement>) => {
+		(event: {
+			altKey: boolean;
+			ctrlKey: boolean;
+			currentTarget: EventTarget | null;
+			defaultPrevented: boolean;
+			key: string;
+			metaKey: boolean;
+			preventDefault: () => void;
+			target: EventTarget | null;
+		}) => {
 			if (event.defaultPrevented) {
 				return;
 			}
@@ -1228,7 +1246,7 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 	useEffect(() => {
 		const scrollParent = scrollParentRef.current;
 		if (!scrollParent) {
-			return;
+			return undefined;
 		}
 
 		const handleScroll = () => {
@@ -1242,14 +1260,14 @@ function useMainCollectionTableController(props: CollectionViewProps) {
 	useEffect(() => {
 		const scrollParent = scrollParentRef.current;
 		if (!scrollParent) {
-			return;
+			return undefined;
 		}
 
 		const handleScrollPaneKeyDown = (event: globalThis.KeyboardEvent) => {
 			if (event.target !== scrollParent) {
 				return;
 			}
-			navigateRowsByKeyboard(event as unknown as KeyboardEvent<HTMLElement>);
+			navigateRowsByKeyboard(event);
 		};
 
 		scrollParent.addEventListener('keydown', handleScrollPaneKeyDown);
@@ -1322,7 +1340,13 @@ function MainCollectionViewComponent(props: CollectionViewProps) {
 		<div
 			ref={tableRootRef}
 			className="MainCollectionTableRoot"
-			style={{ width: width ?? '100%', height: height ?? '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }}
+			style={{
+				width: width ?? '100%',
+				height: height ?? '100%',
+				minWidth: 0,
+				minHeight: 0,
+				overflow: 'hidden'
+			}}
 		>
 			<div className={`MainCollectionVirtualShell${launchingGame ? ' is-loading' : ''}`}>
 				<div

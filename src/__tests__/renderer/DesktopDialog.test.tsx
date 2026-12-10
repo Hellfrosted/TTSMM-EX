@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DesktopButton, DesktopDialog } from '../../renderer/components/DesktopControls';
 
 afterEach(() => {
 	cleanup();
 });
 
-function DialogHarness({ onCancel = vi.fn() }: { onCancel?: () => void }) {
+function DialogHarness({ onCancel = vi.fn<() => void>() }: { onCancel?: () => void }) {
 	const [open, setOpen] = useState(false);
 	const closeDialog = () => {
 		onCancel();
@@ -47,7 +47,7 @@ function DialogHarness({ onCancel = vi.fn() }: { onCancel?: () => void }) {
 
 describe('DesktopDialog', () => {
 	it('focuses the dialog, traps tab, closes on Escape, restores focus, and hides siblings', async () => {
-		const onCancel = vi.fn();
+		const onCancel = vi.fn<() => void>();
 		render(<DialogHarness onCancel={onCancel} />);
 		const opener = screen.getByRole('button', { name: 'Open dialog' });
 		const renderRoot = opener.parentElement;

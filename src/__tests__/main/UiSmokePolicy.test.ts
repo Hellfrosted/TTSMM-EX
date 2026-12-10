@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { isDialogTransitionRenderable, isRetriableCapturePageError, isToolbarDropdownRenderable } from '../../main/ui-smoke-policy';
 
 describe('UI smoke policy', () => {

@@ -107,7 +107,7 @@ export function ModDetailsFooterHeader({
 export function ModDetailsPreview({ altText, path }: ModDetailsPreviewProps) {
 	return (
 		<div className="ModDetailFooterPreview">
-			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: image error handling swaps in the bundled missing-preview asset. */}
+			{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- image error handling swaps in the bundled missing-preview asset. */}
 			<img
 				src={path || missing}
 				alt={altText}
@@ -117,4 +117,30 @@ export function ModDetailsPreview({ altText, path }: ModDetailsPreviewProps) {
 			/>
 		</div>
 	);
+}
+
+function toRenderableScalar(value: unknown): string | number | boolean | undefined {
+	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+		return value;
+	}
+	return typeof value === 'bigint' ? value.toString() : undefined;
+}
+
+export function toRenderableValue(value: unknown): ReactNode {
+	const scalar = toRenderableScalar(value);
+	if (scalar !== undefined) {
+		return scalar;
+	}
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+	const items: ReactNode[] = [];
+	for (const item of value) {
+		const rendered = toRenderableScalar(item);
+		if (rendered === undefined) {
+			return undefined;
+		}
+		items.push(rendered);
+	}
+	return items;
 }

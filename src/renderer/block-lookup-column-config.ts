@@ -15,11 +15,10 @@ export function getConfiguredBlockLookupColumns(config?: BlockLookupViewConfig):
 	return orderedKeys.map((key) => {
 		const column = columnByKey.get(key)!;
 		const width = normalizeBlockLookupColumnWidth(key, config?.columnWidthConfig?.[key]);
-		return {
-			...column,
+		return Object.assign(column, {
 			visible: config?.columnActiveConfig?.[key] !== false,
 			width
-		};
+		});
 	});
 }
 

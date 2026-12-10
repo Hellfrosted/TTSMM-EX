@@ -52,5 +52,6 @@ function mergeChanges(current: unknown, base: unknown, next: unknown): unknown {
 }
 
 export function mergeConfigChanges(current: AppConfig, base: AppConfig, next: AppConfig): AppConfig {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- mergeChanges is a generic unknown-tree merge; all three inputs are validated AppConfig records, so the merged value is an AppConfig.
 	return mergeChanges(current, base, next) as AppConfig;
 }

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { readConfigFile, writeConfigFile } from '../../main/config-store';
 import { registerConfigHandlers } from '../../main/ipc/config-handlers';
 import { type AppConfig, ModErrorType } from '../../model';
@@ -42,7 +42,10 @@ describe('config handlers', () => {
 		const first = { ...base, language: 'fr' };
 		const second = { ...base, gameExec: 'new-game.exe' };
 		await Promise.all([invoke(ValidChannel.UPDATE_CONFIG, first, base), invoke(ValidChannel.UPDATE_CONFIG, second, base)]);
-		expect(readConfigFile(path.join(tempDir, 'config.json'), true)).toMatchObject({ language: 'fr', gameExec: 'new-game.exe' });
+		expect(readConfigFile(path.join(tempDir, 'config.json'), true)).toMatchObject({
+			language: 'fr',
+			gameExec: 'new-game.exe'
+		});
 	});
 
 	it('merges independent view and override edits even when both start from empty containers', async () => {
@@ -74,7 +77,10 @@ describe('config handlers', () => {
 		const base = createValidConfig({ activeCollection: 'old' });
 		const result = await invoke(ValidChannel.UPDATE_CONFIG, { ...base, language: 'fr' }, base);
 		expect(result).toMatchObject({ activeCollection: 'current', language: 'fr' });
-		expect(readConfigFile(configPath, true)).toMatchObject({ activeCollection: 'current', language: 'fr' });
+		expect(readConfigFile(configPath, true)).toMatchObject({
+			activeCollection: 'current',
+			language: 'fr'
+		});
 	});
 
 	it('rejects a snapshot overwrite without a base once config exists', async () => {
@@ -102,7 +108,7 @@ describe('config handlers', () => {
 		const tempDir = createTempDir('ttsmm-config-test-');
 		const configPath = path.join(tempDir, 'config.json');
 		fs.writeFileSync(configPath, payload, 'utf8');
-		expect(() => readConfigFile(configPath, true)).toThrow();
+		expect(() => readConfigFile(configPath, true)).toThrow('Config file must contain an object');
 	});
 
 	it('fills missing config defaults when loading older config files', () => {
@@ -281,18 +287,24 @@ describe('config handlers', () => {
 		const configPath = path.join(tempDir, 'config.json');
 		fs.writeFileSync(
 			configPath,
-			JSON.stringify({ gameExec: 'old.exe', workshopID: '1', ignoredValidationErrors: {}, userOverrides: {}, viewConfigs: {} }),
+			JSON.stringify({
+				gameExec: 'old.exe',
+				workshopID: '1',
+				ignoredValidationErrors: {},
+				userOverrides: {},
+				viewConfigs: {}
+			}),
 			'utf8'
 		);
 
 		const originalRenameSync = fs.renameSync;
-		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation(((oldPath, newPath) => {
+		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation((oldPath, newPath) => {
 			if (String(oldPath).endsWith('.tmp') && String(newPath) === configPath) {
 				throw new Error('rename failed');
 			}
 
 			return originalRenameSync(oldPath, newPath);
-		}) as typeof fs.renameSync);
+		});
 
 		const writeSuccess = writeConfigFile(configPath, {
 			closeOnLaunch: false,
@@ -304,7 +316,8 @@ describe('config handlers', () => {
 			currentPath: '/collections/main',
 			viewConfigs: {},
 			ignoredValidationErrors: new Map(),
-			userOverrides: new Map()
+			userOverrides: new Map(),
+			treatNuterraSteamBetaAsEquivalent: true
 		});
 
 		expect(writeSuccess).toBeNull();
@@ -321,6 +334,7 @@ describe('config handlers', () => {
 		const tempDir = createTempDir('ttsmm-config-test-');
 		const { invoke } = createConfigHandlerHarness(tempDir);
 
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- malformed IPC payload: workshopID is a string where a bigint is required.
 		await expect(invoke(ValidChannel.UPDATE_CONFIG, createValidConfig({ workshopID: '1' as never }))).rejects.toThrow(
 			'Invalid IPC payload for update-config'
 		);

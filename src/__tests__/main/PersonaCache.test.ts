@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { ValidGreenworksChannels } from '../../main/steamworks/types';
 
 const mockSteamworks = {
-	on: vi.fn(),
-	requestUserInformation: vi.fn(),
-	getFriendPersonaName: vi.fn()
+	on: vi.fn<(channel: ValidGreenworksChannels, callback: (steamID: string) => void) => void>(),
+	requestUserInformation: vi.fn<(steamID: string, nameOnly: boolean) => boolean>(),
+	getFriendPersonaName: vi.fn<(steamID: string) => string>()
 };
 
 vi.mock('../../main/steamworks', () => ({
@@ -18,7 +18,7 @@ describe('steam persona resolution', () => {
 		vi.resetModules();
 		vi.clearAllMocks();
 		personaStateChangeListener = undefined;
-		mockSteamworks.on.mockImplementation((channel: string, callback: (steamID: string) => void) => {
+		mockSteamworks.on.mockImplementation((channel, callback) => {
 			if (channel === ValidGreenworksChannels.PERSONA_STATE_CHANGE) {
 				personaStateChangeListener = callback;
 			}

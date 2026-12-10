@@ -3,9 +3,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { checkNativeDependencies, runNativeDependencyCheckCli } from '../../../scripts/check-native-dep';
 import { fenceMessage } from '../../../scripts/lib/terminal-style';
+
+function addBindingGyp(rootDir: string, dependencyName: string) {
+	const dependencyDir = path.join(rootDir, 'node_modules', ...dependencyName.split('/'));
+	fs.mkdirSync(dependencyDir, { recursive: true });
+	fs.writeFileSync(path.join(dependencyDir, 'binding.gyp'), '{}', 'utf8');
+}
 
 describe('check-native-dep', () => {
 	let tempDir: string;
@@ -16,12 +22,6 @@ describe('check-native-dep', () => {
 		return tempDir;
 	}
 
-	function addBindingGyp(rootDir: string, dependencyName: string) {
-		const dependencyDir = path.join(rootDir, 'node_modules', ...dependencyName.split('/'));
-		fs.mkdirSync(dependencyDir, { recursive: true });
-		fs.writeFileSync(path.join(dependencyDir, 'binding.gyp'), '{}', 'utf8');
-	}
-
 	afterEach(() => {
 		if (tempDir) {
 			fs.rmSync(tempDir, { recursive: true, force: true });
@@ -30,7 +30,7 @@ describe('check-native-dep', () => {
 
 	it('accepts packages without root dependencies', () => {
 		const rootDir = createPackageRoot();
-		const log = vi.fn();
+		const log = vi.fn<(message: string) => void>();
 
 		expect(checkNativeDependencies({ rootDir, log })).toBe(0);
 		expect(log).not.toHaveBeenCalled();
@@ -38,8 +38,10 @@ describe('check-native-dep', () => {
 
 	it('accepts non-native dependencies installed at the repo root', () => {
 		const rootDir = createPackageRoot({ plain: '^1.0.0' });
-		fs.mkdirSync(path.join(rootDir, 'node_modules', 'plain'), { recursive: true });
-		const log = vi.fn();
+		fs.mkdirSync(path.join(rootDir, 'node_modules', 'plain'), {
+			recursive: true
+		});
+		const log = vi.fn<(message: string) => void>();
 
 		expect(checkNativeDependencies({ rootDir, log })).toBe(0);
 		expect(log).not.toHaveBeenCalled();
@@ -48,7 +50,7 @@ describe('check-native-dep', () => {
 	it('detects scoped native dependencies installed at the repo root', () => {
 		const rootDir = createPackageRoot({ '@scope/native-addon': '^1.0.0' });
 		addBindingGyp(rootDir, '@scope/native-addon');
-		const log = vi.fn();
+		const log = vi.fn<(message: string) => void>();
 
 		expect(checkNativeDependencies({ rootDir, log })).toBe(1);
 		expect(log).toHaveBeenCalledOnce();
@@ -61,7 +63,7 @@ describe('check-native-dep', () => {
 		});
 		addBindingGyp(rootDir, '@scope/native-addon');
 		addBindingGyp(rootDir, 'native-addon');
-		const log = vi.fn();
+		const log = vi.fn<(message: string) => void>();
 
 		expect(checkNativeDependencies({ rootDir, log })).toBe(1);
 		expect(log).toHaveBeenCalledOnce();
@@ -70,14 +72,14 @@ describe('check-native-dep', () => {
 	});
 
 	it('returns a non-zero exit code when the CLI wrapper cannot read package.json', () => {
-		const log = vi.fn();
+		const log = vi.fn<(message: string) => void>();
 
 		expect(
 			runNativeDependencyCheckCli({
 				log,
-				readFileSync: (() => {
+				readFileSync: () => {
 					throw new Error('read failed');
-				}) as typeof fs.readFileSync
+				}
 			})
 		).toBe(1);
 		expect(log).toHaveBeenCalledWith(expect.stringContaining('Fix:'));

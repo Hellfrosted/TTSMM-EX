@@ -13,10 +13,10 @@ export interface ModOverrideFormValues {
 	overrideId: string;
 }
 
-const mainColumnTitleSet = new Set<MainColumnTitles>(Object.values(MainColumnTitles));
+const mainColumnTitleSet = new Set<string>(Object.values(MainColumnTitles));
 
 function isMainColumnTitle(column: string): column is MainColumnTitles {
-	return mainColumnTitleSet.has(column as MainColumnTitles);
+	return mainColumnTitleSet.has(column);
 }
 
 const mainCollectionTableSettingsSchema = Schema.Struct({
@@ -57,7 +57,9 @@ export const modOverrideResolver = createFormResolver<ModOverrideFormValues>((va
 	}
 
 	if (values.overrideId !== values.overrideId.trim()) {
-		return { overrideId: 'Remove spaces from the start or end of the override ID' };
+		return {
+			overrideId: 'Remove spaces from the start or end of the override ID'
+		};
 	}
 
 	return {};
@@ -94,11 +96,17 @@ export function toMainCollectionConfig(
 	values: MainCollectionTableSettingsFormValues,
 	currentConfig?: MainCollectionConfig
 ): MainCollectionConfig {
+	const columnWidthConfig: Record<string, number> = {};
+	for (const [column, width] of Object.entries(values.columnWidthConfig)) {
+		if (width !== undefined) {
+			columnWidthConfig[column] = width;
+		}
+	}
 	return normalizeMainCollectionConfig({
-		...(currentConfig || {}),
+		...currentConfig,
 		smallRows: values.smallRows || undefined,
 		columnActiveConfig: values.columnActiveConfig,
-		columnWidthConfig: values.columnWidthConfig as Record<string, number>,
+		columnWidthConfig,
 		columnOrder: currentConfig?.columnOrder
 	});
 }

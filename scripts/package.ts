@@ -13,7 +13,8 @@ const releaseAppPath = path.join(repoRoot, 'release', 'app');
 const packageAppPath = path.join(repoRoot, 'release', 'package-app');
 const releaseAppWorkspacePath = path.join(releaseAppPath, 'pnpm-workspace.yaml');
 const releaseAppGreenworksPath = path.join(releaseAppPath, 'node_modules', 'greenworks');
-const supportedPublishModes = new Set<PublishMode>(['never', 'onTagOrDraft']);
+const supportedPublishModes = new Set<string>(['never', 'onTagOrDraft']);
+const isPublishMode = (value: string | undefined): value is PublishMode => value !== undefined && supportedPublishModes.has(value);
 const supportedLinuxTargets = new Set(['deb', 'pacman']);
 
 const printUsage = () => {
@@ -43,6 +44,7 @@ const sanitizePackageAppLock = () => {
 		return;
 	}
 
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses the staged .package-lock.json produced by this script's own install step; entries are read defensively below.
 	const packageLock = JSON.parse(fs.readFileSync(packageLockPath, 'utf8')) as {
 		packages?: Record<string, { dependencies?: Record<string, string>; hasInstallScript?: boolean }>;
 	};
@@ -89,20 +91,31 @@ const stagePackageApp = () => {
 	const targetNodeModulesPath = path.join(packageAppPath, 'node_modules');
 
 	fs.rmSync(packageAppPath, { force: true, recursive: true });
-	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'package.json')), { recursive: true });
+	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'package.json')), {
+		recursive: true
+	});
 	fs.copyFileSync(path.join(releaseAppPath, 'package.json'), path.join(packageAppPath, 'package.json'));
-	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-lock.yaml')), { recursive: true });
+	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-lock.yaml')), {
+		recursive: true
+	});
 	fs.copyFileSync(path.join(releaseAppPath, 'pnpm-lock.yaml'), path.join(packageAppPath, 'pnpm-lock.yaml'));
-	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-workspace.yaml')), { recursive: true });
+	fs.mkdirSync(path.dirname(path.join(packageAppPath, 'pnpm-workspace.yaml')), {
+		recursive: true
+	});
 	fs.copyFileSync(releaseAppWorkspacePath, path.join(packageAppPath, 'pnpm-workspace.yaml'));
 	linkDirectory(path.join(releaseAppPath, 'dist'), path.join(packageAppPath, 'dist'));
-	fs.cpSync(path.join(releaseAppPath, 'bin'), path.join(packageAppPath, 'bin'), { recursive: true });
+	fs.cpSync(path.join(releaseAppPath, 'bin'), path.join(packageAppPath, 'bin'), {
+		recursive: true
+	});
 	runPackageManager(['--dir', 'release/package-app', 'install', '--prod', '--ignore-scripts']);
 	// electron-builder follows pnpm's virtual-store path, not the top-level link.
 	const listOutput = capturePackageManager(['--dir', 'release/package-app', 'list', '--prod', '--json', '--depth=0']);
 	const jsonStart = listOutput.search(/^\[$/m);
 	if (jsonStart < 0) throw new Error('Could not read the staged pnpm dependency list.');
-	const packages = JSON.parse(listOutput.slice(jsonStart)) as Array<{ dependencies?: { greenworks?: { path?: string } } }>;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses `pnpm list --json` output from this script's own subprocess; the greenworks path is validated before use below.
+	const packages = JSON.parse(listOutput.slice(jsonStart)) as Array<{
+		dependencies?: { greenworks?: { path?: string } };
+	}>;
 	const greenworksPath = packages[0]?.dependencies?.greenworks?.path;
 	const relativePath = greenworksPath && path.relative(targetNodeModulesPath, greenworksPath);
 	if (!greenworksPath || !relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
@@ -113,7 +126,7 @@ const stagePackageApp = () => {
 };
 
 let publishMode: PublishMode = 'never';
-let requiredPlatform: NodeJS.Platform | null = null;
+let requiredPlatform: string | null = null;
 const requestedTargets: string[] = [];
 const cliArgs = process.argv.slice(2);
 
@@ -130,8 +143,8 @@ for (let index = 0; index < cliArgs.length; index += 1) {
 	}
 
 	if (arg === '--publish') {
-		const nextArg = cliArgs[index + 1] as PublishMode | undefined;
-		if (!nextArg || !supportedPublishModes.has(nextArg)) {
+		const nextArg = cliArgs[index + 1];
+		if (!isPublishMode(nextArg)) {
 			throw new Error(`--publish must be one of: ${Array.from(supportedPublishModes).join(', ')}`);
 		}
 		publishMode = nextArg;
@@ -144,7 +157,7 @@ for (let index = 0; index < cliArgs.length; index += 1) {
 		if (!nextArg) {
 			throw new Error('--platform requires a value.');
 		}
-		requiredPlatform = nextArg as NodeJS.Platform;
+		requiredPlatform = nextArg;
 		index += 1;
 		continue;
 	}

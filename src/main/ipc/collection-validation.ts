@@ -51,29 +51,36 @@ export function parseStoredModCollectionPayload(channel: ValidChannel, payload: 
 }
 
 export function parseCollectionContentSaveRequest(channel: ValidChannel, payload: unknown): CollectionContentSaveRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges readonly schema arrays to the mutable contract type.
 	return parseEffectIpcPayload(channel, collectionContentSaveRequestSchema, payload) as CollectionContentSaveRequest;
 }
 
 export function parseCreateCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): CreateCollectionLifecycleRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred types (readonly arrays, string logLevel) to the contract types.
 	return parseEffectIpcPayload(channel, createCollectionLifecycleRequestSchema, payload) as CreateCollectionLifecycleRequest;
 }
 
 export function parseDuplicateCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): DuplicateCollectionLifecycleRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred types (readonly arrays, string logLevel) to the contract types.
 	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload) as DuplicateCollectionLifecycleRequest;
 }
 
 export function parseRenameCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): RenameCollectionLifecycleRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred types (readonly arrays, string logLevel) to the contract types.
 	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload) as RenameCollectionLifecycleRequest;
 }
 
 export function parseDeleteCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): CollectionLifecycleBaseRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred types (readonly arrays, string logLevel) to the contract types.
 	return parseEffectIpcPayload(channel, collectionLifecycleBaseRequestSchema, payload) as CollectionLifecycleBaseRequest;
 }
 
 export function parseSwitchCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): SwitchCollectionLifecycleRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred types (readonly arrays, string logLevel) to the contract types.
 	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload) as SwitchCollectionLifecycleRequest;
 }
 
 export function parseStartupCollectionResolutionRequest(channel: ValidChannel, payload: unknown): StartupCollectionResolutionRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred types (readonly arrays, string logLevel) to the contract types.
 	return parseEffectIpcPayload(channel, startupCollectionResolutionRequestSchema, payload) as StartupCollectionResolutionRequest;
 }

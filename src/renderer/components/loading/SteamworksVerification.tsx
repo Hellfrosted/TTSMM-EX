@@ -51,6 +51,10 @@ function describeSteamworksReadiness(kind: SteamworksReadinessKind) {
 				detail: 'Start Steam, confirm this build has its Steamworks files available, then retry.'
 			};
 	}
+	return {
+		title: 'Steamworks could not be initialized.',
+		detail: 'Start Steam, confirm this build has its Steamworks files available, then retry.'
+	};
 }
 
 interface SteamworksVerificationState {
@@ -88,6 +92,7 @@ function reduceSteamworksVerificationState(
 				verifying: false
 			};
 	}
+	return state;
 }
 
 function useSteamworksVerification() {
@@ -101,7 +106,12 @@ function useSteamworksVerification() {
 		verifying: true
 	});
 	const { error, status, verifying } = state;
-	const appStateRef = useRef({ config, initializedConfigs, navigate, updateState });
+	const appStateRef = useRef({
+		config,
+		initializedConfigs,
+		navigate,
+		updateState
+	});
 	const mountedRef = useRef(true);
 	const timeoutIdsRef = useRef<number[]>([]);
 
@@ -125,23 +135,28 @@ function useSteamworksVerification() {
 	}, []);
 
 	const goToConfig = useCallback(() => {
-		const { config, initializedConfigs: initialized, navigate, updateState } = appStateRef.current;
+		const {
+			config: currentConfig,
+			initializedConfigs: initialized,
+			navigate: navigateToPath,
+			updateState: updateCurrentState
+		} = appStateRef.current;
 		if (!initialized) {
-			updateState({ initializedConfigs: true });
-			navigate(APP_ROUTES.loadingConfig);
+			updateCurrentState({ initializedConfigs: true });
+			navigateToPath(APP_ROUTES.loadingConfig);
 			return;
 		}
 
 		const nextPath = APP_ROUTES.collectionMain;
-		if (config.currentPath !== nextPath) {
-			updateState({
+		if (currentConfig.currentPath !== nextPath) {
+			updateCurrentState({
 				config: {
-					...config,
+					...currentConfig,
 					currentPath: nextPath
 				}
 			});
 		}
-		navigate(nextPath);
+		navigateToPath(nextPath);
 	}, []);
 
 	const processVerificationMessage = useCallback(
@@ -175,9 +190,9 @@ function useSteamworksVerification() {
 		void api
 			.steamworksInited()
 			.then(processVerificationMessage)
-			.catch((error) => {
-				api.logger.error(error);
-				processVerificationFailure(error);
+			.catch((verificationError) => {
+				api.logger.error(verificationError);
+				processVerificationFailure(verificationError);
 			});
 		return () => {
 			mountedRef.current = false;
@@ -193,9 +208,9 @@ function useSteamworksVerification() {
 		void api
 			.steamworksInited()
 			.then(processVerificationMessage)
-			.catch((error) => {
-				api.logger.error(error);
-				processVerificationFailure(error);
+			.catch((verificationError) => {
+				api.logger.error(verificationError);
+				processVerificationFailure(verificationError);
 			});
 	}
 

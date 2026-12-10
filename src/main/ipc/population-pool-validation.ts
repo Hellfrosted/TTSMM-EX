@@ -37,16 +37,21 @@ const fileOperationSchema = Schema.Struct({
 	confirmedWhileGameRunning: Schema.optional(Schema.Boolean),
 	scanRequest: Schema.optional(scanSchema)
 });
-const workshopRequestSchema = Schema.Struct({ row: rowSchema, scanRequest: Schema.optional(scanSchema) });
+const workshopRequestSchema = Schema.Struct({
+	row: rowSchema,
+	scanRequest: Schema.optional(scanSchema)
+});
 
 export function parsePopulationScan(channel: ValidChannel, payload: unknown): PopulationPoolScanRequest {
 	return parseEffectIpcPayload(channel, scanSchema, payload);
 }
 
 export function parsePopulationFileOperation(channel: ValidChannel, payload: unknown): PopulationPoolFileOperationRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges the readonly schema-inferred row type to the contract type.
 	return parseEffectIpcPayload(channel, fileOperationSchema, payload) as PopulationPoolFileOperationRequest;
 }
 
 export function parsePopulationWorkshopRequest(channel: ValidChannel, payload: unknown): PopulationPoolCreateWorkshopRequest {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges the readonly schema-inferred row type to the contract type.
 	return parseEffectIpcPayload(channel, workshopRequestSchema, payload) as PopulationPoolCreateWorkshopRequest;
 }

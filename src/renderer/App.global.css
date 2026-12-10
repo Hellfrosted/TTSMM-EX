@@ -1,7 +1,7 @@
 :root {
-	--app-font-body: "Aptos", "Segoe UI Variable Text", "Noto Sans", "Segoe UI", sans-serif;
+	--app-font-body: 'Aptos', 'Segoe UI Variable Text', 'Noto Sans', 'Segoe UI', sans-serif;
 	--app-font-display: var(--app-font-body);
-	--app-font-mono: "Cascadia Mono", "Consolas", monospace;
+	--app-font-mono: 'Cascadia Mono', 'Consolas', monospace;
 	--app-text-caption: 0.75rem;
 	--app-text-sm: 0.8125rem;
 	--app-text-ui: 0.875rem;
@@ -161,7 +161,7 @@
 	cursor: pointer;
 }
 
-.PopulationPoolFilters button[aria-pressed="true"] {
+.PopulationPoolFilters button[aria-pressed='true'] {
 	background: var(--app-color-surface-elevated);
 	color: var(--app-color-text-base);
 }
@@ -190,7 +190,7 @@
 	background: color-mix(in srgb, var(--app-color-surface) 86%, var(--app-color-surface-elevated));
 }
 
-.PopulationPoolColumnControls input[type="number"] {
+.PopulationPoolColumnControls input[type='number'] {
 	width: 74px;
 }
 
@@ -218,8 +218,8 @@
 	font-weight: var(--app-weight-label);
 }
 
-.PopulationPoolTable[data-compact="true"] th,
-.PopulationPoolTable[data-compact="true"] td {
+.PopulationPoolTable[data-compact='true'] th,
+.PopulationPoolTable[data-compact='true'] td {
 	padding-block: 5px;
 }
 
@@ -227,7 +227,7 @@
 	cursor: pointer;
 }
 
-.PopulationPoolTable tbody tr[data-selected="true"] {
+.PopulationPoolTable tbody tr[data-selected='true'] {
 	background: color-mix(in srgb, var(--app-color-primary) 14%, var(--app-color-surface));
 }
 
@@ -358,7 +358,7 @@ body {
 	color: var(--app-color-text, oklch(94% 0.012 67 / 0.88));
 	height: 100%;
 	width: 100%;
-	font-family: var(--app-font-body, "Aptos", "Segoe UI Variable Text", "Noto Sans", "Segoe UI", sans-serif);
+	font-family: var(--app-font-body, 'Aptos', 'Segoe UI Variable Text', 'Noto Sans', 'Segoe UI', sans-serif);
 	font-size: var(--app-text-body);
 	font-weight: var(--app-weight-body);
 	font-kerning: normal;
@@ -470,15 +470,15 @@ textarea {
 	will-change: opacity, filter, transform;
 }
 
-.t-icon-swap[data-state="collapsed"] .t-icon[data-icon="collapsed"],
-.t-icon-swap[data-state="expanded"] .t-icon[data-icon="expanded"] {
+.t-icon-swap[data-state='collapsed'] .t-icon[data-icon='collapsed'],
+.t-icon-swap[data-state='expanded'] .t-icon[data-icon='expanded'] {
 	opacity: 1;
 	filter: blur(0);
 	transform: scale(1);
 }
 
-.t-icon-swap[data-state="collapsed"] .t-icon[data-icon="expanded"],
-.t-icon-swap[data-state="expanded"] .t-icon[data-icon="collapsed"] {
+.t-icon-swap[data-state='collapsed'] .t-icon[data-icon='expanded'],
+.t-icon-swap[data-state='expanded'] .t-icon[data-icon='collapsed'] {
 	opacity: 0;
 	filter: blur(var(--icon-swap-blur));
 	transform: scale(var(--icon-swap-start-scale));
@@ -540,8 +540,8 @@ textarea {
 	will-change: opacity, transform, filter;
 }
 
-.AppViewStage[data-view-stage="collections"],
-.AppViewStage[data-view-stage="loading"] {
+.AppViewStage[data-view-stage='collections'],
+.AppViewStage[data-view-stage='loading'] {
 	--t-page-from-x: calc(var(--page-slide-distance) * -1);
 }
 
@@ -841,7 +841,7 @@ textarea {
 
 .DesktopCheckboxBox::after {
 	position: absolute;
-	content: "";
+	content: '';
 	opacity: 0;
 }
 
@@ -929,7 +929,7 @@ textarea {
 }
 
 .CollectionTableResizeHandle::after {
-	content: "";
+	content: '';
 	position: absolute;
 	top: 18%;
 	bottom: 18%;
@@ -1346,11 +1346,11 @@ a:hover {
 	transform: translateY(-1px);
 }
 
-.DesktopButton[data-ready-pulse="true"] {
+.DesktopButton[data-ready-pulse='true'] {
 	animation: launchReadyPulse 620ms var(--app-motion-ease-emphasized);
 }
 
-.ToolbarMenuButton[aria-expanded="true"] .DesktopButtonIcon {
+.ToolbarMenuButton[aria-expanded='true'] .DesktopButtonIcon {
 	transform: translateY(-1px);
 }
 
@@ -1405,7 +1405,7 @@ a:hover {
 	border-color: color-mix(in oklch, var(--app-color-success) 72%, var(--app-color-text-base));
 }
 
-.CollectionToolbarGridButton.DesktopButton[data-game-running="true"]:disabled {
+.CollectionToolbarGridButton.DesktopButton[data-game-running='true']:disabled {
 	opacity: 1;
 	border-color: var(--app-color-primary);
 	background: var(--app-color-primary);
@@ -1684,7 +1684,7 @@ a:hover {
 	position: absolute;
 	inset: 0;
 	background: linear-gradient(90deg, transparent 0%, color-mix(in oklch, currentcolor 22%, transparent) 48%, transparent 100%);
-	content: "";
+	content: '';
 	opacity: 0;
 	transform: translateX(-100%);
 }
@@ -2206,7 +2206,7 @@ a:hover {
 }
 
 .CollectionDetailsOverlayResizeHandle::after {
-	content: "";
+	content: '';
 	position: absolute;
 	background: var(--app-color-primary);
 	opacity: 0.42;
@@ -2498,7 +2498,7 @@ a:hover {
 }
 
 .ModDetailTabButton::after {
-	content: "";
+	content: '';
 	position: absolute;
 	left: 10px;
 	right: 10px;
@@ -2779,14 +2779,14 @@ a:hover {
 	cursor: default;
 }
 
-.MainCollectionVirtualHeaderCell[data-column-title="Tags"] .CollectionTableHeaderCell {
+.MainCollectionVirtualHeaderCell[data-column-title='Tags'] .CollectionTableHeaderCell {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
 }
 
-.MainCollectionVirtualHeaderCell[data-column-title="Tags"] .MainCollectionVirtualHeaderButton {
+.MainCollectionVirtualHeaderCell[data-column-title='Tags'] .MainCollectionVirtualHeaderButton {
 	flex: 0 1 auto;
 	width: auto;
 	min-width: 44px;
@@ -2832,12 +2832,12 @@ a:hover {
 }
 
 .MainCollectionTagHeaderFilterButton:hover:not(:disabled),
-.MainCollectionTagHeaderFilterButton[aria-expanded="true"] {
+.MainCollectionTagHeaderFilterButton[aria-expanded='true'] {
 	background: var(--app-color-surface-elevated);
 	border-color: color-mix(in srgb, var(--app-color-border) 72%, var(--app-color-text-base));
 }
 
-.MainCollectionTagHeaderFilterButton[data-active="true"] {
+.MainCollectionTagHeaderFilterButton[data-active='true'] {
 	color: var(--app-color-primary-text);
 	background: color-mix(in srgb, var(--app-color-primary) 16%, var(--app-color-surface));
 	border-color: color-mix(in srgb, var(--app-color-primary) 42%, var(--app-color-border));
@@ -3169,19 +3169,19 @@ a:hover {
 	color: var(--app-color-text);
 }
 
-.StatusCallout[data-tone="error"] .StatusCalloutTitle {
+.StatusCallout[data-tone='error'] .StatusCalloutTitle {
 	color: var(--app-color-error-text);
 }
 
-.StatusCallout[data-tone="error"] .StatusCalloutBody {
+.StatusCallout[data-tone='error'] .StatusCalloutBody {
 	color: color-mix(in oklch, var(--app-color-error-text) 82%, var(--app-color-text-base));
 }
 
-.StatusCallout[data-tone="warning"] .StatusCalloutTitle {
+.StatusCallout[data-tone='warning'] .StatusCalloutTitle {
 	color: var(--app-color-warning-text);
 }
 
-.StatusCallout[data-tone="warning"] .StatusCalloutBody {
+.StatusCallout[data-tone='warning'] .StatusCalloutBody {
 	color: color-mix(in oklch, var(--app-color-warning-text) 82%, var(--app-color-text-base));
 }
 
@@ -3202,11 +3202,11 @@ a:hover {
 	overscroll-behavior: contain;
 }
 
-.NotificationToast[data-interactive="true"] {
+.NotificationToast[data-interactive='true'] {
 	cursor: pointer;
 }
 
-.NotificationToast[data-interactive="true"]:hover {
+.NotificationToast[data-interactive='true']:hover {
 	border-color: color-mix(in oklch, currentColor 38%, var(--app-color-border));
 }
 
@@ -3246,75 +3246,75 @@ a:hover {
 		0 0 0 4px color-mix(in srgb, var(--app-color-text-base) 78%, var(--app-color-primary) 22%);
 }
 
-.NotificationToast[data-tone="error"] {
+.NotificationToast[data-tone='error'] {
 	color: var(--app-color-error-text);
 }
 
-.NotificationToast[data-tone="error"] .NotificationToastTitle,
-.NotificationToast[data-tone="error"] .NotificationToastClose {
+.NotificationToast[data-tone='error'] .NotificationToastTitle,
+.NotificationToast[data-tone='error'] .NotificationToastClose {
 	color: var(--app-color-error-text);
 }
 
-.NotificationToast[data-tone="error"] .NotificationToastDescription {
+.NotificationToast[data-tone='error'] .NotificationToastDescription {
 	color: color-mix(in oklch, var(--app-color-error-text) 82%, var(--app-color-text-base));
 }
 
-.NotificationToast[data-tone="warning"] {
+.NotificationToast[data-tone='warning'] {
 	color: var(--app-color-warning-text);
 }
 
-.NotificationToast[data-tone="warning"] .NotificationToastTitle,
-.NotificationToast[data-tone="warning"] .NotificationToastClose {
+.NotificationToast[data-tone='warning'] .NotificationToastTitle,
+.NotificationToast[data-tone='warning'] .NotificationToastClose {
 	color: var(--app-color-warning-text);
 }
 
-.NotificationToast[data-tone="warning"] .NotificationToastDescription {
+.NotificationToast[data-tone='warning'] .NotificationToastDescription {
 	color: color-mix(in oklch, var(--app-color-warning-text) 82%, var(--app-color-text-base));
 }
 
-.NotificationToast[data-tone="success"] {
+.NotificationToast[data-tone='success'] {
 	color: var(--app-color-success-text);
 }
 
-.NotificationToast[data-tone="success"] .NotificationToastTitle,
-.NotificationToast[data-tone="success"] .NotificationToastClose {
+.NotificationToast[data-tone='success'] .NotificationToastTitle,
+.NotificationToast[data-tone='success'] .NotificationToastClose {
 	color: var(--app-color-success-text);
 }
 
-.NotificationToast[data-tone="success"] .NotificationToastDescription {
+.NotificationToast[data-tone='success'] .NotificationToastDescription {
 	color: color-mix(in oklch, var(--app-color-success-text) 82%, var(--app-color-text-base));
 }
 
-.NotificationToast[data-tone="info"] {
+.NotificationToast[data-tone='info'] {
 	color: var(--app-color-info-text);
 }
 
-.NotificationToast[data-tone="info"] .NotificationToastTitle,
-.NotificationToast[data-tone="info"] .NotificationToastClose {
+.NotificationToast[data-tone='info'] .NotificationToastTitle,
+.NotificationToast[data-tone='info'] .NotificationToastClose {
 	color: var(--app-color-info-text);
 }
 
-.NotificationToast[data-tone="info"] .NotificationToastDescription {
+.NotificationToast[data-tone='info'] .NotificationToastDescription {
 	color: color-mix(in oklch, var(--app-color-info-text) 82%, var(--app-color-text-base));
 }
 
-.NotificationToast[data-placement="topLeft"] {
+.NotificationToast[data-placement='topLeft'] {
 	--notification-enter-x: -10px;
 	transform-origin: top left;
 }
 
-.NotificationToast[data-placement="bottomRight"] {
+.NotificationToast[data-placement='bottomRight'] {
 	--notification-enter-y: 4px;
 	transform-origin: bottom right;
 }
 
-.NotificationToast[data-placement="bottomLeft"] {
+.NotificationToast[data-placement='bottomLeft'] {
 	--notification-enter-x: -10px;
 	--notification-enter-y: 4px;
 	transform-origin: bottom left;
 }
 
-.NotificationToast[data-state="closing"] {
+.NotificationToast[data-state='closing'] {
 	pointer-events: none;
 	opacity: 0;
 	transform: translate3d(var(--notification-enter-x), var(--notification-enter-y), 0) scale(var(--dropdown-closing-scale));
@@ -3430,14 +3430,14 @@ a:hover {
 		transition-duration: 0.01ms !important;
 	}
 
-	.DesktopButton[data-ready-pulse="true"] {
+	.DesktopButton[data-ready-pulse='true'] {
 		animation: none !important;
 	}
 
 	.AppViewStage,
 	.CollectionDetailsOverlayPane,
 	.DesktopDialogPanel,
-	.DesktopButton[data-ready-pulse="true"],
+	.DesktopButton[data-ready-pulse='true'],
 	.MenuCollapseButtonIcon,
 	.NotificationToast,
 	.StartupCard,

@@ -33,17 +33,19 @@ export interface ModMetadataScanRequest {
 const modMetadataCacheRef = AtomRef.make<Map<string, ModMetadataCacheData>>(new Map());
 
 function getKnownModIds(allCollections: Map<string, ModCollection>, workshopID: AppConfig['workshopID'], forceReload: boolean) {
-	const knownMods = forceReload
-		? new Set<string>()
-		: new Set([...allCollections.values()].map((value: ModCollection) => value.mods).flat());
+	const knownMods = forceReload ? new Set<string>() : new Set([...allCollections.values()].flatMap((value: ModCollection) => value.mods));
 	knownMods.add(createModManagerUid(workshopID));
-	return Array.from(knownMods).sort();
+	return Array.from(knownMods).toSorted();
 }
 
 function getUserOverridesQueryKey(userOverrides: Map<string, ModDataOverride>) {
 	return Array.from(userOverrides.entries())
-		.sort(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
-		.map(([uid, override]) => [uid, override.id ?? null, override.tags ? Array.from(override.tags).sort() : []]);
+		.toSorted(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
+		.map(([uid, override]) => [
+			uid,
+			override.id ?? null,
+			override.tags ? Array.from(override.tags).toSorted((leftTag, rightTag) => (leftTag < rightTag ? -1 : leftTag > rightTag ? 1 : 0)) : []
+		]);
 }
 
 export function createModMetadataScanRequest({

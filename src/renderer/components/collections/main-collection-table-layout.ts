@@ -356,7 +356,7 @@ export function measureBodyCellWidth(columnTitle: MainColumnTitles, renderedCell
 				);
 			}
 			return Math.ceil(
-				getHorizontalInsets(cell) + measureTextWidth(String(cell.textContent || ''), getElementFont(cell, `400 14px ${APP_FONT_FAMILY}`))
+				getHorizontalInsets(cell) + measureTextWidth(cell.textContent || '', getElementFont(cell, `400 14px ${APP_FONT_FAMILY}`))
 			);
 	}
 }
@@ -376,7 +376,7 @@ export function getMeasurementRowSignature(rows: DisplayModData[]) {
 				(row.authors || []).join(','),
 				formatSizeLabel(row.size) || '',
 				getAllTags(row)
-					.sort((left, right) => left.localeCompare(right))
+					.toSorted((left, right) => left.localeCompare(right))
 					.join(','),
 				row.subscribed ? '1' : '0',
 				row.installed ? '1' : '0',
@@ -387,7 +387,7 @@ export function getMeasurementRowSignature(rows: DisplayModData[]) {
 				JSON.stringify(row.errors || {})
 			].join('::');
 		})
-		.sort((left, right) => left.localeCompare(right))
+		.toSorted((left, right) => left.localeCompare(right))
 		.join('|');
 }
 
@@ -412,16 +412,12 @@ export function getColumnWidths(
 			Object.prototype.hasOwnProperty.call(MAIN_COLUMN_FILL_WEIGHTS, columnTitle)
 		);
 		const fillColumns = activeFillColumns.length > 0 ? activeFillColumns : Object.keys(columnWidths);
-		const totalWeight = fillColumns.reduce(
-			(totalWeight, columnTitle) => totalWeight + (MAIN_COLUMN_FILL_WEIGHTS[columnTitle as MainColumnTitles] || 1),
-			0
-		);
+		const getFillWeight = (columnTitle: string) => (isMainColumnTitle(columnTitle) ? MAIN_COLUMN_FILL_WEIGHTS[columnTitle] || 1 : 1);
+		const totalWeight = fillColumns.reduce((weightSum, columnTitle) => weightSum + getFillWeight(columnTitle), 0);
 		let remainingWidth = extraWidth;
 		fillColumns.forEach((columnTitle, index) => {
 			const widthShare =
-				index === fillColumns.length - 1
-					? remainingWidth
-					: Math.floor((extraWidth * (MAIN_COLUMN_FILL_WEIGHTS[columnTitle as MainColumnTitles] || 1)) / totalWeight);
+				index === fillColumns.length - 1 ? remainingWidth : Math.floor((extraWidth * getFillWeight(columnTitle)) / totalWeight);
 			columnWidths[columnTitle] += widthShare;
 			remainingWidth -= widthShare;
 		});

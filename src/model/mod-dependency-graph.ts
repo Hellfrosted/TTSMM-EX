@@ -257,13 +257,11 @@ function addDependencyEdge(graph: ModDependencyGraphBuilder, dependentKey: strin
 }
 
 function applyDependencyEdges(
-	session: DependencyGraphSession,
+	graph: ModDependencyGraphBuilder,
+	foundMods: ModData[],
 	policy: NuterraSteamBetaMatchingPolicy,
 	targetPolicy: ModDependencyTargetSatisfactionPolicy
 ) {
-	const graph = session.dependencyGraph as ModDependencyGraphBuilder;
-	const { foundMods } = session;
-
 	foundMods.forEach((mod: ModData) => {
 		const myDescriptor = getModDependencyDescriptor(graph, mod);
 		const myDescriptorKey = myDescriptor
@@ -339,10 +337,11 @@ export function setupModDependencyGraph(
 	const policy = createNuterraSteamBetaMatchingPolicy(options);
 	const targetPolicy = createModDependencyTargetSatisfactionPolicy(options);
 	modIdToModDataMap.clear();
-	session.dependencyGraph = createModDependencyGraphBuilder();
+	const graph = createModDependencyGraphBuilder();
+	session.dependencyGraph = graph;
 
 	applyWorkshopDescriptors(session, overrides, policy);
 	applyLocalDescriptors(session, policy);
-	applyDependencyEdges(session, policy, targetPolicy);
-	finalizeDependencyEdges(session.dependencyGraph as ModDependencyGraphBuilder);
+	applyDependencyEdges(graph, session.foundMods, policy, targetPolicy);
+	finalizeDependencyEdges(graph);
 }

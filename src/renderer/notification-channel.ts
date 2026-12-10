@@ -15,5 +15,5 @@ export type AppNotificationEvent = CustomEvent<AppNotification>;
 export function createNotificationEvent(notification: AppNotification): AppNotificationEvent {
 	return new CustomEvent(APP_NOTIFICATION_EVENT, {
 		detail: notification
-	}) as AppNotificationEvent;
+	});
 }

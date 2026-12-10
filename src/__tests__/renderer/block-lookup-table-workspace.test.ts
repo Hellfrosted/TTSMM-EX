@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { BlockLookupColumnTitles } from '../../model';
 import type { BlockLookupColumnConfig } from '../../renderer/block-lookup-column-definitions';
 import {
@@ -21,7 +21,10 @@ function createColumn(overrides: Partial<BlockLookupColumnConfig> = {}): BlockLo
 
 describe('block-lookup-table-workspace', () => {
 	it('owns table options draft and transient drag state', () => {
-		const initialState = createBlockLookupTableWorkspaceState({ columnConfig: [createColumn()], smallRows: false });
+		const initialState = createBlockLookupTableWorkspaceState({
+			columnConfig: [createColumn()],
+			smallRows: false
+		});
 		const draftColumns = [createColumn({ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND })];
 		const openedState = reduceBlockLookupTableWorkspace(initialState, {
 			type: 'table-options-opened',

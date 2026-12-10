@@ -63,25 +63,38 @@ function validateJournalFiles(record: Journal): void {
 	}
 }
 
-function hasValidJournalShape(record: Journal): boolean {
-	return (
-		record.version === 1 &&
-		Array.isArray(record.names) &&
-		record.names.every((name) => typeof name === 'string' && isValidCollectionName(name)) &&
-		!!record.files &&
-		typeof record.files === 'object' &&
-		!Array.isArray(record.files) &&
-		(record.config === null || typeof record.config === 'string')
-	);
+function hasValidJournalNames(names: unknown): names is string[] {
+	return Array.isArray(names) && names.every((name: unknown) => typeof name === 'string' && isValidCollectionName(name));
+}
+
+function hasValidJournalFiles(files: unknown): boolean {
+	return !!files && typeof files === 'object' && !Array.isArray(files);
+}
+
+function hasValidJournalConfig(config: unknown): boolean {
+	return config === null || typeof config === 'string';
+}
+
+function hasValidJournalShape(candidate: unknown): candidate is Journal {
+	if (!candidate || typeof candidate !== 'object') {
+		return false;
+	}
+	const record = Object.fromEntries(Object.entries(candidate));
+	const checks = [
+		record.version === 1,
+		hasValidJournalNames(record.names),
+		hasValidJournalFiles(record.files),
+		hasValidJournalConfig(record.config)
+	];
+	return checks.every(Boolean);
 }
 
 function parseJournal(journal: unknown): Journal {
-	if (!journal || typeof journal !== 'object' || !hasValidJournalShape(journal as Journal)) {
+	if (!hasValidJournalShape(journal)) {
 		throw new Error('Invalid collection lifecycle journal');
 	}
-	const record = journal as Journal;
-	validateJournalFiles(record);
-	return record;
+	validateJournalFiles(journal);
+	return journal;
 }
 
 export function recoverCollectionLifecycleJournal(root: string): void {

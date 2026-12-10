@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Key } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { BlockLookupColumnTitles } from '../../model';
 import type { BlockLookupColumnConfig } from '../../renderer/block-lookup-column-definitions';
 import {
@@ -30,9 +31,27 @@ describe('block-lookup-table-layout', () => {
 	it('adds table padding when calculating virtual table scroll width', () => {
 		expect(
 			getBlockLookupTableScrollWidth([
-				createColumn({ key: 'preview', title: BlockLookupColumnTitles.PREVIEW, width: 92, defaultWidth: 92, minWidth: 76 }),
-				createColumn({ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND, width: 360, defaultWidth: 360, minWidth: 180 }),
-				createColumn({ key: 'blockName', title: BlockLookupColumnTitles.BLOCK, width: 220, defaultWidth: 220, minWidth: 120 })
+				createColumn({
+					key: 'preview',
+					title: BlockLookupColumnTitles.PREVIEW,
+					width: 92,
+					defaultWidth: 92,
+					minWidth: 76
+				}),
+				createColumn({
+					key: 'spawnCommand',
+					title: BlockLookupColumnTitles.SPAWN_COMMAND,
+					width: 360,
+					defaultWidth: 360,
+					minWidth: 180
+				}),
+				createColumn({
+					key: 'blockName',
+					title: BlockLookupColumnTitles.BLOCK,
+					width: 220,
+					defaultWidth: 220,
+					minWidth: 120
+				})
 			])
 		).toBe(704);
 	});
@@ -40,11 +59,41 @@ describe('block-lookup-table-layout', () => {
 	it('keeps responsive columns within constrained widths', () => {
 		const responsiveColumns = getResponsiveBlockLookupColumns(
 			[
-				createColumn({ key: 'blockName', title: BlockLookupColumnTitles.BLOCK, width: 220, defaultWidth: 220, minWidth: 120 }),
-				createColumn({ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND, width: 360, defaultWidth: 360, minWidth: 180 }),
-				createColumn({ key: 'internalName', title: BlockLookupColumnTitles.INTERNAL_NAME, width: 220, defaultWidth: 220, minWidth: 136 }),
-				createColumn({ key: 'modTitle', title: BlockLookupColumnTitles.MOD, width: 200, defaultWidth: 200, minWidth: 120 }),
-				createColumn({ key: 'preview', title: BlockLookupColumnTitles.PREVIEW, width: 92, defaultWidth: 92, minWidth: 76 })
+				createColumn({
+					key: 'blockName',
+					title: BlockLookupColumnTitles.BLOCK,
+					width: 220,
+					defaultWidth: 220,
+					minWidth: 120
+				}),
+				createColumn({
+					key: 'spawnCommand',
+					title: BlockLookupColumnTitles.SPAWN_COMMAND,
+					width: 360,
+					defaultWidth: 360,
+					minWidth: 180
+				}),
+				createColumn({
+					key: 'internalName',
+					title: BlockLookupColumnTitles.INTERNAL_NAME,
+					width: 220,
+					defaultWidth: 220,
+					minWidth: 136
+				}),
+				createColumn({
+					key: 'modTitle',
+					title: BlockLookupColumnTitles.MOD,
+					width: 200,
+					defaultWidth: 200,
+					minWidth: 120
+				}),
+				createColumn({
+					key: 'preview',
+					title: BlockLookupColumnTitles.PREVIEW,
+					width: 92,
+					defaultWidth: 92,
+					minWidth: 76
+				})
 			],
 			560
 		);
@@ -58,10 +107,34 @@ describe('block-lookup-table-layout', () => {
 	it('fills block lookup viewport width with flexible columns', () => {
 		const responsiveColumns = getResponsiveBlockLookupColumns(
 			[
-				createColumn({ key: 'preview', title: BlockLookupColumnTitles.PREVIEW, width: 92, defaultWidth: 92, minWidth: 76 }),
-				createColumn({ key: 'blockName', title: BlockLookupColumnTitles.BLOCK, width: 220, defaultWidth: 220, minWidth: 120 }),
-				createColumn({ key: 'spawnCommand', title: BlockLookupColumnTitles.SPAWN_COMMAND, width: 360, defaultWidth: 360, minWidth: 180 }),
-				createColumn({ key: 'modTitle', title: BlockLookupColumnTitles.MOD, width: 200, defaultWidth: 200, minWidth: 120 })
+				createColumn({
+					key: 'preview',
+					title: BlockLookupColumnTitles.PREVIEW,
+					width: 92,
+					defaultWidth: 92,
+					minWidth: 76
+				}),
+				createColumn({
+					key: 'blockName',
+					title: BlockLookupColumnTitles.BLOCK,
+					width: 220,
+					defaultWidth: 220,
+					minWidth: 120
+				}),
+				createColumn({
+					key: 'spawnCommand',
+					title: BlockLookupColumnTitles.SPAWN_COMMAND,
+					width: 360,
+					defaultWidth: 360,
+					minWidth: 180
+				}),
+				createColumn({
+					key: 'modTitle',
+					title: BlockLookupColumnTitles.MOD,
+					width: 200,
+					defaultWidth: 200,
+					minWidth: 120
+				})
 			],
 			1000
 		);
@@ -85,8 +158,8 @@ describe('block-lookup-table-layout', () => {
 	});
 
 	it('reports keyboard resize previews and completion', () => {
-		const onResize = vi.fn();
-		const onResizeEnd = vi.fn();
+		const onResize = vi.fn<(nextWidth: number) => void>();
+		const onResizeEnd = vi.fn<(nextWidth: number) => void>();
 		render(
 			<table>
 				<thead>
@@ -111,7 +184,7 @@ describe('block-lookup-table-layout', () => {
 	it('keeps the header menu in the viewport and returns focus after selecting an item', () => {
 		vi.stubGlobal('innerWidth', 160);
 		vi.stubGlobal('innerHeight', 120);
-		const onClick = vi.fn();
+		const onClick = vi.fn<(info: { key: Key }) => void>();
 
 		render(
 			<table>

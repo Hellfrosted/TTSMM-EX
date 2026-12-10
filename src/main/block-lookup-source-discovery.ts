@@ -184,11 +184,12 @@ function autoDetectBlockLookupWorkshopRoot(
 	return null;
 }
 
-export const autoDetectBlockLookupWorkshopRootEffect = Effect.fnUntraced(function* (
-	request: Pick<BlockLookupBuildRequest, 'gameExec' | 'modSources' | 'workshopRoot'> = {}
-): Effect.fn.Return<string | null> {
-	return autoDetectBlockLookupWorkshopRoot(request);
-});
+export const autoDetectBlockLookupWorkshopRootEffect = Effect.fnUntraced(
+	// oxlint-disable-next-line eslint/require-yield -- Effect.fnUntraced requires a generator function; this wrapper delegates to the synchronous implementation.
+	function* (request: Pick<BlockLookupBuildRequest, 'gameExec' | 'modSources' | 'workshopRoot'> = {}): Effect.fn.Return<string | null> {
+		return autoDetectBlockLookupWorkshopRoot(request);
+	}
+);
 
 function isBundleCandidate(filepath: string): boolean {
 	const filename = path.basename(filepath);
@@ -329,7 +330,10 @@ function findVanillaAssemblyPath(gameExec: string | null | undefined): string | 
 	return fs.existsSync(assemblyPath) ? assemblyPath : null;
 }
 
-export function collectBlockLookupSources(request: BlockLookupBuildRequest): { sources: BlockLookupSourceRecord[]; workshopRoot: string } {
+export function collectBlockLookupSources(request: BlockLookupBuildRequest): {
+	sources: BlockLookupSourceRecord[];
+	workshopRoot: string;
+} {
 	const sourceMap = new Map<string, BlockLookupSourceRecord>();
 
 	(request.modSources || []).forEach((modSource) => {
@@ -356,13 +360,15 @@ export function collectBlockLookupSources(request: BlockLookupBuildRequest): { s
 	}
 
 	return {
-		sources: Array.from(sourceMap.values()).sort((left, right) => left.sourcePath.localeCompare(right.sourcePath)),
+		sources: Array.from(sourceMap.values()).toSorted((left, right) => left.sourcePath.localeCompare(right.sourcePath)),
 		workshopRoot
 	};
 }
 
-export const collectBlockLookupSourcesEffect = Effect.fnUntraced(function* (
-	request: BlockLookupBuildRequest
-): Effect.fn.Return<{ sources: BlockLookupSourceRecord[]; workshopRoot: string }> {
+// oxlint-disable-next-line eslint/require-yield -- Effect.fnUntraced requires a generator function; this wrapper delegates to the synchronous implementation.
+export const collectBlockLookupSourcesEffect = Effect.fnUntraced(function* (request: BlockLookupBuildRequest): Effect.fn.Return<{
+	sources: BlockLookupSourceRecord[];
+	workshopRoot: string;
+}> {
 	return collectBlockLookupSources(request);
 });

@@ -150,13 +150,14 @@ export function getCollectionLifecycleSuccessNotification(
 		case 'switch':
 			return undefined;
 	}
+	return undefined;
 }
 
 function invokeLifecycleCommand(
 	client: CollectionLifecycleClient,
 	intent: CollectionLifecycleCommandIntent,
 	state: CollectionLifecycleStateSnapshot
-) {
+): Promise<CollectionLifecycleResult> {
 	const dirtyCollection = getCollectionLifecycleDirtyDraft({
 		draft: state.activeCollection,
 		hasUnsavedDraft: state.hasUnsavedDraft
@@ -194,6 +195,7 @@ function invokeLifecycleCommand(
 				name: intent.name
 			});
 	}
+	throw new Error('Unhandled collection lifecycle intent');
 }
 
 export function createCollectionLifecycleCommandRunner({

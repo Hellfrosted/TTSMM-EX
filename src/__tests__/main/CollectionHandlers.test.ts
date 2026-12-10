@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { listCollections, readCollectionFile, renameCollectionFile, updateCollectionFile } from '../../main/collection-store';
 import { writeConfigFile } from '../../main/config-store';
 import { registerCollectionHandlers } from '../../main/ipc/collection-handlers';
@@ -28,7 +28,11 @@ describe('collection handlers', () => {
 		writeConfigFile(path.join(tempDir, 'config.json'), createTestAppConfig({ activeCollection: 'other' }));
 		const { invoke } = createCollectionHandlerHarness(tempDir);
 		const result = await invoke(ValidChannel.DELETE_COLLECTION_LIFECYCLE, {
-			config: createTestAppConfig({ activeCollection: 'default', workshopID: 1n, treatNuterraSteamBetaAsEquivalent: true }),
+			config: createTestAppConfig({
+				activeCollection: 'default',
+				workshopID: 1n,
+				treatNuterraSteamBetaAsEquivalent: true
+			}),
 			dirtyCollection: { name: 'default', mods: [] }
 		});
 		expect(result).toMatchObject({ ok: false, code: 'stale-active-collection' });
@@ -38,21 +42,27 @@ describe('collection handlers', () => {
 
 	it('recovers the lifecycle journal immediately when a command throws', async () => {
 		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
-		const config = createTestAppConfig({ activeCollection: 'default', workshopID: 1n, treatNuterraSteamBetaAsEquivalent: true });
+		const config = createTestAppConfig({
+			activeCollection: 'default',
+			workshopID: 1n,
+			treatNuterraSteamBetaAsEquivalent: true
+		});
 		writeConfigFile(path.join(tempDir, 'config.json'), config);
 		const journal = path.join(tempDir, 'collection-lifecycle-journal.json');
 		const original = fs.readdirSync;
 		let failed = false;
-		const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((...args: Parameters<typeof fs.readdirSync>) => {
+		const spy = vi.spyOn(fs, 'readdirSync').mockImplementation((...args: Parameters<typeof fs.readdirSync>) => {
 			if (!failed && fs.existsSync(journal)) {
 				failed = true;
 				throw new Error('directory read failed');
 			}
 			return original(...args);
-		}) as typeof fs.readdirSync);
+		});
 		const { invoke } = createCollectionHandlerHarness(tempDir);
 		try {
-			await expect(invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, { config, name: 'new', mods: [] })).rejects.toThrow();
+			await expect(invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, { config, name: 'new', mods: [] })).rejects.toThrow(
+				'Failed to list-directory'
+			);
 			expect(failed).toBe(true);
 			expect(fs.existsSync(journal)).toBe(false);
 			expect(readCollectionFile(tempDir, 'default')?.mods).toEqual(['local:old']);
@@ -63,24 +73,36 @@ describe('collection handlers', () => {
 
 	it('preserves both errors and retries recovery when immediate recovery fails', async () => {
 		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
-		const config = createTestAppConfig({ activeCollection: 'default', workshopID: 1n, treatNuterraSteamBetaAsEquivalent: true });
+		const config = createTestAppConfig({
+			activeCollection: 'default',
+			workshopID: 1n,
+			treatNuterraSteamBetaAsEquivalent: true
+		});
 		writeConfigFile(path.join(tempDir, 'config.json'), config);
 		const journal = path.join(tempDir, 'collection-lifecycle-journal.json');
 		const original = fs.readdirSync;
-		const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((...args: Parameters<typeof fs.readdirSync>) => {
+		const spy = vi.spyOn(fs, 'readdirSync').mockImplementation((...args: Parameters<typeof fs.readdirSync>) => {
 			if (fs.existsSync(journal)) throw new Error('directory read failed');
 			return original(...args);
-		}) as typeof fs.readdirSync);
+		});
 		const { invoke } = createCollectionHandlerHarness(tempDir);
 		try {
-			const error = await invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, { config, name: 'new', mods: [] }).catch((value) => value);
+			const error = await invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, {
+				config,
+				name: 'new',
+				mods: []
+			}).catch((value) => value);
 			expect(error).toBeInstanceOf(AggregateError);
-			expect((error as AggregateError).errors).toHaveLength(2);
+			const aggregateErrors = error instanceof AggregateError ? error.errors : [];
+			expect(aggregateErrors).toHaveLength(2);
 			expect(fs.existsSync(journal)).toBe(true);
 		} finally {
 			spy.mockRestore();
 		}
-		await expect(invoke(ValidChannel.READ_COLLECTION, 'default')).resolves.toEqual({ name: 'default', mods: ['local:old'] });
+		await expect(invoke(ValidChannel.READ_COLLECTION, 'default')).resolves.toEqual({
+			name: 'default',
+			mods: ['local:old']
+		});
 		expect(fs.existsSync(journal)).toBe(false);
 	});
 
@@ -102,7 +124,7 @@ describe('collection handlers', () => {
 			throw new Error('access denied');
 		});
 		try {
-			expect(() => readCollectionFile(tempDir, 'foo')).toThrow();
+			expect(() => readCollectionFile(tempDir, 'foo')).toThrow('access denied');
 			expect(updateCollectionFile(tempDir, { name: 'foo', mods: [] })).toBe(false);
 		} finally {
 			spy.mockRestore();
@@ -138,13 +160,13 @@ describe('collection handlers', () => {
 		expect(updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] })).toBe(true);
 
 		const originalRenameSync = fs.renameSync;
-		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation(((oldPath, newPath) => {
+		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation((oldPath, newPath) => {
 			if (String(oldPath).endsWith('.tmp') && String(newPath).endsWith('default.json')) {
 				throw new Error('rename failed');
 			}
 
 			return originalRenameSync(oldPath, newPath);
-		}) as typeof fs.renameSync);
+		});
 
 		expect(updateCollectionFile(tempDir, { name: 'default', mods: ['local:new'] })).toBe(false);
 		expect(readCollectionFile(tempDir, 'default')).toEqual({
@@ -176,13 +198,13 @@ describe('collection handlers', () => {
 
 		const renamedPath = path.join(tempDir, 'collections', 'renamed.json');
 		const originalRenameSync = fs.renameSync;
-		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation(((oldPath, newPath) => {
+		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation((oldPath, newPath) => {
 			if (String(oldPath).endsWith('.tmp') && String(newPath) === renamedPath) {
 				throw new Error('disk full');
 			}
 
 			return originalRenameSync(oldPath, newPath);
-		}) as typeof fs.renameSync);
+		});
 
 		expect(renameCollectionFile(tempDir, { name: 'default', mods: ['local:new'] }, 'renamed')).toBe(false);
 		expect(readCollectionFile(tempDir, 'default')).toEqual({
@@ -219,31 +241,24 @@ describe('collection handlers', () => {
 
 		expect(renameCollectionFile(tempDir, { name: 'default', mods: ['local:new'] }, 'Default')).toBe(true);
 		expect(fs.readdirSync(collectionsDir)).toHaveLength(1);
-		if (caseVariantIsSameFile) {
-			expect(readCollectionFile(tempDir, 'default')).toEqual({
-				name: 'default',
-				mods: ['local:new']
-			});
-		} else {
-			expect(readCollectionFile(tempDir, 'Default')).toEqual({
-				name: 'Default',
-				mods: ['local:new']
-			});
-			expect(readCollectionFile(tempDir, 'default')).toBeNull();
-		}
+		expect(readCollectionFile(tempDir, caseVariantIsSameFile ? 'default' : 'Default')).toEqual({
+			name: caseVariantIsSameFile ? 'default' : 'Default',
+			mods: ['local:new']
+		});
+		expect(readCollectionFile(tempDir, 'default')).toEqual(caseVariantIsSameFile ? { name: 'default', mods: ['local:new'] } : null);
 	});
 
 	it('removes the newly written rename target when deleting the source collection fails', () => {
 		expect(updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] })).toBe(true);
 
 		const originalUnlinkSync = fs.unlinkSync;
-		const unlinkSyncSpy = vi.spyOn(fs, 'unlinkSync').mockImplementation(((targetPath) => {
+		const unlinkSyncSpy = vi.spyOn(fs, 'unlinkSync').mockImplementation((targetPath) => {
 			if (String(targetPath).endsWith(path.join('collections', 'default.json'))) {
 				throw new Error('permission denied');
 			}
 
 			return originalUnlinkSync(targetPath);
-		}) as typeof fs.unlinkSync);
+		});
 
 		expect(renameCollectionFile(tempDir, { name: 'default', mods: ['local:new'] }, 'renamed')).toBe(false);
 		expect(readCollectionFile(tempDir, 'default')).toEqual({
@@ -265,7 +280,7 @@ describe('collection handlers', () => {
 		fs.writeFileSync(path.join(collectionsDir, 'bad..json'), '{}', 'utf8');
 		fs.mkdirSync(path.join(collectionsDir, 'archived.json'));
 
-		expect(listCollections(tempDir).sort()).toEqual(['alpha', 'beta']);
+		expect(listCollections(tempDir).toSorted()).toEqual(['alpha', 'beta']);
 	});
 
 	it('reads collections whose JSON extension uses uppercase on a case-sensitive filesystem', () => {
@@ -296,9 +311,12 @@ describe('collection handlers', () => {
 	it('rejects duplicate mod identities before saving collection content', async () => {
 		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
 		const { invoke } = createCollectionHandlerHarness(tempDir);
-		await expect(invoke(ValidChannel.UPDATE_COLLECTION, { collectionName: 'default', mods: ['local:a', 'local:a'] })).rejects.toThrow(
-			'Invalid IPC payload for update-collection'
-		);
+		await expect(
+			invoke(ValidChannel.UPDATE_COLLECTION, {
+				collectionName: 'default',
+				mods: ['local:a', 'local:a']
+			})
+		).rejects.toThrow('Invalid IPC payload for update-collection');
 		expect(readCollectionFile(tempDir, 'default')?.mods).toEqual(['local:old']);
 	});
 
@@ -306,7 +324,10 @@ describe('collection handlers', () => {
 		const directory = path.join(tempDir, 'collections');
 		fs.mkdirSync(directory, { recursive: true });
 		fs.writeFileSync(path.join(directory, 'default.json'), JSON.stringify({ mods: ['local:a', 'local:b', 'local:a'] }));
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:a', 'local:b'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:a', 'local:b']
+		});
 	});
 
 	it('only updates content for an existing collection at the ipc seam', async () => {
@@ -331,7 +352,10 @@ describe('collection handlers', () => {
 			message: 'The active collection changed. Reload before saving.'
 		});
 
-		expect(readCollectionFile(tempDir, 'default')).toEqual({ name: 'default', mods: ['local:new'] });
+		expect(readCollectionFile(tempDir, 'default')).toEqual({
+			name: 'default',
+			mods: ['local:new']
+		});
 		expect(readCollectionFile(tempDir, 'fresh')).toBeNull();
 	});
 

@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { copyGreenworksRuntime } from '../../../scripts/lib/greenworks-runtime';
 import { BLOCK_LOOKUP_INDEX_VERSION } from '../../../src/shared/block-lookup';
 
@@ -14,8 +14,52 @@ interface BlockLookupHelpOutput {
 	stats: { blocks: number; sources: number; builtAt?: string } | null;
 }
 
+function isBlockLookupHelpRow(value: unknown): boolean {
+	return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'blockName') === 'string';
+}
+
+function hasValidBlockLookupHelpStatsShape(stats: object): boolean {
+	const builtAt: unknown = Reflect.get(stats, 'builtAt');
+	const builtAtValid = builtAt === undefined || typeof builtAt === 'string';
+	return builtAtValid && ['blocks', 'sources'].every((key) => typeof Reflect.get(stats, key) === 'number');
+}
+
+function isBlockLookupHelpStats(stats: unknown): boolean {
+	if (stats === null) {
+		return true;
+	}
+	if (typeof stats !== 'object') {
+		return false;
+	}
+	return hasValidBlockLookupHelpStatsShape(stats);
+}
+
+function hasBlockLookupHelpEnvelope(value: object): boolean {
+	return typeof Reflect.get(value, 'userDataDir') === 'string' && Array.isArray(Reflect.get(value, 'rows'));
+}
+
+function isBlockLookupHelpOutput(value: unknown): value is BlockLookupHelpOutput {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	if (!hasBlockLookupHelpEnvelope(value)) {
+		return false;
+	}
+	const rows: unknown = Reflect.get(value, 'rows');
+	const checks = [Array.isArray(rows) && rows.every(isBlockLookupHelpRow), isBlockLookupHelpStats(Reflect.get(value, 'stats'))];
+	return checks.every(Boolean);
+}
+
+function parseBlockLookupHelpOutput(stdout: string): BlockLookupHelpOutput {
+	const parsed: unknown = JSON.parse(stdout);
+	if (!isBlockLookupHelpOutput(parsed)) {
+		throw new TypeError('Expected block-lookup help output to match the projected JSON shape.');
+	}
+	return parsed;
+}
+
 function runHelpBlockLookup(args: string[]) {
-	return spawnSync(process.execPath, ['--import=tsx', './scripts/help.ts', 'block-lookup', ...args], {
+	return spawnSync(process.execPath, ['--import=vite-plus/register', './scripts/help.ts', 'block-lookup', ...args], {
 		cwd: process.cwd(),
 		encoding: 'utf8'
 	});
@@ -102,36 +146,58 @@ interface PackageManifest {
 	scripts?: Record<string, string>;
 }
 
-function expectPnpmRunReferencesToExist(scripts: Record<string, string>) {
+function isStringRecord(value: unknown): value is Record<string, string> {
+	return (
+		typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((entry) => typeof entry === 'string')
+	);
+}
+
+function isPackageManifest(value: unknown): value is PackageManifest {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const scripts: unknown = 'scripts' in value ? Reflect.get(value, 'scripts') : undefined;
+	return scripts === undefined || isStringRecord(scripts);
+}
+
+function collectMissingPnpmRunReferences(scripts: Record<string, string>) {
+	const missing: string[] = [];
 	for (const [scriptName, command] of Object.entries(scripts)) {
 		for (const match of command.matchAll(/\bpnpm run ([A-Za-z0-9:_-]+)/g)) {
 			const referencedScriptName = match[1];
-			expect(scripts[referencedScriptName], `${scriptName} references missing script ${referencedScriptName}`).toBeDefined();
+			if (scripts[referencedScriptName] === undefined) {
+				missing.push(`${scriptName} references missing script ${referencedScriptName}`);
+			}
 		}
 	}
+	return missing;
 }
 
 function readPackageManifest(...manifestPath: string[]): PackageManifest {
 	const resolvedManifestPath =
 		manifestPath.length > 0 ? path.join(process.cwd(), ...manifestPath) : path.join(process.cwd(), 'package.json');
-	return JSON.parse(fs.readFileSync(resolvedManifestPath, 'utf8')) as PackageManifest;
+	const parsed: unknown = JSON.parse(fs.readFileSync(resolvedManifestPath, 'utf8'));
+	if (!isPackageManifest(parsed)) {
+		throw new TypeError(`Expected package manifest at ${resolvedManifestPath} to be a JSON object.`);
+	}
+	return parsed;
 }
 
 describe('package scripts', () => {
 	it('runs Vite through repo-owned Electron build and dev scripts', () => {
 		const packageJson = readPackageManifest();
 
-		expectPnpmRunReferencesToExist(packageJson.scripts ?? {});
+		expect(collectMissingPnpmRunReferences(packageJson.scripts ?? {})).toEqual([]);
 	});
 
 	it('uses the same colon naming in the release app helper scripts', () => {
 		const packageJson = readPackageManifest('release', 'app', 'package.json');
 
-		expectPnpmRunReferencesToExist(packageJson.scripts ?? {});
+		expect(collectMissingPnpmRunReferences(packageJson.scripts ?? {})).toEqual([]);
 	});
 
 	it('lists only source-owned package scripts in help output', () => {
-		const output = execFileSync(process.execPath, ['--import=tsx', './scripts/help.ts'], {
+		const output = execFileSync(process.execPath, ['--import=vite-plus/register', './scripts/help.ts'], {
 			cwd: process.cwd(),
 			encoding: 'utf8'
 		});
@@ -147,8 +213,9 @@ describe('package scripts', () => {
 			writeBlockLookupIndexFixture(userDataDir);
 
 			const search = runHelpBlockLookup(['search', 'cab', `--user-data-dir=${userDataDir}`]);
+			// oxlint-disable-next-line vitest/valid-expect -- the message argument surfaces the subprocess stderr when the status check fails
 			expect(search.status, search.stderr).toBe(0);
-			const searchOutput = JSON.parse(search.stdout) as BlockLookupHelpOutput;
+			const searchOutput = parseBlockLookupHelpOutput(search.stdout);
 			expect(searchOutput.userDataDir).toBe(path.resolve(userDataDir));
 			expect(searchOutput.rows.map((row) => row.blockName)).toEqual(['Cab', 'Alpha Cab']);
 			for (const row of searchOutput.rows) {
@@ -163,14 +230,16 @@ describe('package scripts', () => {
 			});
 
 			const stats = runHelpBlockLookup(['stats', `--user-data-dir=${userDataDir}`]);
+			// oxlint-disable-next-line vitest/valid-expect -- the message argument surfaces the subprocess stderr when the status check fails
 			expect(stats.status, stats.stderr).toBe(0);
-			const statsOutput = JSON.parse(stats.stdout) as BlockLookupHelpOutput;
+			const statsOutput = parseBlockLookupHelpOutput(stats.stdout);
 			expect(statsOutput.rows).toEqual([]);
 			expect(statsOutput.stats).toMatchObject({ blocks: 2, sources: 1 });
 
 			const missing = runHelpBlockLookup(['stats', `--user-data-dir=${path.join(tempDir, 'missing')}`]);
+			// oxlint-disable-next-line vitest/valid-expect -- the message argument surfaces the subprocess stderr when the status check fails
 			expect(missing.status, missing.stderr).toBe(0);
-			const missingOutput = JSON.parse(missing.stdout) as BlockLookupHelpOutput;
+			const missingOutput = parseBlockLookupHelpOutput(missing.stdout);
 			expect(missingOutput.rows).toEqual([]);
 			expect(missingOutput.stats).toBeNull();
 		} finally {
