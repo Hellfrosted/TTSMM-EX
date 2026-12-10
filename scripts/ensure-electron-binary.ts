@@ -67,9 +67,13 @@ export function isElectronBinaryReady(paths: ElectronBinaryPaths, existsSync: ty
 
 export function createExtractCommand(platform: NodeJS.Platform, zipPath: string, targetDir: string) {
 	if (platform === 'win32') {
+		// bsdtar ships with Windows and extracts zip archives. Do not shell out to
+		// powershell Expand-Archive: a powershell.exe (5.1) child of pwsh inherits
+		// PSModulePath, loads PS7's Microsoft.PowerShell.Archive, and fails on its
+		// .NET Core-only ExtractToDirectory overload.
 		return {
-			args: ['-NoProfile', '-Command', 'Expand-Archive', '-LiteralPath', zipPath, '-DestinationPath', targetDir, '-Force'],
-			command: 'powershell'
+			args: ['-xf', zipPath, '-C', targetDir],
+			command: 'tar'
 		};
 	}
 

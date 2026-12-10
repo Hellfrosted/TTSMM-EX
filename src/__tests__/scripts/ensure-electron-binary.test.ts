@@ -47,17 +47,8 @@ describe('ensure-electron-binary', () => {
 			command: 'unzip'
 		});
 		expect(createExtractCommand('win32', 'C:\\cache\\electron.zip', 'C:\\app\\electron\\dist')).toEqual({
-			args: [
-				'-NoProfile',
-				'-Command',
-				'Expand-Archive',
-				'-LiteralPath',
-				'C:\\cache\\electron.zip',
-				'-DestinationPath',
-				'C:\\app\\electron\\dist',
-				'-Force'
-			],
-			command: 'powershell'
+			args: ['-xf', 'C:\\cache\\electron.zip', '-C', 'C:\\app\\electron\\dist'],
+			command: 'tar'
 		});
 	});
 });
