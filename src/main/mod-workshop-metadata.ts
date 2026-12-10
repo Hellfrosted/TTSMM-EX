@@ -3,7 +3,7 @@ import log from 'electron-log';
 import type { ModData } from '../model';
 import { createWorkshopPlaceholderMod } from '../model';
 import { SteamPersonaCache } from './steam-persona-cache';
-import Steamworks, { type SteamUGCDetails } from './steamworks';
+import Steamworks, { type SteamUGCDetails, UGCItemState } from './steamworks';
 import { WorkshopMetadataLookupFailure } from './workshop-errors';
 import workshopSnapshotData from './workshop-snapshot.json';
 
@@ -38,10 +38,30 @@ type SteamUGCDetailsWithSnapshotAuthor = SteamUGCDetails & { readonly authorName
 
 // Bundled snapshot of TerraTech workshop metadata (see
 // scripts/ship-workshop-data.ts). The scene is stable, so known items are
-// served from here and only missing ids are fetched from Steam at runtime.
+// served from here; only missing or locally-stale ids are fetched from Steam.
 const workshopSnapshotById = new Map<string, WorkshopSnapshotEntry>(
 	(workshopSnapshotData.items as WorkshopSnapshotEntry[]).map((entry) => [entry.workshopID, entry])
 );
+
+function hasLocalUpdateSignal(entry: WorkshopSnapshotEntry): boolean {
+	const state = Steamworks.ugcGetItemState(BigInt(entry.workshopID));
+	if ((state & UGCItemState.NeedsUpdate) !== 0) {
+		return true;
+	}
+	const installInfo = Steamworks.ugcGetItemInstallInfo(BigInt(entry.workshopID));
+	return installInfo !== undefined && installInfo.timestamp > entry.timeUpdated;
+}
+
+// Staleness is answered locally: the Steam client already tracks workshop
+// state (NeedsUpdate bit, installed-copy timestamp) without us fetching
+// anything. Only entries it flags are refetched from Steam.
+function isSnapshotEntryStale(entry: WorkshopSnapshotEntry): boolean {
+	try {
+		return hasLocalUpdateSignal(entry);
+	} catch {
+		return false;
+	}
+}
 
 function getSnapshotWorkshopDetails(workshopID: bigint): SteamUGCDetailsWithSnapshotAuthor | undefined {
 	const entry = workshopSnapshotById.get(workshopID.toString());
@@ -116,11 +136,14 @@ const fetchRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 	workshopIDs: bigint[]
 ): Effect.fn.Return<SteamUGCDetails[], WorkshopMetadataLookupFailure> {
-	const missingWorkshopIDs = workshopIDs.filter((workshopID) => !workshopSnapshotById.has(workshopID.toString()));
+	const missingWorkshopIDs = workshopIDs.filter((workshopID) => {
+		const entry = workshopSnapshotById.get(workshopID.toString());
+		return !entry || isSnapshotEntryStale(entry);
+	});
 	const fetchedDetails = missingWorkshopIDs.length > 0 ? yield* fetchRawWorkshopDetailsForList(missingWorkshopIDs) : [];
 	const fetchedById = new Map(fetchedDetails.map((detail) => [detail.publishedFileId.toString(), detail]));
 	return workshopIDs.flatMap((workshopID) => {
-		const detail = getSnapshotWorkshopDetails(workshopID) ?? fetchedById.get(workshopID.toString());
+		const detail = fetchedById.get(workshopID.toString()) ?? getSnapshotWorkshopDetails(workshopID);
 		return detail ? [detail] : [];
 	});
 });
