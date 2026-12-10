@@ -6,8 +6,8 @@
 		"suspicious": "warn",
 		"pedantic": "off",
 		"perf": "warn",
-		"style": "warn",
-		"restriction": "warn",
+		"style": "off",
+		"restriction": "off",
 		"nursery": "off"
 	},
 	"options": {
@@ -54,6 +54,14 @@
 		"react/react-in-jsx-scope": "off",
 		"no-unsafe-optional-chaining": "error",
 		"no-unsafe-finally": "error",
-		"no-control-regex": "error"
+		"no-control-regex": "error",
+		"vitest/no-importing-vitest-globals": "off",
+		"vitest/prefer-expect-assertions": "off",
+		"vitest/require-test-timeout": "off",
+		"vitest/padding-around-all": "off",
+		"vitest/padding-around-expect-groups": "off",
+		"vitest/prefer-strict-equal": "off",
+		"vitest/prefer-to-be-truthy": "off",
+		"vitest/prefer-to-be-falsy": "off"
 	}
 }
