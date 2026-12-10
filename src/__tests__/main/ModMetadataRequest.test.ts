@@ -4,8 +4,7 @@ import { normalizeReadModMetadataRequest } from '../../main/ipc/mod-metadata-req
 import { parseReadModMetadataPayload } from '../../main/ipc/mod-validation';
 import { createWorkshopPotentialMod, getRawWorkshopDetailsForList, populateWorkshopModMetadata } from '../../main/mod-workshop-metadata';
 import { SteamPersonaCache } from '../../main/steam-persona-cache';
-import type { SteamUGCDetails } from '../../main/steamworks';
-import Steamworks from '../../main/steamworks';
+import Steamworks, { type SteamUGCDetails, UGCItemState } from '../../main/steamworks';
 import { WorkshopMetadataLookupFailure } from '../../main/workshop-errors';
 import workshopSnapshotData from '../../main/workshop-snapshot.json';
 import { ValidChannel } from '../../shared/ipc';
@@ -103,5 +102,52 @@ describe('bundled workshop snapshot', () => {
 
 		expect(mod.authors).toEqual([namedEntry.authorName]);
 		expect(mod.name).toBe(namedEntry.title);
+	});
+
+	it('refetches snapshot entries the local Steam client marks as needing update', async () => {
+		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.NeedsUpdate);
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
+		const fetchedDetail = { publishedFileId: snapshotWorkshopId, result: 1, title: 'Fresh' } as unknown as SteamUGCDetails;
+		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+			success([fetchedDetail]);
+		});
+
+		const details = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
+
+		expect(getUGCDetails).toHaveBeenCalledWith([snapshotEntry.workshopID], expect.any(Function), expect.any(Function));
+		expect(details[0]?.title).toBe('Fresh');
+	});
+
+	it('refetches snapshot entries whose installed copy is newer than the snapshot', async () => {
+		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
+			folder: 'C:\\mods',
+			sizeOnDisk: '0',
+			timestamp: snapshotEntry.timeUpdated + 1
+		});
+		const fetchedDetail = { publishedFileId: snapshotWorkshopId, result: 1, title: 'Fresh' } as unknown as SteamUGCDetails;
+		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+			success([fetchedDetail]);
+		});
+
+		const details = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
+
+		expect(getUGCDetails).toHaveBeenCalledTimes(1);
+		expect(details[0]?.title).toBe('Fresh');
+	});
+
+	it('serves snapshot entries whose installed copy is not newer than the snapshot', async () => {
+		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
+			folder: 'C:\\mods',
+			sizeOnDisk: '0',
+			timestamp: snapshotEntry.timeUpdated
+		});
+		const getUGCDetails = vi.spyOn(Steamworks, 'getUGCDetails').mockImplementation(() => undefined);
+
+		const details = await Effect.runPromise(getRawWorkshopDetailsForList([snapshotWorkshopId]));
+
+		expect(getUGCDetails).not.toHaveBeenCalled();
+		expect(details[0]?.title).toBe(snapshotEntry.title);
 	});
 });
