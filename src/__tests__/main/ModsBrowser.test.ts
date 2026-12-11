@@ -235,7 +235,7 @@ describe('parseWorkshopEntriesFromPublishedFileDetails', () => {
 		expect(entries[0]).toMatchObject({ fileSize: 8192, tagsDisplayNames: [], title: 'Resized mod' });
 	});
 
-	it('adopts a changed manifest when no dependencies are preserved', () => {
+	it('never adopts a changed manifest on the Web API path, even from an empty dependency list', () => {
 		const previous = makeEntry({ children: [], manifest: '111', workshopID: '2052075480' });
 		const entries = parseWorkshopEntriesFromPublishedFileDetails(
 			{ response: { publishedfiledetails: [{ hcontent_file: '222', publishedfileid: '2052075480', result: 1, title: 'New version' }] } },
@@ -243,7 +243,11 @@ describe('parseWorkshopEntriesFromPublishedFileDetails', () => {
 			5000
 		);
 
-		expect(entries[0]?.manifest).toBe('222');
+		// The new version may have added dependencies the Web API did not
+		// return; keeping manifest 111 keeps the entry manifest-stale for an
+		// installed 222 copy so Steamworks details get fetched.
+		expect(entries[0]?.manifest).toBe('111');
+		expect(entries[0]?.children).toEqual([]);
 	});
 
 	it('keeps previous tags when the response has no tags field', () => {

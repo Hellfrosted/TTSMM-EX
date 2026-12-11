@@ -263,14 +263,13 @@ function toRefreshedCatalogueEntry(
 	const tags = readTagNames(detail);
 	const refreshedManifest = readStringField(detail, 'hcontent_file');
 	// Children are preserved for display because the Web API omits them, but
-	// they were verified against the previous manifest. Adopting a changed
-	// manifest would make later manifest-equality checks treat those stale
-	// children as current for the new version, so keep the previous manifest
-	// identity until Steamworks details are fetched for the new version.
-	const manifest =
-		refreshedManifest && (refreshedManifest === previous.manifest || previous.children.length === 0)
-			? refreshedManifest
-			: previous.manifest;
+	// they were verified against the previous manifest — including an empty
+	// list, since the new version may have added dependencies. Adopting a
+	// changed manifest would make later manifest-equality checks treat those
+	// unverified children as current for the new version, so the refreshed
+	// entry keeps the previous manifest identity until Steamworks details
+	// are fetched for the new version. (An identical manifest adopts as-is.)
+	const manifest = refreshedManifest === previous.manifest ? refreshedManifest : previous.manifest;
 	return {
 		authorName: previous.authorName,
 		children: [...previous.children],
