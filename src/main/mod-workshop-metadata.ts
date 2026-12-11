@@ -45,7 +45,7 @@ type SteamUGCDetailsWithSnapshotAuthor = SteamUGCDetails & {
 	readonly authorName?: string | null;
 };
 
-interface WorkshopMetadataCacheEntry extends WorkshopSnapshotEntry {
+export interface WorkshopMetadataCacheEntry extends WorkshopSnapshotEntry {
 	fetchedAt: number;
 }
 
@@ -138,6 +138,45 @@ const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEn
 			entries: [...cache.values()].toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
 		})
 	).pipe(Effect.catch((error) => Effect.sync(() => log.warn('Failed to persist workshop metadata cache', error))));
+
+export function getWorkshopSnapshotGeneratedAt(): string {
+	return workshopSnapshotData.generatedAt;
+}
+
+/**
+ * Every catalogue entry this app knows about: the bundled snapshot unioned
+ * with the persistent local metadata cache, freshest copy per Workshop id.
+ */
+export function getWorkshopCatalogueEntries(): WorkshopMetadataCacheEntry[] {
+	const localCache = loadWorkshopMetadataCache();
+	const ids = new Set<string>([...workshopSnapshotById.keys(), ...localCache.keys()]);
+	return [...ids]
+		.flatMap((workshopID) => {
+			const entry = getFreshestWorkshopEntry(workshopID, localCache);
+			return entry ? [entry] : [];
+		})
+		.toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
+}
+
+export const upsertWorkshopCatalogueEntries = Effect.fnUntraced(function* (
+	entries: readonly WorkshopMetadataCacheEntry[]
+): Effect.fn.Return<void> {
+	if (entries.length === 0) {
+		return;
+	}
+	const localCache = yield* Effect.sync(loadWorkshopMetadataCache);
+	let changed = false;
+	for (const entry of entries) {
+		const existing = getFreshestWorkshopEntry(entry.workshopID, localCache);
+		if (!existing || entry.fetchedAt >= existing.fetchedAt) {
+			localCache.set(entry.workshopID, entry);
+			changed = true;
+		}
+	}
+	if (changed) {
+		yield* persistWorkshopMetadataCache(localCache);
+	}
+});
 
 function getFreshestWorkshopEntry(
 	workshopID: string,
