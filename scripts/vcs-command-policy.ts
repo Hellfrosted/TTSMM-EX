@@ -79,7 +79,7 @@ interface ShellToken {
 	assignable: boolean;
 }
 
-export type CommandPolicyResult = { action: 'allow'; command: string } | { action: 'block'; reason: string };
+type CommandPolicyResult = { action: 'allow'; command: string } | { action: 'block'; reason: string };
 
 // fallow-ignore-next-line complexity -- shell tokenizer mirrors the canonical rat-stack policy; splitting it risks parser drift.
 function segmentsOf(command: string): ShellToken[][] {

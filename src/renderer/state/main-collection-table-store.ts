@@ -9,7 +9,7 @@ export interface MainSortState {
 	order: MainSortOrder;
 }
 
-export interface MainCollectionTableState {
+interface MainCollectionTableState {
 	sortState: MainSortState;
 	setSortState: (nextSortState: MainSortState | ((currentSortState: MainSortState) => MainSortState)) => void;
 }

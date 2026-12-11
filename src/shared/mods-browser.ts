@@ -1,4 +1,4 @@
-export type ModsBrowserItemState = 'installed' | 'not-subscribed' | 'subscribed' | 'unknown';
+type ModsBrowserItemState = 'installed' | 'not-subscribed' | 'subscribed' | 'unknown';
 
 export type ModsBrowserStateFilter = 'all' | ModsBrowserItemState;
 
@@ -51,7 +51,7 @@ export interface ModsBrowserRefreshResult {
 	catalogue: ModsBrowserCatalogue;
 }
 
-export interface ModsBrowserItemFilter {
+interface ModsBrowserItemFilter {
 	query: string;
 	state: ModsBrowserStateFilter;
 	tag?: string;

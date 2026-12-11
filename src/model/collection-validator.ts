@@ -5,7 +5,7 @@ import { getModDataId, type ModData, type ModDescriptor, ModType } from './Mod';
 import { type ModCollection } from './ModCollection';
 import { getDependencies, getDescriptor, type SessionMods } from './SessionMods';
 
-export interface ValidationLogger {
+interface ValidationLogger {
 	debug: (...args: unknown[]) => void;
 	error: (...args: unknown[]) => void;
 }

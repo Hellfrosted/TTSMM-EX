@@ -16,7 +16,7 @@ export interface CollectionWorkspaceValidationResult {
 	summary?: ValidationIssueSummary;
 }
 
-export interface CollectionWorkspaceSessionInput {
+interface CollectionWorkspaceSessionInput {
 	activeCollection?: ModCollection;
 	config: AppConfig;
 	gameRunning?: boolean;
