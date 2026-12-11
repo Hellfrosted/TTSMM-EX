@@ -34,10 +34,12 @@ export function useTableViewConfigSettings<TColumn extends string>({
 	cloneWithSection
 }: UseTableViewConfigSettingsOptions<TColumn>) {
 	const configRef = useRef(config);
+	const latestConfigRef = useRef(config);
 	const persistedConfigRef = useRef(config);
 	const configWrites = useRef(Promise.resolve());
 	const pendingConfigWrites = useRef(0);
 	useEffect(() => {
+		latestConfigRef.current = config;
 		if (pendingConfigWrites.current === 0) {
 			configRef.current = config;
 			persistedConfigRef.current = config;
@@ -61,13 +63,18 @@ export function useTableViewConfigSettings<TColumn extends string>({
 				} finally {
 					pendingConfigWrites.current--;
 					if (pendingConfigWrites.current === 0) {
-						configRef.current = persistedConfigRef.current;
-						updateState({ config: persistedConfigRef.current });
+						// Reconcile only this view's section into the latest config
+						// instead of replacing it wholesale, so unrelated
+						// in-flight edits made while the write was slow (e.g. a
+						// Settings draft) are not clobbered by the completion.
+						const reconciledConfig = cloneWithSection(latestConfigRef.current, getSection(persistedConfigRef.current) ?? {});
+						configRef.current = reconciledConfig;
+						updateState({ config: reconciledConfig });
 					}
 				}
 			});
 		},
-		[setError, updateState]
+		[cloneWithSection, getSection, setError, updateState]
 	);
 
 	const updateColumnVisibility = useCallback(

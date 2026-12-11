@@ -1,4 +1,5 @@
 import type { AppState } from 'model/AppState';
+import { parseWorkshopModUid } from 'model/Mod';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ModsBrowserCatalogue, ModsBrowserItem, ModsBrowserRefreshMode } from 'shared/mods-browser';
@@ -92,13 +93,13 @@ async function executeModsBrowserOperationAction(deps: {
 			deps.setOperationMessage(OPERATION_FAILURE_MESSAGES[deps.operation]);
 			return;
 		}
-		if (deps.operation === 'subscribe' || deps.operation === 'unsubscribe') {
-			// Re-scan the shared mod inventory so Collections picks the
-			// item up (or drops it) without a manual refresh.
-			deps.updateState({ forceReloadMods: true, loadingMods: true });
-		}
+		// Re-scan the shared mod inventory so Collections picks the item up
+		// (subscribe/download) or drops it (unsubscribe) without a manual
+		// refresh. Downloads also recheck delayed, like subscribes, because
+		// files may settle after the immediate scan.
+		deps.updateState({ forceReloadMods: true, loadingMods: true });
 		await deps.loadCatalogue();
-		if (deps.operation === 'subscribe') {
+		if (deps.operation !== 'unsubscribe') {
 			deps.scheduleDelayedReload();
 		}
 		deps.setOperationMessage(OPERATION_SUCCESS_MESSAGES[deps.operation](deps.item.title));
@@ -151,6 +152,37 @@ export function useModsBrowserWorkflow({ updateState, setSettingsError }: UseMod
 		setSelectedId((current) =>
 			current && nextCatalogue.items.some((item) => item.workshopId === current) ? current : nextCatalogue.items[0]?.workshopId
 		);
+	}, []);
+
+	// Workshop metadata published from Collections (subscribe/unsubscribe
+	// there) must reflect here too: this stage stays mounted across visits.
+	useEffect(() => {
+		return api.onModMetadataUpdate((uid, update) => {
+			if (update.subscribed === undefined && update.installed === undefined) {
+				return;
+			}
+			const workshopId = parseWorkshopModUid(uid);
+			if (!workshopId) {
+				return;
+			}
+			const workshopIdText = workshopId.toString();
+			setCatalogue((current) =>
+				current
+					? {
+							...current,
+							items: current.items.map((item) =>
+								item.workshopId === workshopIdText
+									? {
+											...item,
+											installed: update.installed ?? item.installed,
+											subscribed: update.subscribed ?? item.subscribed
+										}
+									: item
+							)
+						}
+					: current
+			);
+		});
 	}, []);
 
 	const loadCatalogue = useCallback(async () => {

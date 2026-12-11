@@ -3,7 +3,7 @@ import { ExternalLink, RefreshCw, Search } from 'lucide-react';
 import type { AppConfig, AppState, ModCollection, ModsBrowserColumnKey } from 'model';
 import { MODS_BROWSER_COLUMN_KEYS } from 'model';
 import type { ReactNode } from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
 	countModsBrowserItemsByState,
 	filterModsBrowserItems,
@@ -177,12 +177,13 @@ function ModsBrowserInspectorActions({
 	operationBusy: boolean;
 	onOperation: (operation: ModsBrowserOperation, item: ModsBrowserItem) => void;
 }) {
-	const state = getModsBrowserItemState(item);
 	const showDownload =
 		item.subscribed === true && !item.downloading && !item.downloadPending && (item.needsUpdate === true || item.installed === false);
 	return (
 		<div className="ModsBrowserInspectorActions">
-			{state === 'not-subscribed' ? (
+			{/* Gate on the subscription flag, not the derived label: Steam can
+			    still report Installed after unsubscribe until restart. */}
+			{item.subscribed === false ? (
 				<DesktopButton disabled={operationBusy} onClick={() => onOperation('subscribe', item)}>
 					Subscribe
 				</DesktopButton>
@@ -514,6 +515,12 @@ function ModsBrowserCatalogueTable({
 	});
 	const { renderedVirtualRows, virtualBodyHeight } = getRenderedVirtualRows(rowVirtualizer, sortedItems.length, rowHeight);
 
+	// estimateSize changes do not invalidate cached measurements by
+	// themselves; without this, compact/regular toggles keep stale offsets.
+	useEffect(() => {
+		rowVirtualizer.measure();
+	}, [rowHeight, rowVirtualizer]);
+
 	return (
 		<section className="ModsBrowserTablePane" aria-label="Mods Browser catalogue table">
 			<div className="ModsBrowserVirtualShell" aria-busy={busy}>
@@ -583,11 +590,19 @@ function ModsBrowserCatalogueTable({
 										aria-selected={rowSelected}
 										onActivate={() => onSelect(item.workshopId)}
 									>
-										{visibleColumns.map((column) => (
-											<td key={column} className="ModsBrowserVirtualCell" data-column-title={column}>
-												{CELL_RENDERERS[column](item)}
-											</td>
-										))}
+										{visibleColumns.map((column) => {
+											const cellWidth = getColumnWidth(config, column);
+											return (
+												<td
+													key={column}
+													className="ModsBrowserVirtualCell"
+													data-column-title={column}
+													style={{ flex: `0 0 ${cellWidth}px`, width: cellWidth }}
+												>
+													{CELL_RENDERERS[column](item)}
+												</td>
+											);
+										})}
 										<td className="ModsBrowserVirtualCell ModsBrowserVirtualFillerCell" aria-hidden="true" />
 									</VirtualTableRow>
 								);

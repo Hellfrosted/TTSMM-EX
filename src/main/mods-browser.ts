@@ -4,6 +4,7 @@ import { TERRATECH_STEAM_APP_ID } from 'shared/terratech';
 import type { ModsBrowserCatalogue, ModsBrowserItem, ModsBrowserRefreshRequest, ModsBrowserRefreshResult } from 'shared/mods-browser';
 import {
 	createWorkshopPotentialMod,
+	flushWorkshopCatalogueCache,
 	getRawWorkshopDetailsForList,
 	getWorkshopCatalogueEntries,
 	getWorkshopSnapshotGeneratedAt,
@@ -144,6 +145,7 @@ const fetchSteamworksCataloguePage = Effect.fnUntraced(function* (
 export interface SteamworksCatalogueEnumerationDeps {
 	fetchPage?: (pageNum: number) => Effect.Effect<SteamPageResults, WorkshopPagingFailure | WorkshopPagingStalled>;
 	fetchDetails?: (workshopIDs: bigint[]) => Effect.Effect<unknown, unknown>;
+	flushCatalogueCache?: () => Effect.Effect<void, unknown>;
 	maxPages?: number;
 }
 
@@ -152,11 +154,12 @@ export const refreshModsBrowserCatalogueFromSteamworks = Effect.fnUntraced(funct
 ): Effect.fn.Return<{ discoveredCount: number }, ModsBrowserRefreshFailure> {
 	const fetchPage = deps.fetchPage ?? fetchSteamworksCataloguePage;
 	const fetchDetails = deps.fetchDetails ?? ((ids: bigint[]) => getRawWorkshopDetailsForList(ids));
+	const flushCatalogueCache = deps.flushCatalogueCache ?? (() => flushWorkshopCatalogueCache());
 	const maxPages = deps.maxPages ?? MAX_CATALOGUE_PAGES;
 
 	const program = Effect.fnUntraced(function* (): Effect.fn.Return<
 		{ discoveredCount: number },
-		WorkshopPagingFailure | WorkshopPagingStalled
+		WorkshopPagingFailure | WorkshopPagingStalled | ModsBrowserRefreshFailure
 	> {
 		const discoveredIds = new Set<bigint>();
 		let totalItems = Number.POSITIVE_INFINITY;
@@ -191,7 +194,9 @@ export const refreshModsBrowserCatalogueFromSteamworks = Effect.fnUntraced(funct
 		}
 		// Persists details for ids missing from the snapshot/cache and serves
 		// known ids from there; the same path the inventory scan already uses.
-		yield* fetchDetails([...discoveredIds]).pipe(Effect.mapError((error) => new WorkshopPagingFailure(1, error)));
+		// Detail and persistence failures stay distinct from paging failures.
+		yield* fetchDetails([...discoveredIds]).pipe(Effect.mapError((error) => new ModsBrowserRefreshFailure('steamworks', error)));
+		yield* flushCatalogueCache().pipe(Effect.mapError((error) => new ModsBrowserRefreshFailure('steamworks', error)));
 		return { discoveredCount: discoveredIds.size };
 	});
 
@@ -256,13 +261,23 @@ function toRefreshedCatalogueEntry(
 	fetchedAt: number
 ): WorkshopMetadataCacheEntry {
 	const tags = readTagNames(detail);
+	const refreshedManifest = readStringField(detail, 'hcontent_file');
+	// Children are preserved for display because the Web API omits them, but
+	// they were verified against the previous manifest. Adopting a changed
+	// manifest would make later manifest-equality checks treat those stale
+	// children as current for the new version, so keep the previous manifest
+	// identity until Steamworks details are fetched for the new version.
+	const manifest =
+		refreshedManifest && (refreshedManifest === previous.manifest || previous.children.length === 0)
+			? refreshedManifest
+			: previous.manifest;
 	return {
 		authorName: previous.authorName,
 		children: [...previous.children],
 		description: readStringField(detail, 'description') ?? previous.description,
 		fetchedAt,
 		fileSize: readFileSizeField(detail, previous.fileSize),
-		manifest: readStringField(detail, 'hcontent_file') ?? previous.manifest,
+		manifest,
 		previewURL: readStringField(detail, 'preview_url') ?? previous.previewURL,
 		result: 1,
 		steamIDOwner: readStringField(detail, 'creator') ?? previous.steamIDOwner,

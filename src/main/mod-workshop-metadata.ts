@@ -174,6 +174,18 @@ export function getWorkshopCatalogueEntries(): WorkshopMetadataCacheEntry[] {
 		.toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
 }
 
+/**
+ * Persists the in-memory metadata cache strictly, for explicit catalogue
+ * refreshes that must not report success when the write was lost. The
+ * inventory scan path keeps the swallow-and-warn persist.
+ */
+export const flushWorkshopCatalogueCache = Effect.fnUntraced(function* (): Effect.fn.Return<void, MainStorageError> {
+	const cache = yield* Effect.sync(loadWorkshopMetadataCache);
+	if (cache.size > 0) {
+		yield* persistWorkshopMetadataCacheStrict(cache);
+	}
+});
+
 export const upsertWorkshopCatalogueEntries = Effect.fnUntraced(function* (
 	entries: readonly WorkshopMetadataCacheEntry[]
 ): Effect.fn.Return<void, MainStorageError> {
