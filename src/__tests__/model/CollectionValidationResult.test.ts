@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import type { AppConfig, CollectionErrors } from '../../model';
 import {
 	createCollectionValidationResultPolicy,
@@ -29,7 +29,13 @@ function config(overrides?: Partial<AppConfig>): AppConfig {
 describe('collection validation result policy', () => {
 	it('uses one dependency ignore key for descriptors and dependency table records', () => {
 		expect(getModDescriptorKey({ UIDs: new Set(), modID: 'MissingMod' })).toBe('MissingMod');
-		expect(getModDataDependencyIgnoreKey({ uid: 'descriptor:MissingMod', id: 'MissingMod', type: ModType.DESCRIPTOR })).toBe('MissingMod');
+		expect(
+			getModDataDependencyIgnoreKey({
+				uid: 'descriptor:MissingMod',
+				id: 'MissingMod',
+				type: ModType.DESCRIPTOR
+			})
+		).toBe('MissingMod');
 		expect(getModDescriptorKey({ UIDs: new Set(), workshopID: BigInt(123) })).toBe('workshop:123');
 		expect(
 			getModDataDependencyIgnoreKey({
@@ -65,7 +71,13 @@ describe('collection validation result policy', () => {
 
 		expect(
 			getCollectionStatusTags({
-				record: { uid: 'workshop:10', id: 'Dependency', type: ModType.WORKSHOP, workshopID: BigInt(10), subscribed: false },
+				record: {
+					uid: 'workshop:10',
+					id: 'Dependency',
+					type: ModType.WORKSHOP,
+					workshopID: BigInt(10),
+					subscribed: false
+				},
 				selectedMods: []
 			})
 		).toEqual([{ text: 'Not subscribed', tone: 'warning', rank: 4 }]);

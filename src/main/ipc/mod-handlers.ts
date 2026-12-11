@@ -10,7 +10,7 @@ import { openExternalUrl } from '../external-links';
 import { getModDetailsFromPath } from '../mod-fetcher';
 import { scanModInventoryProgram } from '../mod-inventory-scan';
 import { runMain } from '../runtime';
-import Steamworks from '../steamworks';
+import Steamworks, { type EResult } from '../steamworks';
 import { refreshWorkshopMetadata, runSteamworksAction } from '../workshop-actions';
 import { fetchWorkshopDependencySnapshot } from '../workshop-dependencies';
 import { registerValidatedIpcHandler, registerValidatedIpcListener } from './ipc-handler';
@@ -145,13 +145,11 @@ function createSteamworksInitHandler(getSteamStatus: () => SteamworksStatus, try
 async function runContextMenuSteamworksAction(
 	failureMessage: string,
 	workshopID: bigint,
-	action: (success: (result?: unknown) => void, failure: (error: Error) => void) => void,
+	action: (success: (result: EResult) => void, failure: (error: Error) => void) => void,
 	onSuccess: () => void | Promise<void>,
 	timeoutMs?: number
 ): Promise<void> {
-	const success = await runMain(
-		runSteamworksAction(undefined, failureMessage, action as never, log, workshopID.toString(), timeoutMs, onSuccess)
-	);
+	const success = await runMain(runSteamworksAction(undefined, failureMessage, action, log, workshopID.toString(), timeoutMs, onSuccess));
 	if (success) {
 		try {
 			await onSuccess();
@@ -167,7 +165,9 @@ export function createContextMenuTemplate(record: ModData, mainWindowProvider: M
 		template.push({
 			label: 'Show in Explorer',
 			click: () => {
-				shell.openPath(record.path!);
+				shell.openPath(record.path!).catch((error: unknown) => {
+					log.error(`Failed to open mod path in Explorer. path=${record.path} error=${String(error)}`);
+				});
 			}
 		});
 	}
@@ -211,7 +211,7 @@ export function createContextMenuTemplate(record: ModData, mainWindowProvider: M
 						`Failed to unsubscribe from mod ${workshopID}`,
 						workshopID,
 						(success, failure) => {
-							Steamworks.ugcUnsubscribe(workshopID, success as never, failure);
+							Steamworks.ugcUnsubscribe(workshopID, success, failure);
 						},
 						() => {
 							log.verbose(`Unsubscribed from ${workshopID}`);
@@ -231,7 +231,7 @@ export function createContextMenuTemplate(record: ModData, mainWindowProvider: M
 						`Failed to subscribe to mod ${workshopID}`,
 						workshopID,
 						(success, failure) => {
-							Steamworks.ugcSubscribe(workshopID, success as never, failure);
+							Steamworks.ugcSubscribe(workshopID, success, failure);
 						},
 						() => {
 							log.verbose(`Subscribed to ${workshopID}`);
@@ -256,7 +256,7 @@ export function createContextMenuTemplate(record: ModData, mainWindowProvider: M
 						`Failed to update mod ${record.workshopID}`,
 						workshopID,
 						(success, failure) => {
-							Steamworks.ugcDownloadItem(record.workshopID!, success as never, failure);
+							Steamworks.ugcDownloadItem(record.workshopID!, success, failure);
 						},
 						() => {
 							log.verbose(`Updated ${record.workshopID}`);

@@ -66,7 +66,7 @@ export class SteamworksRuntime {
 			this.steamworksError = undefined;
 		} catch (error) {
 			this.steamworksInited = false;
-			this.steamworksError = (error as Error).toString();
+			this.steamworksError = String(error);
 			this.logger?.error(error);
 		}
 		return this.getStatus();

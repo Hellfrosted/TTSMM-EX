@@ -49,7 +49,7 @@ export function parseLaunchGamePayload(
 	closeOnLaunch: unknown,
 	args: unknown
 ) {
-	return parseEffectIpcPayload(
+	const parsed = parseEffectIpcPayload(
 		channel,
 		launchGamePayloadSchema,
 		{
@@ -59,7 +59,8 @@ export function parseLaunchGamePayload(
 			args
 		},
 		{ onExcessProperty: 'ignore' }
-	) as { args: string[]; closeOnLaunch: boolean; gameExec: string; workshopID: bigint | null | string };
+	);
+	return { ...parsed, args: [...parsed.args] };
 }
 
 export function parsePathExistsPayload(channel: ValidChannel, targetPath: unknown, expectedType: unknown) {
@@ -105,7 +106,13 @@ export function discoverGameExecutablePath({
 		return null;
 	}
 
-	for (const libraryRoot of findSteamLibraryPaths({ env, existsSync, platform, readFileSync, registrySteamPath })) {
+	for (const libraryRoot of findSteamLibraryPaths({
+		env,
+		existsSync,
+		platform,
+		readFileSync,
+		registrySteamPath
+	})) {
 		const executablePath = path.join(libraryRoot, WINDOWS_TERRATECH_EXECUTABLE_PATH);
 		if (existsSync(executablePath)) {
 			return path.normalize(executablePath);

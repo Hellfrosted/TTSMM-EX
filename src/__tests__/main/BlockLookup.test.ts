@@ -2,7 +2,7 @@ import childProcess from 'node:child_process';
 import { Effect } from 'effect';
 import fs from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	buildBlockLookupAliases,
 	buildBlockLookupIndex,
@@ -37,12 +37,31 @@ afterEach(() => {
 });
 
 function createFetchResponse(body: string | Uint8Array, ok = true) {
-	const bytes = typeof body === 'string' ? Buffer.from(body) : Buffer.from(body);
+	return new Response(typeof body === 'string' ? body : new Uint8Array(body), { status: ok ? 200 : 500 });
+}
+
+function createRoutingAdapter(blockName: string) {
 	return {
-		arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-		ok,
-		status: ok ? 200 : 500,
-		text: async () => bytes.toString('utf8')
+		extractRecords: vi.fn<(sources: readonly BlockLookupSourceRecord[]) => Effect.Effect<Map<string, BlockLookupRecord[]>, unknown>>(
+			(sources) => {
+				return Effect.succeed(
+					new Map(
+						sources.map((source) => [
+							source.sourcePath,
+							[
+								createTestBlockLookupRecord({
+									blockName: `${blockName} ${source.workshopId}`,
+									modTitle: source.modTitle,
+									sourceKind: source.sourceKind,
+									sourcePath: source.sourcePath,
+									workshopId: source.workshopId
+								})
+							]
+						])
+					)
+				);
+			}
+		)
 	};
 }
 
@@ -165,7 +184,7 @@ describe('block lookup index', () => {
 		fs.mkdirSync(exportDir, { recursive: true });
 		fs.writeFileSync(assemblyPath, '');
 		fs.writeFileSync(path.join(exportDir, 'HE_Cab_prefab.json'), '{}', 'utf8');
-		vi.spyOn(childProcess, 'execFile').mockImplementation(((_file, _args, _options, callback) => {
+		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, _args, _options, callback) => {
 			if (typeof callback === 'function') {
 				callback(
 					null,
@@ -173,8 +192,8 @@ describe('block lookup index', () => {
 					''
 				);
 			}
-			return {} as childProcess.ChildProcess;
-		}) as typeof childProcess.execFile);
+			return new childProcess.ChildProcess();
+		});
 		const stats = fs.statSync(assemblyPath);
 
 		const result = await runIndexBlockLookupSources([
@@ -228,17 +247,19 @@ describe('block lookup index', () => {
 		const tempDir = createTempDir('ttsmm-block-lookup-blockpedia-cache-');
 		const previewCacheDir = path.join(tempDir, 'preview-cache');
 		const imageUrl = 'https://terratechgame.com/wp-content/themes/generatepress-child/assets/images/blockpedia/GSO_Cab_211.jpg';
-		const fetchImpl = vi.fn(async (url: string, _options?: { redirect: 'error'; signal: AbortSignal }) => {
-			if (url === 'https://terratechgame.com/blockpedia/') {
-				return createFetchResponse(`
+		const fetchImpl = vi.fn<(url: string, options?: { signal: AbortSignal; redirect: 'error' }) => Promise<Response>>(
+			async (url, _options) => {
+				if (url === 'https://terratechgame.com/blockpedia/') {
+					return createFetchResponse(`
 					<tr>
 						<td><img data-original="${imageUrl}" width="128" height="128"></td>
 						<td>GSO</td><td>2</td><td>GSO Cosmonaut Wide Cab</td>
 					</tr>
 				`);
+				}
+				return createFetchResponse(new Uint8Array([1, 2, 3, 4]));
 			}
-			return createFetchResponse(new Uint8Array([1, 2, 3, 4]));
-		});
+		);
 
 		// eslint-disable-next-line react-doctor/server-sequential-independent-await -- the second load verifies the first load populated the cache.
 		const firstLoad = await Effect.runPromise(loadBlockpediaVanillaPreviewAssets(previewCacheDir, { fetchImpl }));
@@ -253,7 +274,7 @@ describe('block lookup index', () => {
 		]);
 		expect(secondLoad).toEqual(firstLoad);
 		expect(fetchImpl).toHaveBeenCalledTimes(2);
-		expect(fetchImpl.mock.calls.every((call) => (call[1] as { redirect?: string })?.redirect === 'error')).toBe(true);
+		expect(fetchImpl.mock.calls.every((call) => call[1]?.redirect === 'error')).toBe(true);
 		expect(fs.existsSync(path.join(previewCacheDir, firstLoad[0].cacheRelativePath))).toBe(true);
 	});
 
@@ -269,7 +290,7 @@ describe('block lookup index', () => {
 		const tempDir = createTempDir('ttsmm-block-lookup-blockpedia-retry-');
 		const imageUrl = 'https://terratechgame.com/assets/images/blockpedia/cab.jpg';
 		let imageAttempts = 0;
-		const fetchImpl = vi.fn(async (url: string) => {
+		const fetchImpl = vi.fn<(url: string, options?: { signal: AbortSignal; redirect: 'error' }) => Promise<Response>>(async (url) => {
 			if (url.endsWith('/blockpedia/')) {
 				return createFetchResponse(`<tr><td><img src="${imageUrl}"></td><td>GSO</td><td>2</td><td>Cab</td></tr>`);
 			}
@@ -293,7 +314,7 @@ describe('block lookup index', () => {
 		fs.writeFileSync(gameScenePath, 'fake serialized scene bundle');
 		process.env.TTSMM_BLOCK_LOOKUP_EXTRACTOR_PATH = path.join(tempDir, 'fake-extractor');
 		fs.writeFileSync(process.env.TTSMM_BLOCK_LOOKUP_EXTRACTOR_PATH, '');
-		vi.spyOn(childProcess, 'execFile').mockImplementation(((_file, args, _options, callback) => {
+		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, args, _options, callback) => {
 			if (typeof callback === 'function') {
 				if (_file === 'powershell') {
 					callback(null, '["GSO_Cab_211"]', '');
@@ -302,7 +323,7 @@ describe('block lookup index', () => {
 						null,
 						JSON.stringify({
 							version: 2,
-							files: (args as string[]).map((sourcePath) => ({
+							files: (Array.isArray(args) ? args : []).map((sourcePath) => ({
 								sourcePath,
 								previewAssets: [
 									{
@@ -320,21 +341,21 @@ describe('block lookup index', () => {
 					);
 				}
 			}
-			return {} as childProcess.ChildProcess;
-		}) as typeof childProcess.execFile);
+			return new childProcess.ChildProcess();
+		});
 		const imageUrl = 'https://terratechgame.com/wp-content/themes/generatepress-child/assets/images/blockpedia/GSO_Cab_211.jpg';
-		vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL) => {
-			const url = String(input);
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+			const url = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
 			if (url === 'https://terratechgame.com/blockpedia/') {
 				return createFetchResponse(`
 					<tr>
 						<td><img data-original="${imageUrl}" width="128" height="128"></td>
 						<td>GSO</td><td>2</td><td>GSO Cosmonaut Wide Cab</td>
 					</tr>
-				`) as Response;
+				`);
 			}
-			return createFetchResponse(new Uint8Array([9, 8, 7, 6])) as Response;
-		}) as typeof fetch);
+			return createFetchResponse(new Uint8Array([9, 8, 7, 6]));
+		});
 		const stats = fs.statSync(assemblyPath);
 
 		const result = await runIndexBlockLookupSources(
@@ -397,26 +418,6 @@ describe('block lookup index', () => {
 			sourcePath: path.join(tempDir, 'TerraTechWin64_Data', 'Managed', 'Assembly-CSharp.dll'),
 			workshopId: 'vanilla'
 		};
-		const createRoutingAdapter = (blockName: string) => ({
-			extractRecords: vi.fn((sources: readonly BlockLookupSourceRecord[]) => {
-				return Effect.succeed(
-					new Map(
-						sources.map((source) => [
-							source.sourcePath,
-							[
-								createTestBlockLookupRecord({
-									blockName: `${blockName} ${source.workshopId}`,
-									modTitle: source.modTitle,
-									sourceKind: source.sourceKind,
-									sourcePath: source.sourcePath,
-									workshopId: source.workshopId
-								})
-							]
-						])
-					)
-				);
-			})
-		});
 		const bundleAdapter = createRoutingAdapter('Bundle Routed');
 		const jsonAdapter = createRoutingAdapter('JSON Routed');
 		const vanillaAdapter = createRoutingAdapter('Vanilla Routed');
@@ -472,7 +473,7 @@ describe('block lookup index', () => {
 		const bundlePath = path.join(tempDir, 'BundleBlocks_bundle');
 		fs.writeFileSync(bundlePath, 'bundle', 'utf8');
 		const stats = fs.statSync(bundlePath);
-		const extractBundleTextAssetsAdapter = vi.fn(() => {
+		const extractBundleTextAssetsAdapter = vi.fn<typeof extractBundleTextAssets>(() => {
 			return Effect.succeed(
 				new Map([
 					[
@@ -501,7 +502,9 @@ describe('block lookup index', () => {
 			],
 			{
 				sourceExtractionAdapters: {
-					bundle: createBlockLookupBundleSourceExtractionAdapter({ extractBundleTextAssets: extractBundleTextAssetsAdapter })
+					bundle: createBlockLookupBundleSourceExtractionAdapter({
+						extractBundleTextAssets: extractBundleTextAssetsAdapter
+					})
 				}
 			}
 		);
@@ -527,7 +530,7 @@ describe('block lookup index', () => {
 		const jsonStats = fs.statSync(jsonPath);
 		const firstBundleStats = fs.statSync(firstBundlePath);
 		const secondBundleStats = fs.statSync(secondBundlePath);
-		const extractBundleTextAssetsAdapter = vi.fn(() => {
+		const extractBundleTextAssetsAdapter = vi.fn<typeof extractBundleTextAssets>(() => {
 			return Effect.succeed(
 				new Map([
 					[
@@ -581,7 +584,9 @@ describe('block lookup index', () => {
 			],
 			{
 				sourceExtractionAdapters: {
-					bundle: createBlockLookupBundleSourceExtractionAdapter({ extractBundleTextAssets: extractBundleTextAssetsAdapter })
+					bundle: createBlockLookupBundleSourceExtractionAdapter({
+						extractBundleTextAssets: extractBundleTextAssetsAdapter
+					})
 				}
 			}
 		);
@@ -609,7 +614,7 @@ describe('block lookup index', () => {
 		const emptyStats = fs.statSync(emptyBundlePath);
 		const failedStats = fs.statSync(failedBundlePath);
 		const goodStats = fs.statSync(goodBundlePath);
-		const extractBlockLookupBundleOutcomesAdapter = vi.fn(() => {
+		const extractBlockLookupBundleOutcomesAdapter = vi.fn<typeof extractBlockLookupBundleOutcomes>(() => {
 			return Effect.succeed(
 				new Map([
 					[
@@ -704,7 +709,7 @@ describe('block lookup index', () => {
 		fs.mkdirSync(path.join(previewCacheDir, 'bundle'), { recursive: true });
 		fs.writeFileSync(path.join(previewCacheDir, cacheRelativePath), 'synthetic png bytes');
 		const stats = fs.statSync(bundlePath);
-		const extractBlockLookupBundleOutcomesAdapter = vi.fn(() => {
+		const extractBlockLookupBundleOutcomesAdapter = vi.fn<typeof extractBlockLookupBundleOutcomes>(() => {
 			return Effect.succeed(
 				new Map([
 					[
@@ -772,7 +777,7 @@ describe('block lookup index', () => {
 		fs.mkdirSync(path.join(previewCacheDir, 'bundle'), { recursive: true });
 		fs.writeFileSync(path.join(previewCacheDir, cacheRelativePath), 'synthetic png bytes');
 		const stats = fs.statSync(bundlePath);
-		const extractBlockLookupBundleOutcomesAdapter = vi.fn(() => {
+		const extractBlockLookupBundleOutcomesAdapter = vi.fn<typeof extractBlockLookupBundleOutcomes>(() => {
 			return Effect.succeed(
 				new Map([
 					[
@@ -842,7 +847,7 @@ describe('block lookup index', () => {
 		fs.writeFileSync(path.join(previewCacheDir, cacheRelativePath), 'synthetic png bytes');
 		fs.writeFileSync(path.join(previewCacheDir, partialCacheRelativePath), 'partial png bytes');
 		const stats = fs.statSync(bundlePath);
-		const extractBlockLookupBundleOutcomesAdapter = vi.fn(() => {
+		const extractBlockLookupBundleOutcomesAdapter = vi.fn<typeof extractBlockLookupBundleOutcomes>(() => {
 			return Effect.succeed(
 				new Map([
 					[
@@ -926,11 +931,19 @@ describe('block lookup index', () => {
 			]
 		});
 
-		expect(result.sources.map((source) => source.sourcePath)).toEqual([path.normalize(jsonPath), path.normalize(bundlePath)].sort());
+		expect(result.sources.map((source) => source.sourcePath)).toEqual([path.normalize(jsonPath), path.normalize(bundlePath)].toSorted());
 		expect(result.sources).toEqual(
 			expect.arrayContaining([
-				expect.objectContaining({ modTitle: 'Source Test', sourceKind: 'json', workshopId: '13579' }),
-				expect.objectContaining({ modTitle: 'Source Test', sourceKind: 'bundle', workshopId: '13579' })
+				expect.objectContaining({
+					modTitle: 'Source Test',
+					sourceKind: 'json',
+					workshopId: '13579'
+				}),
+				expect.objectContaining({
+					modTitle: 'Source Test',
+					sourceKind: 'bundle',
+					workshopId: '13579'
+				})
 			])
 		);
 	});
@@ -1114,23 +1127,25 @@ describe('block lookup index', () => {
 		fs.writeFileSync(firstBlockJsonPath, 'a', 'utf8');
 		fs.writeFileSync(secondBlockJsonPath, 'bbbbbbbbb', 'utf8');
 		const progress: Array<{ completed: number; percent: number; phase: string; total: number }> = [];
-		const indexBlockLookupSourcesAdapter: typeof indexBlockLookupSources = vi.fn((sources, _adapters, options) => {
-			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
-			for (const [index, source] of sources.entries()) {
-				recordsBySourcePath.set(source.sourcePath, [
-					createTestBlockLookupRecord({
-						blockId: String(index + 1),
-						blockName: `Progress Block ${index + 1}`,
-						internalName: `ProgressBlock${index + 1}`,
-						modTitle: source.modTitle,
-						sourcePath: source.sourcePath,
-						workshopId: source.workshopId
-					})
-				]);
-				options?.onIndexedSourceBatch?.(index + 1, sources.length);
+		const indexBlockLookupSourcesAdapter: typeof indexBlockLookupSources = vi.fn<typeof indexBlockLookupSources>(
+			(sources, _adapters, options) => {
+				const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
+				for (const [index, source] of sources.entries()) {
+					recordsBySourcePath.set(source.sourcePath, [
+						createTestBlockLookupRecord({
+							blockId: String(index + 1),
+							blockName: `Progress Block ${index + 1}`,
+							internalName: `ProgressBlock${index + 1}`,
+							modTitle: source.modTitle,
+							sourcePath: source.sourcePath,
+							workshopId: source.workshopId
+						})
+					]);
+					options?.onIndexedSourceBatch?.(index + 1, sources.length);
+				}
+				return Effect.succeed({ recordsBySourcePath });
 			}
-			return Effect.succeed({ recordsBySourcePath });
-		});
+		);
 
 		await runCreateBlockLookupIndexBuild(
 			{
@@ -1171,7 +1186,7 @@ describe('block lookup index', () => {
 		);
 		const indexingPercents = progress.flatMap((entry) => (entry.phase === 'indexing-sources' ? [entry.percent] : []));
 		expect(indexingPercents.length).toBeGreaterThan(0);
-		expect(indexingPercents).toEqual([...indexingPercents].sort((a, b) => a - b));
+		expect(indexingPercents).toEqual([...indexingPercents].toSorted((a, b) => a - b));
 		expect(progress.map((entry) => entry.phase)).not.toContain('extracting-rendered-previews');
 	});
 
@@ -1188,36 +1203,44 @@ describe('block lookup index', () => {
 		fs.mkdirSync(secondBlockJsonDir, { recursive: true });
 		fs.writeFileSync(firstBlockJsonPath, 'a', 'utf8');
 		fs.writeFileSync(secondBlockJsonPath, 'bbbbbbbbb', 'utf8');
-		const progress: Array<{ completed: number; countUnit?: string; percent: number; phase: string; phaseLabel: string; total: number }> =
-			[];
-		const indexBlockLookupSourcesAdapter: typeof indexBlockLookupSources = vi.fn((sources, _adapters, options) => {
-			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
-			for (const [index, source] of sources.entries()) {
-				recordsBySourcePath.set(source.sourcePath, [
-					{
-						...createTestBlockLookupRecord({
-							blockId: String(index + 1),
-							blockName: `Preview Progress Block ${index + 1}`,
-							internalName: `PreviewProgressBlock${index + 1}`,
-							modTitle: source.modTitle,
-							sourcePath: source.sourcePath,
-							workshopId: source.workshopId
-						}),
-						...(index === 0
-							? {
-									renderedPreview: {
-										cacheRelativePath: 'progress/first.png',
-										width: 128,
-										height: 128
+		const progress: Array<{
+			completed: number;
+			countUnit?: string;
+			percent: number;
+			phase: string;
+			phaseLabel: string;
+			total: number;
+		}> = [];
+		const indexBlockLookupSourcesAdapter: typeof indexBlockLookupSources = vi.fn<typeof indexBlockLookupSources>(
+			(sources, _adapters, options) => {
+				const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
+				for (const [index, source] of sources.entries()) {
+					recordsBySourcePath.set(source.sourcePath, [
+						{
+							...createTestBlockLookupRecord({
+								blockId: String(index + 1),
+								blockName: `Preview Progress Block ${index + 1}`,
+								internalName: `PreviewProgressBlock${index + 1}`,
+								modTitle: source.modTitle,
+								sourcePath: source.sourcePath,
+								workshopId: source.workshopId
+							}),
+							...(index === 0
+								? {
+										renderedPreview: {
+											cacheRelativePath: 'progress/first.png',
+											width: 128,
+											height: 128
+										}
 									}
-								}
-							: {})
-					}
-				]);
-				options?.onIndexedSourceBatch?.(index + 1, sources.length);
+								: {})
+						}
+					]);
+					options?.onIndexedSourceBatch?.(index + 1, sources.length);
+				}
+				return Effect.succeed({ recordsBySourcePath });
 			}
-			return Effect.succeed({ recordsBySourcePath });
-		});
+		);
 
 		const build = await runCreateBlockLookupIndexBuild(
 			{
@@ -1261,10 +1284,10 @@ describe('block lookup index', () => {
 		);
 		const indexingPercents = progress.flatMap((entry) => (entry.phase === 'indexing-sources' ? [entry.percent] : []));
 		expect(indexingPercents.length).toBeGreaterThan(0);
-		expect(indexingPercents).toEqual([...indexingPercents].sort((a, b) => a - b));
+		expect(indexingPercents).toEqual([...indexingPercents].toSorted((a, b) => a - b));
 		const previewPercents = progress.flatMap((entry) => (entry.phase === 'extracting-rendered-previews' ? [entry.percent] : []));
 		expect(previewPercents.length).toBeGreaterThan(0);
-		expect(previewPercents).toEqual([...previewPercents].sort((a, b) => a - b));
+		expect(previewPercents).toEqual([...previewPercents].toSorted((a, b) => a - b));
 		expect(build.stats).toMatchObject({
 			blocks: 2,
 			renderedPreviews: 1,
@@ -1385,7 +1408,7 @@ describe('block lookup index', () => {
 		fs.writeFileSync(jsonPath, '{"Type":"NuterraBlock","Name":"GSO Megaton Cannon, Classic Edition","ID":1700050}', 'utf8');
 		const cacheRelativePath = 'bundle/exp-megaton.png';
 		const previewCacheDir = path.join(tempDir, 'preview-cache');
-		const indexBlockLookupSourcesAdapter = vi.fn((sources: BlockLookupSourceRecord[]) => {
+		const indexBlockLookupSourcesAdapter = vi.fn<typeof indexBlockLookupSources>((sources) => {
 			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
 			for (const source of sources) {
 				recordsBySourcePath.set(
@@ -1408,7 +1431,7 @@ describe('block lookup index', () => {
 			}
 			return Effect.succeed({ recordsBySourcePath });
 		});
-		const extractBlockLookupBundleOutcomesAdapter = vi.fn((_sourcePaths: string[], options?: { previewMatchNames?: string[] }) => {
+		const extractBlockLookupBundleOutcomesAdapter = vi.fn<typeof extractBlockLookupBundleOutcomes>((_sourcePaths, options) => {
 			expect(options?.previewMatchNames).toContain('EXP_Megaton');
 			return Effect.succeed(
 				new Map([
@@ -1434,11 +1457,17 @@ describe('block lookup index', () => {
 		});
 
 		const build = await runCreateBlockLookupIndexBuild(
-			{ version: BLOCK_LOOKUP_INDEX_VERSION, builtAt: '', renderedPreviewsEnabled: false, sources: [], records: [] },
+			{
+				version: BLOCK_LOOKUP_INDEX_VERSION,
+				builtAt: '',
+				renderedPreviewsEnabled: false,
+				sources: [],
+				records: []
+			},
 			{ workshopRoot, forceRebuild: true, renderedPreviewsEnabled: true },
 			{
-				extractBlockLookupBundleOutcomes: extractBlockLookupBundleOutcomesAdapter as never,
-				indexBlockLookupSources: indexBlockLookupSourcesAdapter as never
+				extractBlockLookupBundleOutcomes: extractBlockLookupBundleOutcomesAdapter,
+				indexBlockLookupSources: indexBlockLookupSourcesAdapter
 			},
 			undefined,
 			{ previewCacheDir }
@@ -1562,7 +1591,7 @@ describe('block lookup index', () => {
 				workshopId: '222'
 			})
 		];
-		const indexBlockLookupSourcesAdapter = vi.fn(() =>
+		const indexBlockLookupSourcesAdapter = vi.fn<typeof indexBlockLookupSources>(() =>
 			Effect.succeed({
 				recordsBySourcePath: new Map([[path.normalize(changedPath), changedRecords]])
 			})
@@ -1662,12 +1691,12 @@ describe('block lookup index', () => {
 				}
 			]
 		});
-		vi.spyOn(childProcess, 'execFile').mockImplementation(((_file, _args, _options, callback) => {
+		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, _args, _options, callback) => {
 			if (typeof callback === 'function') {
 				callback(null, stdout, '');
 			}
-			return {} as childProcess.ChildProcess;
-		}) as typeof childProcess.execFile);
+			return new childProcess.ChildProcess();
+		});
 
 		await Effect.runPromise(
 			buildBlockLookupIndex(userDataPath, {
@@ -1698,8 +1727,8 @@ describe('block lookup index', () => {
 		const emptyBundlePath = path.join(tempDir, 'EmptyBundle_bundle');
 		const failedBundlePath = path.join(tempDir, 'FailedBundle_bundle');
 		const previewCacheDir = path.join(tempDir, 'preview-cache');
-		vi.spyOn(childProcess, 'execFile').mockImplementation(((_file, args, _options, callback) => {
-			const sourcePaths = args as string[];
+		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, args, _options, callback) => {
+			const sourcePaths = Array.isArray(args) ? args : [];
 			const stdout = JSON.stringify({
 				version: 2,
 				files: sourcePaths.map((sourcePath) => {
@@ -1727,8 +1756,8 @@ describe('block lookup index', () => {
 			if (typeof callback === 'function') {
 				callback(null, stdout, '');
 			}
-			return {} as childProcess.ChildProcess;
-		}) as typeof childProcess.execFile);
+			return new childProcess.ChildProcess();
+		});
 
 		const outcomes = await Effect.runPromise(
 			extractBlockLookupBundleOutcomes([assetBundlePath, emptyBundlePath, failedBundlePath], {
@@ -1770,7 +1799,7 @@ describe('block lookup index', () => {
 		const bundlePath = path.join(tempDir, 'UnsupportedBundle_bundle');
 		const execFileSpy = vi
 			.spyOn(childProcess, 'execFile')
-			.mockImplementationOnce(((_file, _args, _options, callback) => {
+			.mockImplementationOnce((_file, _args, _options, callback) => {
 				if (typeof callback === 'function') {
 					callback(
 						null,
@@ -1781,9 +1810,9 @@ describe('block lookup index', () => {
 						''
 					);
 				}
-				return {} as childProcess.ChildProcess;
-			}) as typeof childProcess.execFile)
-			.mockImplementationOnce(((_file, _args, _options, callback) => {
+				return new childProcess.ChildProcess();
+			})
+			.mockImplementationOnce((_file, _args, _options, callback) => {
 				if (typeof callback === 'function') {
 					callback(
 						null,
@@ -1800,8 +1829,8 @@ describe('block lookup index', () => {
 						''
 					);
 				}
-				return {} as childProcess.ChildProcess;
-			}) as typeof childProcess.execFile);
+				return new childProcess.ChildProcess();
+			});
 
 		await expect(
 			Effect.runPromise(
@@ -1823,8 +1852,8 @@ describe('block lookup index', () => {
 	it('batches native sidecar extraction so preview metadata cannot overflow one stdout buffer', async () => {
 		const tempDir = createTempDir('ttsmm-block-lookup-sidecar-batches-');
 		const bundlePaths = Array.from({ length: 17 }, (_, index) => path.join(tempDir, `Bundle${index}_bundle`));
-		vi.spyOn(childProcess, 'execFile').mockImplementation(((_file, args, _options, callback) => {
-			const sourcePaths = args as string[];
+		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, args, _options, callback) => {
+			const sourcePaths = Array.isArray(args) ? args : [];
 			const stdout = JSON.stringify({
 				version: 2,
 				files: sourcePaths.map((sourcePath) => ({
@@ -1842,8 +1871,8 @@ describe('block lookup index', () => {
 			if (typeof callback === 'function') {
 				callback(null, stdout, '');
 			}
-			return {} as childProcess.ChildProcess;
-		}) as typeof childProcess.execFile);
+			return new childProcess.ChildProcess();
+		});
 
 		const outcomes = await Effect.runPromise(
 			extractBlockLookupBundleOutcomes(bundlePaths, {

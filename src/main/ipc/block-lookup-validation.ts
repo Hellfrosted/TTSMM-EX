@@ -27,7 +27,9 @@ const blockLookupSettingsSchema = Schema.Struct({
 const blockLookupBuildRequestSchema = Schema.Struct({
 	workshopRoot: Schema.optional(Schema.String),
 	gameExec: Schema.optional(Schema.String),
-	modSources: Schema.optional(Schema.Array(blockLookupModSourceSchema).check(Schema.isMaxLength(MAX_BLOCK_LOOKUP_MOD_SOURCES))),
+	modSources: Schema.optional(
+		Schema.mutable(Schema.Array(blockLookupModSourceSchema).check(Schema.isMaxLength(MAX_BLOCK_LOOKUP_MOD_SOURCES)))
+	),
 	forceRebuild: Schema.optional(Schema.Boolean),
 	renderedPreviewsEnabled: Schema.optional(Schema.Boolean)
 });
@@ -40,13 +42,19 @@ const blockLookupSearchRequestSchema = Schema.Struct({
 });
 
 export function parseBlockLookupSettingsPayload(channel: ValidChannel, payload: unknown): BlockLookupSettings {
-	return parseEffectIpcPayload(channel, blockLookupSettingsSchema, payload, { onExcessProperty: 'ignore' });
+	return parseEffectIpcPayload(channel, blockLookupSettingsSchema, payload, {
+		onExcessProperty: 'ignore'
+	});
 }
 
 export function parseBlockLookupBuildRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupBuildRequest {
-	return parseEffectIpcPayload(channel, blockLookupBuildRequestSchema, payload, { onExcessProperty: 'ignore' }) as BlockLookupBuildRequest;
+	return parseEffectIpcPayload(channel, blockLookupBuildRequestSchema, payload, {
+		onExcessProperty: 'ignore'
+	});
 }
 
 export function parseBlockLookupSearchRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupSearchRequest {
-	return parseEffectIpcPayload(channel, blockLookupSearchRequestSchema, payload, { onExcessProperty: 'ignore' });
+	return parseEffectIpcPayload(channel, blockLookupSearchRequestSchema, payload, {
+		onExcessProperty: 'ignore'
+	});
 }

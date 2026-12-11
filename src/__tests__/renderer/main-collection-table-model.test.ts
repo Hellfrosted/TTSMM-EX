@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { compareModDataDisplayName, MainColumnTitles } from '../../model';
 import {
 	createMainCollectionTableModel,
@@ -77,7 +77,12 @@ describe('main-collection-table-model', () => {
 		const validSortState = { columnTitle: MainColumnTitles.NAME, order: 'descend' as const };
 
 		expect(getMainCollectionDefaultSortState(columns, validSortState)).toBe(validSortState);
-		expect(getMainCollectionDefaultSortState(columns, { columnTitle: MainColumnTitles.ID, order: 'ascend' })).toEqual({
+		expect(
+			getMainCollectionDefaultSortState(columns, {
+				columnTitle: MainColumnTitles.ID,
+				order: 'ascend'
+			})
+		).toEqual({
 			columnTitle: MainColumnTitles.NAME,
 			order: 'ascend'
 		});

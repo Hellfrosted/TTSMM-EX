@@ -32,8 +32,11 @@ export type WorkshopDependencyChunkResolutionInput = Omit<
 
 export const workshopDependencyExpansionMachine = setup({
 	types: {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input shapes.
 		context: {} as WorkshopDependencyChunkResolutionContext,
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input shapes.
 		events: {} as WorkshopDependencyChunkResolutionEvent,
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- XState setup() types placeholder; the createMachine config below supplies the real context/events/input shapes.
 		input: {} as WorkshopDependencyChunkResolutionInput
 	},
 	actions: {
@@ -50,7 +53,10 @@ export const workshopDependencyExpansionMachine = setup({
 				context.discovered.add(workshopID);
 			}
 			if (event.observation.type === 'metadata-failed') {
-				context.onProgressEffect?.({ type: 'increment-loaded-mods', count: context.currentChunk.length });
+				context.onProgressEffect?.({
+					type: 'increment-loaded-mods',
+					count: context.currentChunk.length
+				});
 			}
 		},
 		completeDependencyQueuePass: ({ context }) => {
@@ -65,7 +71,10 @@ export const workshopDependencyExpansionMachine = setup({
 			context.discovered = new Set<bigint>();
 			context.remainingChunks = chunkWorkshopIds([...pendingWorkshopMods]);
 			context.currentChunk = context.remainingChunks.shift()!;
-			context.onProgressEffect?.({ type: 'increment-workshop-total', count: pendingWorkshopMods.size });
+			context.onProgressEffect?.({
+				type: 'increment-workshop-total',
+				count: pendingWorkshopMods.size
+			});
 		}
 	},
 	guards: {
@@ -90,7 +99,11 @@ export const workshopDependencyExpansionMachine = setup({
 			entry: 'filterPendingWorkshopMods',
 			always: [
 				{ target: 'completed', guard: 'hasNoPendingWorkshopMods' },
-				{ target: 'fetchingChunk', guard: 'hasPendingWorkshopMods', actions: 'prepareDependencyPass' }
+				{
+					target: 'fetchingChunk',
+					guard: 'hasPendingWorkshopMods',
+					actions: 'prepareDependencyPass'
+				}
 			]
 		},
 		fetchingChunk: {
@@ -103,7 +116,11 @@ export const workshopDependencyExpansionMachine = setup({
 		},
 		applyingChunk: {
 			always: [
-				{ target: 'fetchingChunk', guard: 'hasNextChunk', actions: 'advanceChunk' },
+				{
+					target: 'fetchingChunk',
+					guard: 'hasNextChunk',
+					actions: 'advanceChunk'
+				},
 				{ target: 'startingPass', actions: 'completeDependencyQueuePass' }
 			]
 		},

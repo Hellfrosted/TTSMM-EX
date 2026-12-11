@@ -1,12 +1,17 @@
 import { Effect } from 'effect';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { validateCollection } from '../../model/collection-validator';
 import { ModType } from '../../model/Mod';
 import { getDependencies, getDependents, getDescriptor, SessionMods, setupDescriptors } from '../../model/SessionMods';
 
 describe('session mod descriptors', () => {
 	it('resolves normalized identities for local Nuterra variants and their dependencies', () => {
-		const mod = { uid: 'local:beta', type: ModType.LOCAL, id: 'NuterraSteam (Beta)', explicitIDDependencies: ['MissingMod'] };
+		const mod = {
+			uid: 'local:beta',
+			type: ModType.LOCAL,
+			id: 'NuterraSteam (Beta)',
+			explicitIDDependencies: ['MissingMod']
+		};
 		const session = new SessionMods('', [mod]);
 		setupDescriptors(session, new Map());
 		expect(getDescriptor(session, mod)?.modID).toBe('NuterraSteam');
@@ -222,7 +227,10 @@ describe('session mod descriptors', () => {
 		);
 
 		expect(getDependencies(session, dependent)).toHaveLength(1);
-		expect(getDependencies(session, dependent)[0]).toMatchObject({ modID: 'MissingMod', name: 'MissingMod' });
+		expect(getDependencies(session, dependent)[0]).toMatchObject({
+			modID: 'MissingMod',
+			name: 'MissingMod'
+		});
 		expect(errors[dependent.uid]?.missingDependencies).toHaveLength(1);
 		expect(errors[dependent.uid]?.missingDependencies?.[0]).toMatchObject({ modID: 'MissingMod' });
 	});
@@ -250,7 +258,9 @@ describe('session mod descriptors', () => {
 		expect(getDependencies(session, dependent)).toHaveLength(1);
 		expect(getDependencies(session, dependent)[0]).toMatchObject({ workshopID: BigInt(11) });
 		expect(errors[dependent.uid]?.missingDependencies).toHaveLength(1);
-		expect(errors[dependent.uid]?.missingDependencies?.[0]).toMatchObject({ workshopID: BigInt(11) });
+		expect(errors[dependent.uid]?.missingDependencies?.[0]).toMatchObject({
+			workshopID: BigInt(11)
+		});
 	});
 
 	it('preserves known-empty workshop dependency snapshots as valid empty dependency data', async () => {

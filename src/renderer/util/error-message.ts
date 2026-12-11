@@ -1,5 +1,9 @@
 const FALLBACK_ERROR_MESSAGE = 'The app received an unexpected error response.';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
 function formatNamedMessage(value: unknown, depth = 0): string | undefined {
 	if (typeof value === 'string' && value.trim()) {
 		return value.trim();
@@ -9,8 +13,8 @@ function formatNamedMessage(value: unknown, depth = 0): string | undefined {
 		return value.message.trim();
 	}
 
-	if (value && typeof value === 'object' && depth < 3) {
-		return stringifyErrorRecord(value as Record<string, unknown>, depth + 1);
+	if (isRecord(value) && depth < 3) {
+		return stringifyErrorRecord(value, depth + 1);
 	}
 
 	return undefined;
@@ -44,8 +48,8 @@ export function formatErrorMessage(error: unknown, fallback = FALLBACK_ERROR_MES
 		return String(error);
 	}
 
-	if (error && typeof error === 'object') {
-		return stringifyErrorRecord(error as Record<string, unknown>) ?? fallback;
+	if (isRecord(error)) {
+		return stringifyErrorRecord(error) ?? fallback;
 	}
 
 	return fallback;

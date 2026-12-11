@@ -1,31 +1,34 @@
 // @vitest-environment node
 
-import { dialog } from 'electron';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+
+const noopUpdateCheckReject = (_error: Error): void => {};
 
 const autoUpdaterMock = vi.hoisted(() => ({
 	autoDownload: true,
-	checkForUpdates: vi.fn(),
-	downloadUpdate: vi.fn(),
+	checkForUpdates: vi.fn<() => Promise<undefined>>(),
+	downloadUpdate: vi.fn<() => Promise<unknown>>(),
 	logger: null,
-	on: vi.fn(),
-	quitAndInstall: vi.fn()
+	on: vi.fn<(event: string, handler: (...args: never[]) => void) => void>(),
+	quitAndInstall: vi.fn<() => void>()
 }));
 
 vi.mock('electron-updater', () => ({
 	autoUpdater: autoUpdaterMock
 }));
 
+const dialogMock = vi.hoisted(() => ({
+	showErrorBox: vi.fn<(title: string, content?: string) => void>(),
+	showMessageBox: vi.fn<(options?: unknown) => Promise<{ response: number; checkboxChecked: boolean }>>()
+}));
+
 vi.mock('electron', () => ({
-	dialog: {
-		showErrorBox: vi.fn(),
-		showMessageBox: vi.fn()
-	}
+	dialog: dialogMock
 }));
 
 vi.mock('electron-log', () => ({
 	default: {
-		error: vi.fn()
+		error: vi.fn<(...args: unknown[]) => void>()
 	}
 }));
 
@@ -50,16 +53,19 @@ describe('updater', () => {
 		expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledOnce();
 		expect(autoUpdaterMock.on).toHaveBeenCalledWith('update-available', expect.any(Function));
 		expect(autoUpdaterMock.autoDownload).toBe(false);
-		vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+		dialogMock.showMessageBox.mockResolvedValueOnce({
+			response: 1,
+			checkboxChecked: false
+		});
 		const handler = autoUpdaterMock.on.mock.calls.find(([event]) => event === 'update-available')?.[1];
 		expect(handler).toBeDefined();
-		handler();
-		await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalledOnce());
+		handler?.();
+		await vi.waitFor(() => expect(dialogMock.showMessageBox).toHaveBeenCalledOnce());
 		expect(autoUpdaterMock.downloadUpdate).not.toHaveBeenCalled();
 	});
 
 	it('disables and restores the menu item when a manual update check fails', async () => {
-		let rejectUpdateCheck: (error: Error) => void = () => {};
+		let rejectUpdateCheck: (error: Error) => void = noopUpdateCheckReject;
 		const updateCheck = new Promise<never>((_, reject) => {
 			rejectUpdateCheck = reject;
 		});
@@ -67,6 +73,7 @@ describe('updater', () => {
 		const { checkForMenuUpdates } = await import('../../main/updater');
 		const menuItem = { enabled: true };
 
+		// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- stub MenuItem exercising only the enabled toggle; the mocked electron module provides no MenuItem constructor.
 		checkForMenuUpdates(menuItem);
 		expect(menuItem.enabled).toBe(false);
 

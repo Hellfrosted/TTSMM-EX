@@ -51,29 +51,29 @@ export function parseStoredModCollectionPayload(channel: ValidChannel, payload: 
 }
 
 export function parseCollectionContentSaveRequest(channel: ValidChannel, payload: unknown): CollectionContentSaveRequest {
-	return parseEffectIpcPayload(channel, collectionContentSaveRequestSchema, payload) as CollectionContentSaveRequest;
+	return parseEffectIpcPayload(channel, collectionContentSaveRequestSchema, payload);
 }
 
 export function parseCreateCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): CreateCollectionLifecycleRequest {
-	return parseEffectIpcPayload(channel, createCollectionLifecycleRequestSchema, payload) as CreateCollectionLifecycleRequest;
+	return parseEffectIpcPayload(channel, createCollectionLifecycleRequestSchema, payload);
 }
 
 export function parseDuplicateCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): DuplicateCollectionLifecycleRequest {
-	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload) as DuplicateCollectionLifecycleRequest;
+	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload);
 }
 
 export function parseRenameCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): RenameCollectionLifecycleRequest {
-	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload) as RenameCollectionLifecycleRequest;
+	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload);
 }
 
 export function parseDeleteCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): CollectionLifecycleBaseRequest {
-	return parseEffectIpcPayload(channel, collectionLifecycleBaseRequestSchema, payload) as CollectionLifecycleBaseRequest;
+	return parseEffectIpcPayload(channel, collectionLifecycleBaseRequestSchema, payload);
 }
 
 export function parseSwitchCollectionLifecycleRequest(channel: ValidChannel, payload: unknown): SwitchCollectionLifecycleRequest {
-	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload) as SwitchCollectionLifecycleRequest;
+	return parseEffectIpcPayload(channel, namedCollectionLifecycleRequestSchema, payload);
 }
 
 export function parseStartupCollectionResolutionRequest(channel: ValidChannel, payload: unknown): StartupCollectionResolutionRequest {
-	return parseEffectIpcPayload(channel, startupCollectionResolutionRequestSchema, payload) as StartupCollectionResolutionRequest;
+	return parseEffectIpcPayload(channel, startupCollectionResolutionRequestSchema, payload);
 }

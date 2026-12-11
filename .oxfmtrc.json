@@ -1,0 +1,19 @@
+{
+	"printWidth": 140,
+	"useTabs": true,
+	"singleQuote": true,
+	"semi": true,
+	"trailingComma": "none",
+	"ignorePatterns": [
+		".codex/**",
+		".codex-worktrees/**",
+		".omo/**",
+		"assets/**",
+		"coverage/**",
+		"logs/**",
+		"output/**",
+		"release/**",
+		"*.log",
+		"*.tsbuildinfo"
+	]
+}

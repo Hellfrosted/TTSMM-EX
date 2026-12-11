@@ -1,4 +1,4 @@
-import { type DisplayModData, getModDataDisplayId, getModDataDisplayName, type ModData, type SessionMods } from 'model';
+import { getModDataDisplayId, getModDataDisplayName, type ModData, type SessionMods } from 'model';
 import { getCollectionRows } from './collection-mod-row-source';
 import { getAllCollectionTags, getCollectionTagSearchTexts } from './collection-tags';
 
@@ -23,11 +23,11 @@ function rowMatchesSearch(row: ModData, normalizedSearch: string) {
 		return true;
 	}
 
-	return getCollectionTagSearchTexts(row as DisplayModData).some((tag) => includesSearchText(tag, normalizedSearch));
+	return getCollectionTagSearchTexts(row).some((tag) => includesSearchText(tag, normalizedSearch));
 }
 
 export function getCollectionRowFilterTags(row: ModData) {
-	return getAllCollectionTags(row as DisplayModData);
+	return getAllCollectionTags(row);
 }
 
 export function filterCollectionRowsByTags(rows: ModData[], selectedTags: readonly string[]): ModData[] {

@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react';
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { DesktopButton } from '../DesktopControls';
 import { getStatusSurfaceClassName } from '../status-surface-classes';
 
@@ -176,7 +176,7 @@ export function StartupProgressBar({ label = 'Startup progress', percent, showIn
 			>
 				<div
 					className={`StartupProgressFill absolute inset-y-0 left-0 rounded-[inherit] motion-reduce:transition-none ${valueToneClassName}`}
-					style={{ '--startup-progress-scale': clampedPercent / 100 } as CSSProperties}
+					style={{ '--startup-progress-scale': clampedPercent / 100 }}
 				/>
 			</div>
 			{showInfo ? <span className="min-w-[4ch] text-right font-[650] text-text-muted tabular-nums">{clampedPercent}%</span> : null}

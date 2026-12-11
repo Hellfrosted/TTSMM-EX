@@ -22,6 +22,7 @@ export default class MenuBuilder {
 		const template = this.buildDefaultTemplate();
 		const menu = Menu.buildFromTemplate(template);
 		Menu.setApplicationMenu(menu);
+		// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Electron's Menu.buildFromTemplate returns a Menu instance.
 		return menu;
 	}
 
@@ -175,6 +176,7 @@ export default class MenuBuilder {
 					click: async (menuItem) => {
 						try {
 							const { checkForMenuUpdates } = await import('./updater');
+							// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Electron passes a real MenuItem instance to click handlers.
 							checkForMenuUpdates(menuItem);
 						} catch (e) {
 							log.error(e);

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { type AppConfig, cloneCollection, type ModCollection } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { useCollections } from '../../renderer/hooks/collections/useCollections';
@@ -49,9 +49,9 @@ function renderCollectionsHook(appState: ReturnType<typeof createAppState>, over
 		() =>
 			useCollections({
 				appState,
-				openNotification: vi.fn(),
-				resetValidationState: vi.fn(),
-				onActiveDraftEdited: vi.fn(),
+				openNotification: vi.fn<Parameters<typeof useCollections>[0]['openNotification']>(),
+				resetValidationState: vi.fn<Parameters<typeof useCollections>[0]['resetValidationState']>(),
+				onActiveDraftEdited: vi.fn<Parameters<typeof useCollections>[0]['onActiveDraftEdited']>(),
 				...overrides
 			}),
 		{ wrapper: createTestWrapper() }
@@ -105,7 +105,7 @@ describe('useCollections', () => {
 			allCollectionNames: new Set(['default', 'archived']),
 			activeCollection: defaultCollection
 		});
-		const onActiveDraftEdited = vi.fn();
+		const onActiveDraftEdited = vi.fn<Parameters<typeof useCollections>[0]['onActiveDraftEdited']>();
 
 		const { result, rerender } = renderCollectionsHook(appState, {
 			onActiveDraftEdited
@@ -143,7 +143,7 @@ describe('useCollections', () => {
 			allCollectionNames: new Set(['default', 'alt']),
 			activeCollection: defaultCollection
 		});
-		const resetValidationState = vi.fn();
+		const resetValidationState = vi.fn<Parameters<typeof useCollections>[0]['resetValidationState']>();
 		vi.mocked(window.electron.switchCollectionLifecycle).mockResolvedValueOnce(
 			lifecycleSuccess(appState.config, altCollection, [defaultCollection, altCollection])
 		);
@@ -221,7 +221,10 @@ describe('useCollections', () => {
 	it('does not persist a queued save after its draft generation changes', async () => {
 		const draft = { name: 'default', mods: ['local:original'] };
 		const firstSave = createDeferred<CollectionContentSaveResult>();
-		const appState = createAppState({ activeCollection: draft, allCollections: new Map([[draft.name, draft]]) });
+		const appState = createAppState({
+			activeCollection: draft,
+			allCollections: new Map([[draft.name, draft]])
+		});
 		let generation = 0;
 		vi.mocked(window.electron.updateCollection).mockReturnValueOnce(firstSave.promise);
 		const { result } = renderCollectionsHook(appState, { getDraftGeneration: () => generation });
@@ -249,7 +252,7 @@ describe('useCollections', () => {
 			allCollectionNames: new Set(['default']),
 			activeCollection: defaultCollection
 		});
-		const openNotification = vi.fn();
+		const openNotification = vi.fn<Parameters<typeof useCollections>[0]['openNotification']>();
 		vi.mocked(window.electron.createCollectionLifecycle).mockResolvedValueOnce(
 			lifecycleFailure('Failed to create collection fresh', 'collection-write-failed')
 		);

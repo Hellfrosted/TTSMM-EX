@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ModType, SessionMods, setupDescriptors } from '../../model';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { CollectionManagerModalType, ModType, type ModData, type NotificationProps, SessionMods, setupDescriptors } from '../../model';
+import type { NotificationType } from '../../renderer/notification-channel';
 import { createAppState, createTestWrapper } from './test-utils';
 
 afterEach(() => {
@@ -36,7 +37,7 @@ describe('useCollectionWorkspace', () => {
 			mods
 		});
 		setupDescriptors(mods, appState.config.userOverrides);
-		const launchMods = vi.fn(async () => undefined);
+		const launchMods = vi.fn<(mods: ModData[]) => Promise<void>>(async () => undefined);
 
 		const { result } = renderHook(
 			() =>
@@ -45,8 +46,8 @@ describe('useCollectionWorkspace', () => {
 					gameRunning: false,
 					launchMods,
 					modalOpen: false,
-					openNotification: vi.fn(),
-					setModalType: vi.fn()
+					openNotification: vi.fn<(props: NotificationProps, type?: NotificationType) => void>(),
+					setModalType: vi.fn<(modalType: CollectionManagerModalType) => void>()
 				}),
 			{ wrapper: createTestWrapper() }
 		);
@@ -81,9 +82,12 @@ describe('useCollectionWorkspace', () => {
 
 		vi.useFakeTimers();
 		vi.mocked(window.electron.launchGame).mockResolvedValue(true);
-		const { result } = renderHook(() => useCollectionWorkspace({ appState, openNotification: vi.fn() }), {
-			wrapper: createTestWrapper()
-		});
+		const { result } = renderHook(
+			() => useCollectionWorkspace({ appState, openNotification: vi.fn<(props: NotificationProps, type?: NotificationType) => void>() }),
+			{
+				wrapper: createTestWrapper()
+			}
+		);
 
 		act(() => {
 			void result.current.closeLaunchModal([]);
@@ -127,7 +131,7 @@ describe('useCollectionWorkspace', () => {
 			allCollectionNames: new Set([activeCollection.name]),
 			mods: new SessionMods('', rows)
 		});
-		const openNotification = vi.fn();
+		const openNotification = vi.fn<(props: NotificationProps, type?: NotificationType) => void>();
 
 		const { result } = renderHook(() => useCollectionWorkspace({ appState, openNotification }), {
 			wrapper: createTestWrapper()

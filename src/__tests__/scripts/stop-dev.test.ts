@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { parseWindowsProcessList, stopDevServer } from '../../../scripts/stop-dev';
 
 const repoRoot = process.cwd();
@@ -20,7 +20,7 @@ describe('stop-dev', () => {
 					pid: 42,
 					name: 'node.exe',
 					ppid: 7,
-					cmd: `node --import=tsx ${devScriptPath}`
+					cmd: `node --import=vite-plus/register ${devScriptPath}`
 				})
 			)
 		).toEqual([
@@ -28,7 +28,7 @@ describe('stop-dev', () => {
 				pid: 42,
 				name: 'node.exe',
 				ppid: 7,
-				cmd: `node --import=tsx ${devScriptPath}`
+				cmd: `node --import=vite-plus/register ${devScriptPath}`
 			}
 		]);
 	});
@@ -42,19 +42,19 @@ describe('stop-dev', () => {
 					pid: 11,
 					name: 'node',
 					ppid: 1,
-					cmd: `node --import=tsx ${wrapperScriptPath} node --import=tsx ${devScriptPath}`
+					cmd: `node --import=vite-plus/register ${wrapperScriptPath} node --import=vite-plus/register ${devScriptPath}`
 				},
 				{
 					pid: 12,
 					name: 'node',
 					ppid: 11,
-					cmd: `node --import=tsx ${devScriptPath}`
+					cmd: `node --import=vite-plus/register ${devScriptPath}`
 				},
 				{
 					pid: 13,
 					name: 'node',
 					ppid: 1,
-					cmd: 'node --import=tsx ./scripts/help.ts'
+					cmd: 'node --import=vite-plus/register ./scripts/help.ts'
 				}
 			])
 		).resolves.toEqual([12]);

@@ -1,9 +1,17 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { AppConfigKeys, type AppState, LogLevel, NLogLevel } from '../../model';
 import { SettingsView } from '../../renderer/views/SettingsView';
 import { createAppState, createTestConfig, renderWithTestProviders } from './test-utils';
+
+function submitSettingsForm(container: HTMLElement) {
+	const form = container.querySelector('form');
+	if (!(form instanceof HTMLFormElement)) {
+		throw new Error('Settings form not found');
+	}
+	fireEvent.submit(form);
+}
 
 function renderSettingsView(overrides: Parameters<typeof createAppState>[0] = {}) {
 	const appRoot = document.createElement('div');
@@ -40,7 +48,9 @@ afterEach(() => {
 
 describe('SettingsView', () => {
 	it('keeps the remaining override row when an earlier row is removed', async () => {
-		renderSettingsView({ config: createTestConfig({ logParams: { First: NLogLevel.ERROR, Second: NLogLevel.INFO } }) });
+		renderSettingsView({
+			config: createTestConfig({ logParams: { First: NLogLevel.ERROR, Second: NLogLevel.INFO } })
+		});
 		const secondInput = screen.getByDisplayValue('Second');
 		fireEvent.click(screen.getByRole('button', { name: 'Remove logger override 1' }));
 		await waitFor(() => expect(screen.getByDisplayValue('Second')).toBe(secondInput));
@@ -48,12 +58,14 @@ describe('SettingsView', () => {
 	it('saves close-on-launch through the settings form', async () => {
 		const { container } = renderSettingsView({ madeConfigEdits: true });
 
-		const closeOnLaunchSwitch = screen.getByRole('checkbox', { name: 'Close the app after launching TerraTech' });
+		const closeOnLaunchSwitch = screen.getByRole('checkbox', {
+			name: 'Close the app after launching TerraTech'
+		});
 		expect(closeOnLaunchSwitch).not.toBeChecked();
 
 		fireEvent.click(closeOnLaunchSwitch);
 		expect(closeOnLaunchSwitch).toBeChecked();
-		fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+		submitSettingsForm(container);
 
 		await waitFor(() => {
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
@@ -68,12 +80,14 @@ describe('SettingsView', () => {
 	it('saves NuterraSteam compatibility edits through the settings form', async () => {
 		const { container } = renderSettingsView({ madeConfigEdits: true });
 
-		const compatibilitySwitch = screen.getByRole('checkbox', { name: 'Treat NuterraSteam and NuterraSteam Beta as equivalent' });
+		const compatibilitySwitch = screen.getByRole('checkbox', {
+			name: 'Treat NuterraSteam and NuterraSteam Beta as equivalent'
+		});
 		expect(compatibilitySwitch).toBeChecked();
 
 		fireEvent.click(compatibilitySwitch);
 		expect(compatibilitySwitch).not.toBeChecked();
-		fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+		submitSettingsForm(container);
 
 		await waitFor(() => {
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
@@ -114,8 +128,8 @@ describe('SettingsView', () => {
 			config: createTestConfig({
 				currentPath: '/settings',
 				logParams: {
-					TTSMM: 'debug',
-					TTSMMChild: 'trace'
+					TTSMM: NLogLevel.DEBUG,
+					TTSMMChild: NLogLevel.TRACE
 				}
 			})
 		});
@@ -140,8 +154,8 @@ describe('SettingsView', () => {
 			config: createTestConfig({
 				currentPath: '/settings',
 				logParams: {
-					TTSMM: 'debug',
-					TTSMMChild: 'trace'
+					TTSMM: NLogLevel.DEBUG,
+					TTSMMChild: NLogLevel.TRACE
 				}
 			})
 		});
@@ -167,7 +181,7 @@ describe('SettingsView', () => {
 			expect(window.electron.updateConfig).toHaveBeenCalledWith(
 				expect.objectContaining({
 					logParams: {
-						TTSMM: 'debug',
+						TTSMM: NLogLevel.DEBUG,
 						TTSMMChildFixed: 'trace'
 					}
 				}),

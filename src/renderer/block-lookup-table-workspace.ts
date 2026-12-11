@@ -18,11 +18,17 @@ export interface BlockLookupTableWorkspaceState {
 
 export type BlockLookupTableWorkspaceEvent =
 	| { type: 'available-table-width-changed'; width: number }
-	| { type: 'table-options-opened'; draft: { columns: BlockLookupColumnConfig[]; smallRows: boolean } }
+	| {
+			type: 'table-options-opened';
+			draft: { columns: BlockLookupColumnConfig[]; smallRows: boolean };
+	  }
 	| { type: 'table-options-closed' }
 	| { type: 'saving-table-options-changed'; saving: boolean }
 	| { type: 'draft-small-rows-changed'; smallRows: boolean }
-	| { type: 'draft-column-config-changed'; updater: SetStateAction<BlockLookupColumnConfig[]> }
+	| {
+			type: 'draft-column-config-changed';
+			updater: SetStateAction<BlockLookupColumnConfig[]>;
+	  }
 	| { type: 'dragging-header-column-changed'; columnKey?: BlockLookupColumnKey }
 	| { type: 'dragging-draft-column-changed'; columnKey?: BlockLookupColumnKey };
 
@@ -99,6 +105,7 @@ export function reduceBlockLookupTableWorkspace(
 				draggingDraftColumnKey: event.columnKey
 			};
 	}
+	return state;
 }
 
 function clampBlockLookupTableNavigationIndex(value: number, rowCount: number) {

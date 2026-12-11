@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentFilePath = fileURLToPath(import.meta.url);
+const currentDirPath = path.dirname(currentFilePath);
 
-export const repoRoot = path.resolve(__dirname, '../..');
+export const repoRoot = path.resolve(currentDirPath, '../..');
 const releasePath = path.join(repoRoot, 'release');
 export const releaseAppPath = path.join(releasePath, 'app');
 export const releaseBuildPath = path.join(releasePath, 'build');

@@ -1,4 +1,5 @@
 import { type AppConfig, CollectionManagerModalType, cloneCollection, type ModCollection } from 'model';
+import { DEFAULT_CONFIG } from './Constants';
 import { getCollectionValidationKey } from './collection-validation-run';
 import {
 	type ActiveCollectionDraftRuntimeFacts,
@@ -16,10 +17,7 @@ export {
 	getCollectionLaunchWorkflowDecision,
 	type LaunchReadinessBlocker
 } from './collection-workspace-runtime';
-export type {
-	CollectionWorkspaceSession,
-	CollectionWorkspaceValidationResult
-} from './collection-workspace-session-policy';
+export type { CollectionWorkspaceSession, CollectionWorkspaceValidationResult } from './collection-workspace-session-policy';
 export { createCollectionWorkspaceSession, createCollectionWorkspaceValidationResult } from './collection-workspace-session-policy';
 
 interface CollectionDraftEditWorkflowDecision {
@@ -288,7 +286,7 @@ export function setCollectionDraftEnabledMods(input: {
 		};
 	}
 
-	const nextMods = Array.from(new Set([...input.enabledMods, input.modManagerUid])).sort();
+	const nextMods = Array.from(new Set([...input.enabledMods, input.modManagerUid])).toSorted();
 	return createDraftEditResult(input.collection, nextMods);
 }
 
@@ -327,7 +325,7 @@ export function setCollectionDraftModSubset(input: {
 	}
 
 	return {
-		...createDraftEditResult(input.collection, Array.from(nextSelection).sort()),
+		...createDraftEditResult(input.collection, Array.from(nextSelection).toSorted()),
 		blockedModManagerDeselect
 	};
 }
@@ -415,7 +413,10 @@ function continueDraftLaunchRequest(
 	}
 
 	if (launchReadiness.blockers.includes('validation-failed')) {
-		effects.push({ type: 'open-validation-modal', modalType: CollectionManagerModalType.ERRORS_FOUND });
+		effects.push({
+			type: 'open-validation-modal',
+			modalType: CollectionManagerModalType.ERRORS_FOUND
+		});
 		return;
 	}
 
@@ -534,7 +535,7 @@ export function createCollectionWorkspaceWorkflowState(
 	input: Partial<CollectionWorkspaceWorkflowState> = {}
 ): CollectionWorkspaceWorkflowState {
 	return {
-		config: input.config ?? ({} as AppConfig),
+		config: input.config ?? DEFAULT_CONFIG,
 		draft: input.draft ? cloneCollection(input.draft) : undefined,
 		hasUnsavedDraft: !!input.hasUnsavedDraft,
 		hasValidatedLoadedMods: !!input.hasValidatedLoadedMods,
@@ -677,7 +678,10 @@ export function reduceCollectionWorkspaceWorkflow(
 			break;
 		}
 		case 'runtime-facts-changed': {
-			nextState.runtimeFacts = { ...event.facts, launchingGame: nextState.runtimeFacts.launchingGame };
+			nextState.runtimeFacts = {
+				...event.facts,
+				launchingGame: nextState.runtimeFacts.launchingGame
+			};
 			break;
 		}
 		case 'launch-finished': {
@@ -707,7 +711,10 @@ export function reduceCollectionWorkspaceWorkflow(
 			}
 			effects.push({ type: 'recalculate-mod-data' });
 			if (!event.loadingMods) {
-				effects.push({ type: 'validate-active-collection', launchIfValid: false });
+				effects.push({
+					type: 'validate-active-collection',
+					launchIfValid: false
+				});
 			}
 			break;
 		}

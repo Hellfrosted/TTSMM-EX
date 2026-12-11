@@ -33,25 +33,46 @@ function toWorkshopId(value: unknown, fallback: bigint): bigint {
 	return parsed !== undefined && parsed > 0n ? parsed : fallback;
 }
 
-function normalizeIgnoredValidationErrors(value: unknown): AppConfig['ignoredValidationErrors'] {
-	if (value instanceof Map) {
-		return new Map(value) as AppConfig['ignoredValidationErrors'];
-	}
-	if (!value || typeof value !== 'object') {
-		return new Map();
-	}
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
+function isModErrorType(value: unknown): value is ModErrorType {
+	return value === ModErrorType.INVALID_ID || value === ModErrorType.MISSING_DEPENDENCIES || value === ModErrorType.INCOMPATIBLE_MODS;
+}
+
+const NLOG_LEVEL_VALUES: ReadonlySet<string> = new Set(Object.values(NLogLevel));
+
+function isNLogLevel(value: unknown): value is NLogLevel {
+	return typeof value === 'string' && NLOG_LEVEL_VALUES.has(value);
+}
+
+const LOG_LEVEL_VALUES: ReadonlySet<string> = new Set(Object.values(LogLevel));
+
+function isLogLevel(value: unknown): value is LogLevel {
+	return typeof value === 'string' && LOG_LEVEL_VALUES.has(value);
+}
+
+function getUnknownEntries(value: unknown): [unknown, unknown][] {
+	if (value instanceof Map) {
+		const mapEntries: ReadonlyMap<unknown, unknown> = value;
+		return Array.from(mapEntries.entries());
+	}
+	return isRecord(value) ? Object.entries(value) : [];
+}
+
+function normalizeIgnoredValidationErrors(value: unknown): AppConfig['ignoredValidationErrors'] {
 	const convertedMap: AppConfig['ignoredValidationErrors'] = new Map();
-	Object.entries(value as Record<string, unknown>).forEach(([key, ignoredErrors]) => {
+	for (const [key, ignoredErrors] of getUnknownEntries(value)) {
 		const errorType = Number(key);
-		if (!Number.isInteger(errorType) || !Object.values(ModErrorType).includes(errorType)) {
-			return;
+		if (!isModErrorType(errorType)) {
+			continue;
 		}
-		if (!ignoredErrors || typeof ignoredErrors !== 'object' || Array.isArray(ignoredErrors)) {
-			return;
+		if (!isRecord(ignoredErrors)) {
+			continue;
 		}
 		const ignoredByUid = Object.fromEntries(
-			Object.entries(ignoredErrors as Record<string, unknown>).flatMap(([uid, ignoredIds]) => {
+			Object.entries(ignoredErrors).flatMap(([uid, ignoredIds]) => {
 				if (!Array.isArray(ignoredIds)) {
 					return [];
 				}
@@ -60,28 +81,24 @@ function normalizeIgnoredValidationErrors(value: unknown): AppConfig['ignoredVal
 			})
 		);
 		if (Object.keys(ignoredByUid).length > 0) {
-			convertedMap.set(errorType as ModErrorType, ignoredByUid);
+			convertedMap.set(errorType, ignoredByUid);
 		}
-	});
+	}
 	return convertedMap;
 }
 
 function normalizeUserOverrides(value: unknown): AppConfig['userOverrides'] {
-	if (value instanceof Map) {
-		return new Map(value) as AppConfig['userOverrides'];
-	}
-	if (!value || typeof value !== 'object') {
-		return new Map();
-	}
-
-	const overrides = Object.entries(value as Record<string, unknown>).flatMap(([uid, override]) => {
-		if (!override || typeof override !== 'object' || Array.isArray(override)) {
+	const overrides = getUnknownEntries(value).flatMap(([uid, override]) => {
+		if (typeof uid !== 'string' || !isRecord(override)) {
 			return [];
 		}
-		const overrideRecord = override as Record<string, unknown>;
 		const normalizedOverride: ModDataOverride = {
-			...(typeof overrideRecord.id === 'string' ? { id: overrideRecord.id } : {}),
-			...(Array.isArray(overrideRecord.tags) ? { tags: overrideRecord.tags.filter((tag): tag is string => typeof tag === 'string') } : {})
+			...(typeof override.id === 'string' ? { id: override.id } : {}),
+			...(Array.isArray(override.tags)
+				? {
+						tags: override.tags.filter((tag): tag is string => typeof tag === 'string')
+					}
+				: {})
 		};
 		return Object.keys(normalizedOverride).length > 0 ? ([[uid, normalizedOverride] as const] as const) : [];
 	});
@@ -89,24 +106,22 @@ function normalizeUserOverrides(value: unknown): AppConfig['userOverrides'] {
 }
 
 function normalizeLogParams(value: unknown): AppConfig['logParams'] {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+	if (!isRecord(value)) {
 		return undefined;
 	}
-	const entries = Object.entries(value as Record<string, unknown>).filter(
-		(entry): entry is [string, NLogLevel] => typeof entry[0] === 'string' && Object.values(NLogLevel).includes(entry[1] as NLogLevel)
-	);
+	const entries = Object.entries(value).filter((entry): entry is [string, NLogLevel] => isNLogLevel(entry[1]));
 	return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function normalizeLogLevel(value: unknown): AppConfig['logLevel'] {
-	return Object.values(LogLevel).includes(value as LogLevel) ? (value as LogLevel) : undefined;
+	return isLogLevel(value) ? value : undefined;
 }
 
 function normalizeViewConfigs(value: unknown): AppConfig['viewConfigs'] {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+	if (!isRecord(value)) {
 		return {};
 	}
-	const viewConfigs = value as Record<string, unknown>;
+	const viewConfigs = value;
 	const mainConfig =
 		viewConfigs.main && typeof viewConfigs.main === 'object' && !Array.isArray(viewConfigs.main)
 			? normalizeMainCollectionConfig(viewConfigs.main)
@@ -123,7 +138,7 @@ function normalizeViewConfigs(value: unknown): AppConfig['viewConfigs'] {
 		...(mainConfig && Object.keys(mainConfig).length > 0 ? { main: mainConfig } : {}),
 		...(blockLookupConfig && Object.keys(blockLookupConfig).length > 0 ? { blockLookup: blockLookupConfig } : {}),
 		...(populationPoolConfig && Object.keys(populationPoolConfig).length > 0 ? { populationPool: populationPoolConfig } : {})
-	} as AppConfig['viewConfigs'];
+	};
 }
 
 export function createDefaultAppConfig(platform: string): AppConfig {

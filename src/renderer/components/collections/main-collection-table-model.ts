@@ -35,7 +35,9 @@ type MainCollectionSortOrder = 'ascend' | 'descend' | null | undefined;
 
 export type MainCollectionSorter =
 	| ((a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number)
-	| { compare?: (a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number }
+	| {
+			compare?: (a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number;
+	  }
 	| undefined;
 
 interface MainCollectionSortableColumn {
@@ -79,8 +81,9 @@ export function getMainCollectionDefaultSortState(columns: MainCollectionSortabl
 		return currentSortState;
 	}
 
+	const nameColumnTitle: string = MainColumnTitles.NAME;
 	const defaultColumn =
-		columns.find((column) => column.title === MainColumnTitles.NAME && getMainCollectionSorterCompare(column.sorter)) ??
+		columns.find((column) => column.title === nameColumnTitle && getMainCollectionSorterCompare(column.sorter)) ??
 		columns.find((column) => getMainCollectionSorterCompare(column.sorter));
 
 	return defaultColumn ? { columnTitle: defaultColumn.title, order: 'ascend' as const } : currentSortState;
@@ -91,6 +94,10 @@ type MainCollectionCompare = NonNullable<ReturnType<typeof getMainCollectionSort
 interface SortOrderCacheEntry {
 	sorted: DisplayModData[];
 	fingerprints: Map<DisplayModData, string>;
+	// Position of each row within `sorted`; a cache hit additionally requires
+	// the incoming rows to appear in this relative order, so reordered inputs
+	// (whose stable-sort tie order would differ) fall through to a full sort.
+	positions: Map<DisplayModData, number>;
 	// Equal-key group id per row within `sorted` (adjacent equal rows share an
 	// id), so descending derivation needs no comparator calls.
 	runIds: Map<DisplayModData, number>;
@@ -105,14 +112,14 @@ const sortOrderCaches = new Map<MainCollectionCompare, SortOrderCacheEntry>();
 const SORTER_FINGERPRINTS = new Map<MainCollectionCompare, (row: DisplayModData) => string>([
 	[compareModDataDisplayName, (row) => getModDataDisplayName(row) ?? ''],
 	[compareModDataDisplayId, (row) => getModDataDisplayId(row) ?? ''],
-	[compareModDataAuthors, (row) => JSON.stringify(row.authors ?? [])]
+	[compareModDataAuthors, (row) => (row.authors ? JSON.stringify(row.authors) : '')]
 ]);
 
 // Descending order of a stable ascending sort: reverse, then restore each
 // equal-key run to its original relative order (a negated comparator keeps
 // equal elements in input order under a stable sort).
 function descendingFromAscending(ascending: DisplayModData[], runIds: Map<DisplayModData, number>): DisplayModData[] {
-	const descending = ascending.slice().reverse();
+	const descending = ascending.toReversed();
 	let runStart = 0;
 	for (let i = 1; i <= descending.length; i += 1) {
 		if (i === descending.length || runIds.get(descending[i - 1]) !== runIds.get(descending[i])) {
@@ -139,6 +146,21 @@ function computeRunIds(sorted: DisplayModData[], compare: MainCollectionCompare)
 	return runIds;
 }
 
+function isCacheHit(cached: SortOrderCacheEntry, rows: DisplayModData[], fingerprintOf: (row: DisplayModData) => string) {
+	let lastPosition = -1;
+	for (const row of rows) {
+		if (cached.fingerprints.get(row) !== fingerprintOf(row)) {
+			return false;
+		}
+		const position = cached.positions.get(row);
+		if (position === undefined || position <= lastPosition) {
+			return false;
+		}
+		lastPosition = position;
+	}
+	return true;
+}
+
 export function sortMainCollectionRows(rows: DisplayModData[], columns: MainCollectionSortableColumn[], sortState: MainSortState) {
 	return measurePerf(
 		'collection.table.sortRows',
@@ -153,22 +175,23 @@ export function sortMainCollectionRows(rows: DisplayModData[], columns: MainColl
 			const fingerprintOf = SORTER_FINGERPRINTS.get(compare);
 			if (fingerprintOf) {
 				const cached = sortOrderCaches.get(compare);
-				if (cached && rows.every((row) => cached.fingerprints.get(row) === fingerprintOf(row))) {
+				if (cached && isCacheHit(cached, rows, fingerprintOf)) {
 					const memberSet = new Set(rows);
 					const ascending = cached.sorted.filter((row) => memberSet.has(row));
 					return direction === 1 ? ascending : descendingFromAscending(ascending, cached.runIds);
 				}
-				const sorted = [...rows].sort((left, right) => compare(left, right, 'ascend'));
+				const sorted = rows.toSorted((left, right) => compare(left, right, 'ascend'));
 				const runIds = computeRunIds(sorted, compare);
 				sortOrderCaches.set(compare, {
 					sorted,
 					fingerprints: new Map(rows.map((row) => [row, fingerprintOf(row)])),
+					positions: new Map(sorted.map((row, index) => [row, index])),
 					runIds
 				});
 				return direction === 1 ? sorted : descendingFromAscending(sorted, runIds);
 			}
 
-			return Array.from(rows).sort((left, right) => direction * compare(left, right, sortState.order));
+			return rows.toSorted((left, right) => direction * compare(left, right, sortState.order));
 		},
 		{
 			rows: rows.length,

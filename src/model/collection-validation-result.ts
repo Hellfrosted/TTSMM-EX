@@ -46,7 +46,7 @@ interface ValidationIssueDefinition {
 	tagOrder: number;
 }
 
-const validationIssueDefinitions = {
+const validationIssueDefinitions: Record<keyof ModErrors, ValidationIssueDefinition> = {
 	invalidId: {
 		severity: 'blocking',
 		summaryKey: 'invalidIds',
@@ -96,9 +96,20 @@ const validationIssueDefinitions = {
 		tag: { text: 'Needs update', tone: 'warning', rank: 6 },
 		tagOrder: 6
 	}
-} satisfies Record<keyof ModErrors, ValidationIssueDefinition>;
+};
 
-const validationIssues = Object.entries(validationIssueDefinitions) as [keyof ModErrors, ValidationIssueDefinition][];
+const validationIssueKeys: ReadonlySet<string> = new Set(Object.keys(validationIssueDefinitions));
+
+function isModErrorKey(key: string): key is keyof ModErrors {
+	return validationIssueKeys.has(key);
+}
+
+const validationIssues: [keyof ModErrors, ValidationIssueDefinition][] = [];
+for (const [key, issue] of Object.entries(validationIssueDefinitions)) {
+	if (isModErrorKey(key)) {
+		validationIssues.push([key, issue]);
+	}
+}
 
 function presentIssues(errors: ModErrors) {
 	return validationIssues.filter(([key]) => {
@@ -128,22 +139,26 @@ function cloneCollectionErrors(errors: CollectionErrors): CollectionErrors {
 	return Object.fromEntries(Object.entries(errors).map(([uid, modErrors]) => [uid, cloneModErrors(modErrors)]));
 }
 
+function compareStringsByCodeUnit(left: string, right: string): number {
+	return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function getValidationConfigKey(config: AppConfig) {
 	const ignoredValidationErrors = [...config.ignoredValidationErrors.entries()]
 		.map(([errorType, ignoredByUid]) => [
 			errorType,
 			Object.entries(ignoredByUid)
-				.sort(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
-				.map(([uid, ignoredIds]) => [uid, Array.from(ignoredIds).sort()])
+				.toSorted(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
+				.map(([uid, ignoredIds]) => [uid, Array.from(ignoredIds).toSorted(compareStringsByCodeUnit)])
 		])
-		.sort(([leftType], [rightType]) => Number(leftType) - Number(rightType));
+		.toSorted(([leftType], [rightType]) => Number(leftType) - Number(rightType));
 	const userOverrides = Array.from(config.userOverrides.entries())
-		.sort(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
+		.toSorted(([leftUid], [rightUid]) => leftUid.localeCompare(rightUid))
 		.map(([uid, override]) => [
 			uid,
 			{
 				id: override.id ?? null,
-				tags: override.tags ? Array.from(override.tags).sort() : []
+				tags: override.tags ? Array.from(override.tags).toSorted(compareStringsByCodeUnit) : []
 			}
 		]);
 
@@ -162,13 +177,19 @@ export function getCollectionValidationKey(collection: ModCollection | undefined
 		return undefined;
 	}
 
-	return `${collection.name}\u0001${Array.from(collection.mods).sort().join('\u0000')}\u0001${getValidationConfigKey(config)}`;
+	return `${collection.name}\u0001${Array.from(collection.mods).toSorted(compareStringsByCodeUnit).join('\u0000')}\u0001${getValidationConfigKey(config)}`;
 }
 
 export function summarizeValidationIssues(errors: CollectionErrors): ValidationIssueSummary {
 	const summary: ValidationIssueSummary = {
 		affectedMods: Object.keys(errors).length,
-		...(Object.fromEntries(validationIssues.map(([, issue]) => [issue.summaryKey, 0])) as Record<IssueSummaryKey, number>)
+		invalidIds: 0,
+		missingDependencies: 0,
+		unknownWorkshopDependencies: 0,
+		incompatibleMods: 0,
+		subscriptionIssues: 0,
+		installIssues: 0,
+		updateIssues: 0
 	};
 
 	Object.values(errors).forEach((modErrors) => {
@@ -198,7 +219,7 @@ export function getValidationIssueList(errors: CollectionErrors | undefined, mod
 					]
 				: [];
 		})
-		.sort((left, right) => left.label.localeCompare(right.label));
+		.toSorted((left, right) => left.label.localeCompare(right.label));
 }
 
 function emptySummary(): ValidationIssueSummary {
@@ -244,8 +265,12 @@ export function getCollectionStatusTags({ lastValidationStatus, record, selected
 					([key]) =>
 						!(key === 'notInstalled' && errors.notSubscribed) && !(key === 'needsUpdate' && (errors.notSubscribed || errors.notInstalled))
 				)
-				.sort(([, left], [, right]) => left.tagOrder - right.tagOrder)
-				.map(([, issue]) => ({ ...issue.tag }))
+				.toSorted(([, left], [, right]) => left.tagOrder - right.tagOrder)
+				.map(([, issue]) => ({
+					text: issue.tag.text,
+					tone: issue.tag.tone,
+					rank: issue.tag.rank
+				}))
 		: [];
 
 	if (stateTags.length > 0) {

@@ -1,23 +1,37 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import api from '../../renderer/Api';
 import { createGameLaunchCommand } from '../../renderer/game-launch-command';
 import { ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels } from '../../shared/ipc-contract';
 
+function apiMethodFor(method: keyof typeof ipcInvokeChannels): 'gameRunning' | Exclude<keyof typeof ipcInvokeChannels, 'isGameRunning'> {
+	return method === 'isGameRunning' ? 'gameRunning' : method;
+}
+
+function isInvokeChannel(name: string): name is keyof typeof ipcInvokeChannels {
+	return Object.hasOwn(ipcInvokeChannels, name);
+}
+
+function isSendChannel(name: string): name is keyof typeof ipcSendChannels {
+	return Object.hasOwn(ipcSendChannels, name);
+}
+
+function isSubscriptionChannel(name: string): name is keyof typeof ipcSubscriptionChannels {
+	return Object.hasOwn(ipcSubscriptionChannels, name);
+}
+
 describe('renderer API helpers', () => {
 	it('projects every invoke contract method onto the renderer API', () => {
-		const apiMethodFor = (method: keyof typeof ipcInvokeChannels) => (method === 'isGameRunning' ? 'gameRunning' : method);
-
-		for (const method of Object.keys(ipcInvokeChannels) as Array<keyof typeof ipcInvokeChannels>) {
-			expect(typeof api[apiMethodFor(method) as keyof typeof api]).toBe('function');
+		for (const method of Object.keys(ipcInvokeChannels).filter(isInvokeChannel)) {
+			expect(typeof api[apiMethodFor(method)]).toBe('function');
 		}
 	});
 
 	it('projects every send and subscription contract method onto the renderer API', () => {
-		for (const method of Object.keys(ipcSendChannels) as Array<keyof typeof ipcSendChannels>) {
-			expect(typeof api[method as keyof typeof api]).toBe('function');
+		for (const method of Object.keys(ipcSendChannels).filter(isSendChannel)) {
+			expect(typeof api[method]).toBe('function');
 		}
-		for (const method of Object.keys(ipcSubscriptionChannels) as Array<keyof typeof ipcSubscriptionChannels>) {
-			expect(typeof api[method as keyof typeof api]).toBe('function');
+		for (const method of Object.keys(ipcSubscriptionChannels).filter(isSubscriptionChannel)) {
+			expect(typeof api[method]).toBe('function');
 		}
 	});
 
@@ -26,7 +40,12 @@ describe('renderer API helpers', () => {
 			createGameLaunchCommand({
 				workshopID: BigInt(2571814511),
 				modList: [
-					{ uid: 'workshop:2571814511', id: 'ModManager', type: 'workshop', workshopID: BigInt(2571814511) },
+					{
+						uid: 'workshop:2571814511',
+						id: 'ModManager',
+						type: 'workshop',
+						workshopID: BigInt(2571814511)
+					},
 					{ uid: 'local:My Mod', id: 'MyMod', type: 'local' }
 				],
 				logParams: {
@@ -55,7 +74,14 @@ describe('renderer API helpers', () => {
 		expect(
 			createGameLaunchCommand({
 				workshopID: BigInt(2571814511),
-				modList: [{ uid: 'workshop:2571814511', id: 'ModManager', type: 'workshop', workshopID: BigInt(2571814511) }],
+				modList: [
+					{
+						uid: 'workshop:2571814511',
+						id: 'ModManager',
+						type: 'workshop',
+						workshopID: BigInt(2571814511)
+					}
+				],
 				pureVanilla: true
 			})
 		).toEqual({

@@ -88,7 +88,9 @@ export function createBlockLookupBundleSourceExtractionAdapter(
 				? yield* dependencies.extractBlockLookupBundleOutcomes(sourcePaths)
 				: dependencies.extractBundleTextAssets
 					? yield* createTextAssetOnlyOutcomes(sourcePaths)
-					: yield* extractBlockLookupBundleOutcomes(sourcePaths, { previewCacheDir: options?.previewCacheDir });
+					: yield* extractBlockLookupBundleOutcomes(sourcePaths, {
+							previewCacheDir: options?.previewCacheDir
+						});
 			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
 			for (const source of sources) {
 				const outcome = blockLookupOutcomesBySourcePath.get(source.sourcePath);

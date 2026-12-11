@@ -1,27 +1,45 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { readBlockLookupIndex, searchBlockLookupIndex } from '../../main/block-lookup';
 import { searchBlockLookupRecords } from '../../main/block-lookup-search-projection';
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupSearchRow } from '../../shared/block-lookup';
 import { createTempDir } from './test-utils';
 
+function createRecord(blockName: string, internalName: string) {
+	return {
+		blockId: '',
+		blockName,
+		fallbackAlias: `${blockName}(Core)`,
+		fallbackSpawnCommand: `SpawnBlock ${blockName}(Core)`,
+		internalName,
+		modTitle: 'Core',
+		preferredAlias: `${blockName}(Core)`,
+		sourceKind: 'json' as const,
+		sourcePath: path.normalize(`/mods/${internalName}.json`),
+		spawnCommand: `SpawnBlock ${blockName}(Core)`,
+		workshopId: 'core'
+	};
+}
+
+function createNamedRecord(blockName: string) {
+	return {
+		blockId: blockName,
+		blockName,
+		fallbackAlias: `${blockName}(Core)`,
+		fallbackSpawnCommand: `SpawnBlock ${blockName}(Core)`,
+		internalName: blockName,
+		modTitle: 'Core',
+		preferredAlias: `${blockName}(Core)`,
+		sourceKind: 'json' as const,
+		sourcePath: path.normalize(`/mods/${blockName}.json`),
+		spawnCommand: `SpawnBlock ${blockName}(Core)`,
+		workshopId: 'core'
+	};
+}
+
 describe('block lookup search adapter', () => {
 	it('ranks exact block names before exact internal names and deprecated matches', () => {
-		const createRecord = (blockName: string, internalName: string) => ({
-			blockId: '',
-			blockName,
-			fallbackAlias: `${blockName}(Core)`,
-			fallbackSpawnCommand: `SpawnBlock ${blockName}(Core)`,
-			internalName,
-			modTitle: 'Core',
-			preferredAlias: `${blockName}(Core)`,
-			sourceKind: 'json' as const,
-			sourcePath: path.normalize(`/mods/${internalName}.json`),
-			spawnCommand: `SpawnBlock ${blockName}(Core)`,
-			workshopId: 'core'
-		});
-
 		const result = searchBlockLookupRecords(
 			{
 				version: BLOCK_LOOKUP_INDEX_VERSION,
@@ -37,23 +55,15 @@ describe('block lookup search adapter', () => {
 	});
 
 	it('keeps limit handling, empty index behavior, and stats behavior stable', () => {
-		const createRecord = (blockName: string) => ({
-			blockId: blockName,
-			blockName,
-			fallbackAlias: `${blockName}(Core)`,
-			fallbackSpawnCommand: `SpawnBlock ${blockName}(Core)`,
-			internalName: blockName,
-			modTitle: 'Core',
-			preferredAlias: `${blockName}(Core)`,
-			sourceKind: 'json' as const,
-			sourcePath: path.normalize(`/mods/${blockName}.json`),
-			spawnCommand: `SpawnBlock ${blockName}(Core)`,
-			workshopId: 'core'
-		});
-
 		expect(
 			searchBlockLookupRecords(
-				{ version: BLOCK_LOOKUP_INDEX_VERSION, builtAt: '', renderedPreviewsEnabled: false, sources: [], records: [] },
+				{
+					version: BLOCK_LOOKUP_INDEX_VERSION,
+					builtAt: '',
+					renderedPreviewsEnabled: false,
+					sources: [],
+					records: []
+				},
 				'',
 				10
 			)
@@ -68,7 +78,7 @@ describe('block lookup search adapter', () => {
 				builtAt: '2026-04-26T00:00:00.000Z',
 				renderedPreviewsEnabled: false,
 				sources: [],
-				records: [createRecord('Alpha'), createRecord('Beta'), createRecord('Gamma')]
+				records: [createNamedRecord('Alpha'), createNamedRecord('Beta'), createNamedRecord('Gamma')]
 			},
 			'',
 			2

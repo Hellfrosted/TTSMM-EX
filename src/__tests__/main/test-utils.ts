@@ -1,10 +1,10 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, vi } from 'vitest';
+import { afterEach, vi } from 'vite-plus/test';
 import { updateCollectionFile } from '../../main/collection-store';
 import Steamworks from '../../main/steamworks';
-import { type SteamUGCDetails, UGCItemVisibility } from '../../main/steamworks/types';
+import { EResult, type SteamUGCDetails, UGCItemVisibility } from '../../main/steamworks/types';
 import { resolveHtmlPath } from '../../main/util';
 import type { AppConfig, ModCollection } from '../../model';
 import type { BlockLookupRecord } from '../../shared/block-lookup';
@@ -42,6 +42,7 @@ export function createTestAppConfig(overrides: Partial<AppConfig> = {}): AppConf
 		activeCollection: 'default',
 		steamMaxConcurrency: 5,
 		currentPath: '/collections/main',
+		treatNuterraSteamBetaAsEquivalent: true,
 		viewConfigs: {},
 		ignoredValidationErrors: new Map(),
 		userOverrides: new Map(),
@@ -88,12 +89,13 @@ export function createTestBlockLookupRecord(overrides: Partial<BlockLookupRecord
 export function createIpcHandlerHarness(registerHandlers: (ipcMain: never) => void) {
 	const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 	const ipcMain = {
-		handle: vi.fn((channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => {
+		handle: vi.fn<(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => void>((channel, handler) => {
 			handlers.set(channel, handler);
 		}),
-		on: vi.fn()
+		on: vi.fn<(channel: string, listener: (event: unknown, ...args: unknown[]) => void) => void>()
 	};
 
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test harness passes a stub ipcMain to registrars typed for Electron IpcMain.
 	registerHandlers(ipcMain as never);
 
 	const invokeWithEvent = <T>(channel: string, event: unknown, ...args: unknown[]) => {
@@ -101,6 +103,7 @@ export function createIpcHandlerHarness(registerHandlers: (ipcMain: never) => vo
 		if (!handler) {
 			throw new Error(`Missing handler for ${channel}`);
 		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic harness: callers name T and await the handler result in tests.
 		return handler(event, ...args) as Promise<T>;
 	};
 
@@ -117,7 +120,7 @@ export function createWorkshopDetails(
 		banned: false,
 		tagsTruncated: false,
 		fileType: 0,
-		result: 1,
+		result: EResult.k_EResultOK,
 		visibility: UGCItemVisibility.Public,
 		score: 1,
 		file: '',

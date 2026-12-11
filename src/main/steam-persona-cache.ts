@@ -13,6 +13,10 @@ interface PersonaLookup {
 	isNew: boolean;
 }
 
+function toRawSteamID(steamID: string | { getRawSteamID: () => string }): string {
+	return typeof steamID === 'string' ? steamID : steamID.getRawSteamID();
+}
+
 function tryGetPersonaName(steamworks: SteamPersonaApi, steamID: string): string | null {
 	try {
 		const personaName = steamworks.getFriendPersonaName(steamID);
@@ -36,7 +40,7 @@ export class SteamPersonaCache extends Context.Service<
 			const pendingLookups = yield* Ref.make(new Map<string, Deferred.Deferred<string | undefined>>());
 			const listeningForPersonaChanges = yield* Ref.make(false);
 			const resolvedNames = yield* Ref.make(new Map<string, string>());
-			const services = yield* Effect.context<never>();
+			const services = yield* Effect.context();
 			const runFork = Effect.runForkWith(services);
 
 			const resolveLookup = (steamID: string, resolvedName: string | undefined, expectedLookup?: Deferred.Deferred<string | undefined>) =>
@@ -63,10 +67,12 @@ export class SteamPersonaCache extends Context.Service<
 				Effect.flatMap((shouldListen) =>
 					shouldListen
 						? Effect.sync(() => {
-								steamworks.on(ValidGreenworksChannels.PERSONA_STATE_CHANGE, (steamID: string) => {
-									const resolvedName = tryGetPersonaName(steamworks, steamID);
+								// greenworks emits a SteamID object here, not a raw string id.
+								steamworks.on(ValidGreenworksChannels.PERSONA_STATE_CHANGE, (steamID: string | { getRawSteamID: () => string }) => {
+									const rawSteamID = toRawSteamID(steamID);
+									const resolvedName = tryGetPersonaName(steamworks, rawSteamID);
 									if (resolvedName) {
-										runFork(recordPersonaName(steamID, resolvedName));
+										runFork(recordPersonaName(rawSteamID, resolvedName));
 									}
 								});
 							})

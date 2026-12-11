@@ -19,7 +19,7 @@ function useBlockLookupTableWidth() {
 	useEffect(() => {
 		const tablePane = tablePaneRef.current;
 		if (!tablePane) {
-			return;
+			return undefined;
 		}
 
 		const syncWidth = (nextWidth: number) => {
@@ -125,7 +125,11 @@ export function useBlockLookupTableSettings(
 		saveBlockLookupColumns,
 		setBlockLookupColumnOrder,
 		setBlockLookupColumnWidth: persistBlockLookupColumnWidth
-	} = useBlockLookupViewConfigCommands({ config: appConfig, openNotification, updateState });
+	} = useBlockLookupViewConfigCommands({
+		config: appConfig,
+		openNotification,
+		updateState
+	});
 	const blockLookupConfig = appConfig.viewConfigs.blockLookup;
 	const columnConfig = useMemo(() => getConfiguredBlockLookupColumns(blockLookupConfig), [blockLookupConfig]);
 	const columnConfigRef = useRef(columnConfig);

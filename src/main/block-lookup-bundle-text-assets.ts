@@ -135,8 +135,16 @@ const runBlockLookupBundleExtractor = Effect.fnUntraced(function* (
 						encoding: 'utf8',
 						env: {
 							...process.env,
-							...(options.previewCacheDir ? { TTSMM_BLOCK_LOOKUP_PREVIEW_CACHE_DIR: options.previewCacheDir } : {}),
-							...(options.previewMatchNamesFile ? { TTSMM_BLOCK_LOOKUP_PREVIEW_MATCH_NAMES_FILE: options.previewMatchNamesFile } : {})
+							...(options.previewCacheDir
+								? {
+										TTSMM_BLOCK_LOOKUP_PREVIEW_CACHE_DIR: options.previewCacheDir
+									}
+								: {}),
+							...(options.previewMatchNamesFile
+								? {
+										TTSMM_BLOCK_LOOKUP_PREVIEW_MATCH_NAMES_FILE: options.previewMatchNamesFile
+									}
+								: {})
 						},
 						maxBuffer: 64 * 1024 * 1024,
 						timeout: 120000,
@@ -148,8 +156,8 @@ const runBlockLookupBundleExtractor = Effect.fnUntraced(function* (
 							return;
 						}
 						resolve({
-							stdout: String(stdout),
-							stderr: String(stderr)
+							stdout,
+							stderr
 						});
 					}
 				);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { createModDependencyProjection, ModType, SessionMods, setupDescriptors } from '../../model';
 
 describe('mod dependency projection', () => {
