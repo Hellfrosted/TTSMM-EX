@@ -20,6 +20,9 @@ export interface ModDependencyGraph {
 	dependentsByDescriptorKey: Map<string, ModDescriptor[]>;
 	descriptorByKey: Map<string, ModDescriptor>;
 	descriptorKeyByUid: Map<string, string>;
+	// Reverse descriptor-key lookup populated by graph builders; absent on
+	// read-only graph views, which fall back to scanning descriptor fields.
+	descriptorKeyByDescriptor?: Map<ModDescriptor, string>;
 	modIdToDescriptor: Map<string, ModDescriptor>;
 	workshopIdToDescriptor: Map<bigint, ModDescriptor>;
 }
@@ -104,10 +107,7 @@ function registerDescriptor(graph: ModDependencyGraph, descriptor: ModDescriptor
 	const descriptorKey = getModDescriptorKey(descriptor);
 	if (descriptorKey) {
 		graph.descriptorByKey.set(descriptorKey, descriptor);
-		const builder = graph as ModDependencyGraphBuilder;
-		if (builder.descriptorKeyByDescriptor) {
-			builder.descriptorKeyByDescriptor.set(descriptor, descriptorKey);
-		}
+		graph.descriptorKeyByDescriptor?.set(descriptor, descriptorKey);
 	}
 }
 

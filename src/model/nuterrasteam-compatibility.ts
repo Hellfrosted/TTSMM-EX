@@ -31,25 +31,28 @@ function isNuterraSteamCompatibilityEnabled(options: NuterraSteamCompatibilityOp
 
 // Dependency names repeat across mods/edges and across setup passes (policies
 // are recreated per pass); the variant-text regex only needs to run once per
-// distinct id per enabled setting.
-const normalizeCaches = {
-	enabled: new Map<string, string>(),
-	disabled: new Map<string, string>()
-};
+// distinct id. Disabled policies return the input unchanged and skip the cache.
+const normalizeCache = new Map<string, string>();
+const NORMALIZE_CACHE_LIMIT = 10_000;
 
 export function createNuterraSteamBetaMatchingPolicy(options: NuterraSteamCompatibilityOptions = {}): NuterraSteamBetaMatchingPolicy {
 	const enabled = isNuterraSteamCompatibilityEnabled(options);
-	const normalizeCache = enabled ? normalizeCaches.enabled : normalizeCaches.disabled;
 
 	function normalizeDependencyId(modID: string | undefined | null): string | undefined {
 		if (!modID) {
 			return undefined;
 		}
+		if (!enabled) {
+			return modID;
+		}
 		const cached = normalizeCache.get(modID);
 		if (cached !== undefined) {
 			return cached;
 		}
-		const result = enabled && isNuterraSteamVariantText(modID) ? NUTERRASTEAM_CANONICAL_MOD_ID : modID;
+		const result = isNuterraSteamVariantText(modID) ? NUTERRASTEAM_CANONICAL_MOD_ID : modID;
+		if (normalizeCache.size >= NORMALIZE_CACHE_LIMIT) {
+			normalizeCache.clear();
+		}
 		normalizeCache.set(modID, result);
 		return result;
 	}
