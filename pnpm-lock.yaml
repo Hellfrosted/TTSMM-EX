@@ -70,6 +70,9 @@ importers:
       '@effect/vitest':
         specifier: 4.1.1
         version: 4.1.1(effect@4.1.1)(vitest@5.1.2)
+      '@el4cteo/fast-anything':
+        specifier: ^1.8.1
+        version: 1.8.1
       '@electron/rebuild':
         specifier: ^4.2.1
         version: 4.2.1
@@ -265,6 +268,38 @@ packages:
     peerDependencies:
       effect: ^4.1.1
       vitest: 5.1.2
+
+  '@el4cteo/fast-anything-darwin-arm64@1.8.1':
+    resolution: {integrity: sha512-0/tcU3E5uX1aNav0FSiGcL9DGh0lSLV2+bEY/pm2F5MSB+47j9n3q9RLO2xq5V+WubVqphN4RadIBRS13PNWPw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@el4cteo/fast-anything-darwin-x64@1.8.1':
+    resolution: {integrity: sha512-KGqfgu+s3qC0tS0BSq8Yk4jPPC3gOyqLpT2bfj71gQJnKZNTyVbKZj83kK2U/LrBVWZWtMTnFBhb1qDskfHkuQ==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@el4cteo/fast-anything-linux-arm64@1.8.1':
+    resolution: {integrity: sha512-4IEvj1gpUR+ZNT2TRtwfqaO1+HxZhOe9idrNVlXxRNROL+aQ+rlQ+TyKGhoJ9D/KQREgcvx6UdOicZaFABBkbw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@el4cteo/fast-anything-linux-x64@1.8.1':
+    resolution: {integrity: sha512-R9QvvGQpjjoVUwZGgwO2yDPt6MeB05LhxnFrEo1Z4skLg8y2hSh9DC2JU+10bcYnDuJ50JzbdnaaEHlZpPpErg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@el4cteo/fast-anything-win32-x64@1.8.1':
+    resolution: {integrity: sha512-6MQSY3IHr8VsucaORnzhLZfiafODMe8zZdrpz0y8+MYmWmNvtKSvLeHWUQqTcGN+Oc9E3njmoxSzV3tKu0pL1A==}
+    cpu: [x64]
+    os: [win32]
+
+  '@el4cteo/fast-anything@1.8.1':
+    resolution: {integrity: sha512-JaRUt7luuoNIUmcsArH+nHsMJLIDDfA5W+VvNWsYc4RHagqjpCLI20y0Z3BXl+ONCRjDOS7g+sMqNyNnQ+d45Q==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   '@electron-internal/extract-zip@1.0.8':
     resolution: {integrity: sha512-8iajeLFbzNwM0m3AsQZSZgYREWglAImyGvvFSWU34FgMW8sHlzdwj9QKvv9dgN7jMP591EFUF/sLOC3Jl9YIjQ==}
@@ -3272,6 +3307,29 @@ snapshots:
     dependencies:
       effect: 4.1.1
       vitest: 5.1.2(@types/node@26.6.6)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2(vitest@5.1.2))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.0))(jsdom@30.1.3(@noble/hashes@2.2.0))
+
+  '@el4cteo/fast-anything-darwin-arm64@1.8.1':
+    optional: true
+
+  '@el4cteo/fast-anything-darwin-x64@1.8.1':
+    optional: true
+
+  '@el4cteo/fast-anything-linux-arm64@1.8.1':
+    optional: true
+
+  '@el4cteo/fast-anything-linux-x64@1.8.1':
+    optional: true
+
+  '@el4cteo/fast-anything-win32-x64@1.8.1':
+    optional: true
+
+  '@el4cteo/fast-anything@1.8.1':
+    optionalDependencies:
+      '@el4cteo/fast-anything-darwin-arm64': 1.8.1
+      '@el4cteo/fast-anything-darwin-x64': 1.8.1
+      '@el4cteo/fast-anything-linux-arm64': 1.8.1
+      '@el4cteo/fast-anything-linux-x64': 1.8.1
+      '@el4cteo/fast-anything-win32-x64': 1.8.1
 
   '@electron-internal/extract-zip@1.0.8': {}
 
