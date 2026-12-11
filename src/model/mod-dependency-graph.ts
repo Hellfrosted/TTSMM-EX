@@ -1,4 +1,4 @@
-import { getSteamDependencyName, getWorkshopDependencySnapshotState } from '../shared/workshop-dependency-snapshot';
+import { getSteamDependencyName } from '../shared/workshop-dependency-snapshot';
 import { getModDataId, getModDescriptorKey, type ModData, type ModDataOverride, type ModDescriptor, ModType } from './Mod';
 import { createModDependencyTargetSatisfactionPolicy, type ModDependencyTargetSatisfactionPolicy } from './mod-dependency-target';
 import {
@@ -20,6 +20,9 @@ export interface ModDependencyGraph {
 	dependentsByDescriptorKey: Map<string, ModDescriptor[]>;
 	descriptorByKey: Map<string, ModDescriptor>;
 	descriptorKeyByUid: Map<string, string>;
+	// Reverse descriptor-key lookup populated by graph builders; absent on
+	// read-only graph views, which fall back to scanning descriptor fields.
+	descriptorKeyByDescriptor?: Map<ModDescriptor, string>;
 	modIdToDescriptor: Map<string, ModDescriptor>;
 	workshopIdToDescriptor: Map<bigint, ModDescriptor>;
 }
@@ -27,6 +30,7 @@ export interface ModDependencyGraph {
 interface ModDependencyGraphBuilder extends ModDependencyGraph {
 	dependencyKeySetsByDescriptorKey: Map<string, Set<string>>;
 	dependentKeySetsByDescriptorKey: Map<string, Set<string>>;
+	descriptorKeyByDescriptor: Map<ModDescriptor, string>;
 }
 
 export function createEmptyModDependencyGraph(): ModDependencyGraph {
@@ -44,7 +48,8 @@ function createModDependencyGraphBuilder(): ModDependencyGraphBuilder {
 	return {
 		...createEmptyModDependencyGraph(),
 		dependencyKeySetsByDescriptorKey: new Map(),
-		dependentKeySetsByDescriptorKey: new Map()
+		dependentKeySetsByDescriptorKey: new Map(),
+		descriptorKeyByDescriptor: new Map()
 	};
 }
 
@@ -102,6 +107,7 @@ function registerDescriptor(graph: ModDependencyGraph, descriptor: ModDescriptor
 	const descriptorKey = getModDescriptorKey(descriptor);
 	if (descriptorKey) {
 		graph.descriptorByKey.set(descriptorKey, descriptor);
+		graph.descriptorKeyByDescriptor?.set(descriptor, descriptorKey);
 	}
 }
 
@@ -230,7 +236,7 @@ function applyLocalDescriptors(session: DependencyGraphSession, policy: NuterraS
 }
 
 function addDependencyEdge(graph: ModDependencyGraphBuilder, dependentKey: string, dependency: ModDescriptor) {
-	const dependencyKey = getRegisteredDescriptorKey(graph, dependency);
+	const dependencyKey = graph.descriptorKeyByDescriptor.get(dependency) ?? getRegisteredDescriptorKey(graph, dependency);
 	if (!dependencyKey) {
 		return;
 	}
@@ -258,29 +264,33 @@ function applyDependencyEdges(
 ) {
 	foundMods.forEach((mod: ModData) => {
 		const myDescriptor = getModDependencyDescriptor(graph, mod);
-		const myDescriptorKey = myDescriptor ? getRegisteredDescriptorKey(graph, myDescriptor) : undefined;
+		const myDescriptorKey = myDescriptor
+			? (graph.descriptorKeyByDescriptor.get(myDescriptor) ?? getRegisteredDescriptorKey(graph, myDescriptor))
+			: undefined;
 		if (myDescriptorKey) {
-			const workshopDependencySnapshotState = getWorkshopDependencySnapshotState(mod);
-			const steamDependencies = workshopDependencySnapshotState.hasKnownSnapshot ? (mod.steamDependencies ?? []) : [];
+			// hasKnownSnapshot is true exactly when steamDependencies is present.
+			const steamDependencies = mod.steamDependencies ?? [];
 			steamDependencies.forEach((workshopID) => {
-				const dependencyName = getSteamDependencyName(mod.steamDependencyNames, workshopID);
-				const equivalentDependencyId = targetPolicy.getEquivalentDependencyIdForTarget({
-					workshopID,
-					name: dependencyName
-				});
-				const equivalentDescriptorId = targetPolicy.getEquivalentDescriptorIdForTarget({
-					workshopID,
-					name: dependencyName
-				});
-				const descriptor =
-					graph.workshopIdToDescriptor.get(workshopID) ||
-					findExistingDescriptorForModId(equivalentDependencyId, graph, policy) ||
-					(equivalentDescriptorId ? ensureDescriptorForModId(equivalentDescriptorId, graph, policy) : undefined) ||
-					ensureDescriptorForWorkshopId(workshopID, graph);
-				graph.workshopIdToDescriptor.set(workshopID, descriptor);
-				registerDescriptor(graph, descriptor);
-				if (dependencyName && !descriptor.name) {
-					descriptor.name = dependencyName;
+				let descriptor = graph.workshopIdToDescriptor.get(workshopID);
+				if (!descriptor) {
+					const dependencyName = getSteamDependencyName(mod.steamDependencyNames, workshopID);
+					const target = { workshopID, name: dependencyName };
+					const equivalentDependencyId = targetPolicy.getEquivalentDependencyIdForTarget(target);
+					const equivalentDescriptorId = targetPolicy.getEquivalentDescriptorIdForTarget(target);
+					descriptor =
+						findExistingDescriptorForModId(equivalentDependencyId, graph, policy) ||
+						(equivalentDescriptorId ? ensureDescriptorForModId(equivalentDescriptorId, graph, policy) : undefined) ||
+						ensureDescriptorForWorkshopId(workshopID, graph);
+					graph.workshopIdToDescriptor.set(workshopID, descriptor);
+					registerDescriptor(graph, descriptor);
+					if (dependencyName && !descriptor.name) {
+						descriptor.name = dependencyName;
+					}
+				} else if (!descriptor.name) {
+					const dependencyName = getSteamDependencyName(mod.steamDependencyNames, workshopID);
+					if (dependencyName) {
+						descriptor.name = dependencyName;
+					}
 				}
 				addDependencyEdge(graph, myDescriptorKey, descriptor);
 			});
