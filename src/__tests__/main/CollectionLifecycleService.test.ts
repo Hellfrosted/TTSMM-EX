@@ -75,7 +75,7 @@ describe('collection lifecycle service', () => {
 			return;
 		}
 		expect(result.activeCollection).toEqual({ name: 'fresh', mods: ['local:new'] });
-		expect(result.collectionNames.sort()).toEqual(['default', 'fresh']);
+		expect(result.collectionNames.toSorted()).toEqual(['default', 'fresh']);
 		expect(result.config.activeCollection).toBe('fresh');
 		expect(readCollectionFile(tempDir, 'default')).toEqual({
 			name: 'default',
@@ -115,9 +115,8 @@ describe('collection lifecycle service', () => {
 
 		expect(result.ok).toBe(true);
 		expect(readCollectionFile(tempDir, 'copy')).toEqual({ name: 'copy', mods: ['local:dirty'] });
-		if (result.ok) {
-			expect(result.config.activeCollection).toBe('copy');
-		}
+		if (!result.ok) return;
+		expect(result.config.activeCollection).toBe('copy');
 	});
 
 	it('renames the active collection and rejects duplicate targets', () => {

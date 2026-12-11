@@ -1,3 +1,4 @@
+import type { EResult } from './steam_api';
 import { SteamworksAPIProps } from './Steamworks';
 
 export enum UGCMatchingType {
@@ -52,7 +53,7 @@ export interface SteamUGCDetails {
 	tagsTruncated: boolean;
 	fileType: number;
 	/** Result: 1 is Success, everything else is fail */
-	result: number;
+	result: EResult;
 	/** Visibility: 0 = Public, 1 = FriendsOnly, 2 = Private */
 	visibility: UGCItemVisibility;
 	score: number;

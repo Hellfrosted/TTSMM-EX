@@ -103,7 +103,8 @@ describe('game handlers', () => {
 	});
 
 	it('returns false when process spawn throws during launch', async () => {
-		const spawn = vi.fn(() => {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- throwing spawn stub; only its synchronous throw is exercised.
+		const spawn = vi.fn<() => never>(() => {
 			throw new Error('spawn failed');
 		}) as unknown as typeof child_process.spawn;
 
@@ -114,13 +115,15 @@ describe('game handlers', () => {
 
 	it('returns false when process launch fails asynchronously', async () => {
 		const onceHandlers = new Map<string, (...args: unknown[]) => void>();
-		const spawn = vi.fn(() => ({
-			once: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
+		const child = {
+			once: vi.fn<(event: string, handler: (...args: unknown[]) => void) => void>((event, handler) => {
 				onceHandlers.set(event, handler);
 			}),
-			removeAllListeners: vi.fn(),
-			unref: vi.fn()
-		})) as unknown as typeof child_process.spawn;
+			removeAllListeners: vi.fn<(event?: string) => void>(),
+			unref: vi.fn<() => void>()
+		};
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ChildProcess exposes only once/removeAllListeners/unref, the surface launchGameProcess exercises.
+		const spawn = vi.fn<() => typeof child>(() => child) as unknown as typeof child_process.spawn;
 
 		const launchPromise = Effect.runPromise(launchGameProcess('game.exe', BigInt(1), false, ['+foo'], spawn, undefined, 'win32'));
 		onceHandlers.get('error')?.(new Error('spawn async failed'));
@@ -131,13 +134,14 @@ describe('game handlers', () => {
 	it('launches macOS app bundles through open after expanding the home directory', async () => {
 		const onceHandlers = new Map<string, (...args: unknown[]) => void>();
 		const child = {
-			once: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
+			once: vi.fn<(event: string, handler: (...args: unknown[]) => void) => void>((event, handler) => {
 				onceHandlers.set(event, handler);
 			}),
-			removeAllListeners: vi.fn(),
-			unref: vi.fn()
+			removeAllListeners: vi.fn<(event?: string) => void>(),
+			unref: vi.fn<() => void>()
 		};
-		const spawn = vi.fn(() => child) as unknown as typeof child_process.spawn;
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ChildProcess exposes only once/removeAllListeners/unref, the surface launchGameProcess exercises.
+		const spawn = vi.fn<() => typeof child>(() => child) as unknown as typeof child_process.spawn;
 		const launchPromise = Effect.runPromise(
 			launchGameProcess('~/TerraTechOSX64.app', BigInt(1), false, ['+foo'], spawn, undefined, 'darwin', undefined, '/Users/tester')
 		);
@@ -153,9 +157,10 @@ describe('game handlers', () => {
 	});
 
 	it('launches through the Steam protocol on linux without quitting when closeOnLaunch is disabled', async () => {
-		const spawn = vi.fn() as unknown as typeof child_process.spawn;
-		const openExternal = vi.fn(async () => undefined);
-		const quit = vi.fn();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- spawn stub is never invoked on these platform paths; only the absence of calls is asserted.
+		const spawn = vi.fn<(...args: never[]) => ReturnType<typeof child_process.spawn>>() as unknown as typeof child_process.spawn;
+		const openExternal = vi.fn<(url: string) => Promise<void>>(async () => undefined);
+		const quit = vi.fn<() => void>();
 
 		await expect(
 			Effect.runPromise(launchGameProcess('game.exe', BigInt(42), false, ['-batchmode'], spawn, openExternal, 'linux', quit))
@@ -167,8 +172,9 @@ describe('game handlers', () => {
 	});
 
 	it('encodes linux Steam protocol arguments that contain spaces', async () => {
-		const spawn = vi.fn() as unknown as typeof child_process.spawn;
-		const openExternal = vi.fn(async () => undefined);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- spawn stub is never invoked on these platform paths; only the absence of calls is asserted.
+		const spawn = vi.fn<(...args: never[]) => ReturnType<typeof child_process.spawn>>() as unknown as typeof child_process.spawn;
+		const openExternal = vi.fn<(url: string) => Promise<void>>(async () => undefined);
 
 		await expect(
 			Effect.runPromise(launchGameProcess('game.exe', BigInt(42), false, ['--flag', 'value with space'], spawn, openExternal, 'linux'))
@@ -179,8 +185,9 @@ describe('game handlers', () => {
 	});
 
 	it('encodes linux Steam protocol arguments that contain reserved URL characters', async () => {
-		const spawn = vi.fn() as unknown as typeof child_process.spawn;
-		const openExternal = vi.fn(async () => undefined);
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- spawn stub is never invoked on these platform paths; only the absence of calls is asserted.
+		const spawn = vi.fn<(...args: never[]) => ReturnType<typeof child_process.spawn>>() as unknown as typeof child_process.spawn;
+		const openExternal = vi.fn<(url: string) => Promise<void>>(async () => undefined);
 
 		await expect(
 			Effect.runPromise(
@@ -203,9 +210,10 @@ describe('game handlers', () => {
 	});
 
 	it('launches through the Steam protocol on linux and quits when closeOnLaunch is enabled', async () => {
-		const spawn = vi.fn() as unknown as typeof child_process.spawn;
-		const openExternal = vi.fn(async () => undefined);
-		const quit = vi.fn();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- spawn stub is never invoked on these platform paths; only the absence of calls is asserted.
+		const spawn = vi.fn<(...args: never[]) => ReturnType<typeof child_process.spawn>>() as unknown as typeof child_process.spawn;
+		const openExternal = vi.fn<(url: string) => Promise<void>>(async () => undefined);
+		const quit = vi.fn<() => void>();
 
 		await expect(
 			Effect.runPromise(launchGameProcess('game.exe', BigInt(42), true, ['-batchmode'], spawn, openExternal, 'linux', quit))
@@ -217,24 +225,15 @@ describe('game handlers', () => {
 	});
 
 	it('returns false when the linux Steam protocol handoff fails', async () => {
-		const openExternal = vi.fn(async () => {
+		const openExternal = vi.fn<(url: string) => Promise<void>>(async () => {
 			throw new Error('steam handoff failed');
 		});
-		const quit = vi.fn();
+		const quit = vi.fn<() => void>();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- spawn stub is never invoked on these platform paths; only the absence of calls is asserted.
+		const spawn = vi.fn<(...args: never[]) => ReturnType<typeof child_process.spawn>>() as unknown as typeof child_process.spawn;
 
 		await expect(
-			Effect.runPromise(
-				launchGameProcess(
-					'game.exe',
-					BigInt(42),
-					false,
-					['-batchmode'],
-					vi.fn() as unknown as typeof child_process.spawn,
-					openExternal,
-					'linux',
-					quit
-				)
-			)
+			Effect.runPromise(launchGameProcess('game.exe', BigInt(42), false, ['-batchmode'], spawn, openExternal, 'linux', quit))
 		).resolves.toBe(false);
 
 		expect(quit).not.toHaveBeenCalled();

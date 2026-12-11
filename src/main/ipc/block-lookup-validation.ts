@@ -27,7 +27,9 @@ const blockLookupSettingsSchema = Schema.Struct({
 const blockLookupBuildRequestSchema = Schema.Struct({
 	workshopRoot: Schema.optional(Schema.String),
 	gameExec: Schema.optional(Schema.String),
-	modSources: Schema.optional(Schema.Array(blockLookupModSourceSchema).check(Schema.isMaxLength(MAX_BLOCK_LOOKUP_MOD_SOURCES))),
+	modSources: Schema.optional(
+		Schema.mutable(Schema.Array(blockLookupModSourceSchema).check(Schema.isMaxLength(MAX_BLOCK_LOOKUP_MOD_SOURCES)))
+	),
 	forceRebuild: Schema.optional(Schema.Boolean),
 	renderedPreviewsEnabled: Schema.optional(Schema.Boolean)
 });
@@ -48,7 +50,7 @@ export function parseBlockLookupSettingsPayload(channel: ValidChannel, payload: 
 export function parseBlockLookupBuildRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupBuildRequest {
 	return parseEffectIpcPayload(channel, blockLookupBuildRequestSchema, payload, {
 		onExcessProperty: 'ignore'
-	}) as BlockLookupBuildRequest;
+	});
 }
 
 export function parseBlockLookupSearchRequestPayload(channel: ValidChannel, payload: unknown): BlockLookupSearchRequest {

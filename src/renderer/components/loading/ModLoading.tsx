@@ -1,4 +1,3 @@
-import type { AppConfig } from 'model/AppConfig';
 import type { SessionMods } from 'model/SessionMods';
 import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef } from 'react';
 import api from 'renderer/Api';
@@ -58,11 +57,12 @@ function reduceModLoadingState(state: ModLoadingState, action: ModLoadingAction)
 				retryCount: state.retryCount + 1
 			};
 	}
+	return state;
 }
 
 export default function ModLoadingComponent({ appState, modLoadCompleteCallback }: ModLoadingProps) {
 	const { allCollections, config: rawConfig, forceReloadMods, loadingMods, updateState: updateAppState } = appState;
-	const config = rawConfig as AppConfig;
+	const config = rawConfig;
 	const [state, dispatchLoading] = useReducer(reduceModLoadingState, {
 		loadError: undefined,
 		progress: 0,
@@ -95,12 +95,12 @@ export default function ModLoadingComponent({ appState, modLoadCompleteCallback 
 
 	useEffect(() => {
 		if (!loadingMods) {
-			return;
+			return undefined;
 		}
 
 		const scanRequest = metadataScanRequestRef.current;
 		if (scanRequest.metadataScanKey !== metadataScanKey) {
-			return;
+			return undefined;
 		}
 
 		const requestId = loadRequestIdRef.current + 1;

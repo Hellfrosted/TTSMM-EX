@@ -22,7 +22,7 @@ describe('mod UID properties', () => {
 	it('rejects UIDs with a missing or duplicated separator', () => {
 		fc.assert(
 			fc.property(fc.stringMatching(/^[A-Za-z0-9_-]{1,16}$/), (text) => {
-				expect(parseModUid(`${text}`)).toBeNull();
+				expect(parseModUid(text)).toBeNull();
 				expect(parseModUid(`${text}::id`)).toBeNull();
 			})
 		);

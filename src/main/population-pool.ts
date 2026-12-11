@@ -31,6 +31,10 @@ function isDirectory(targetPath: string) {
 	}
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
 function isReadableTacCompatibleRawTech(filePath: string) {
 	if (path.extname(filePath).toLowerCase() !== RAWTECH_EXTENSION) {
 		return false;
@@ -98,7 +102,7 @@ export function discoverPopulationPoolPathStatuses(request: PopulationPoolScanRe
 	];
 }
 
-function getSourceLabel(source: PopulationPoolRow['source']) {
+function getSourceLabel(source: PopulationPoolRow['source']): string {
 	switch (source) {
 		case 'active':
 			return 'Active Population Entry';
@@ -110,6 +114,8 @@ function getSourceLabel(source: PopulationPoolRow['source']) {
 			return 'Workshop Tech Candidate';
 		case 'workshop-request':
 			return 'Workshop Population Request';
+		default:
+			return source;
 	}
 }
 
@@ -213,24 +219,23 @@ export function readWorkshopPopulationRequests(userDataPath: string): WorkshopPo
 			throw new Error('Invalid Workshop population requests');
 		}
 		return raw.flatMap((request) => {
-			if (!request || typeof request !== 'object') {
+			if (!isRecord(request)) {
 				throw new Error('Invalid Workshop population request');
 			}
-			const record = request as Record<string, unknown>;
-			if (typeof record.workshopId !== 'string' || typeof record.title !== 'string' || typeof record.requestedAt !== 'string') {
+			if (typeof request.workshopId !== 'string' || typeof request.title !== 'string' || typeof request.requestedAt !== 'string') {
 				throw new Error('Invalid Workshop population request');
 			}
 			return [
 				{
-					workshopId: record.workshopId,
-					title: record.title,
-					requestedAt: record.requestedAt,
-					tags: Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === 'string') : undefined
+					workshopId: request.workshopId,
+					title: request.title,
+					requestedAt: request.requestedAt,
+					tags: Array.isArray(request.tags) ? request.tags.filter((tag): tag is string => typeof tag === 'string') : undefined
 				}
 			];
 		});
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+		if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
 		throw error;
 	}
 }
@@ -328,6 +333,7 @@ async function scanWorkshopTechRows(warnings: string[]): Promise<PopulationPoolR
 		do {
 			const remaining = deadline - Date.now();
 			if (remaining <= 0) throw new Error('Workshop discovery timed out');
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Steam Workshop pages must be fetched sequentially; the Steamworks layer allows a single pending query.
 			const result = await getSubscribedTechPage(page, remaining);
 			total = result.totalItems;
 			details.push(...result.items);

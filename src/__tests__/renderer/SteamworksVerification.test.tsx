@@ -41,7 +41,7 @@ function AppStateSeeder({ currentPath, initializedConfigs }: { currentPath: stri
 				currentPath
 			}
 		});
-	}, [config, config.currentPath, currentInitializedConfigs, currentPath, initializedConfigs, updateState]);
+	}, [config, currentInitializedConfigs, currentPath, initializedConfigs, updateState]);
 
 	return null;
 }
@@ -58,6 +58,11 @@ function SteamworksHarness({ currentPath, initializedConfigs }: { currentPath: s
 			<SteamworksVerification />
 		</>
 	);
+}
+
+function LocationProbe() {
+	const location = useLocation();
+	return <div data-testid="location">{location.pathname}</div>;
 }
 
 function SteamworksAppHarness({ currentPath, initializedConfigs }: { currentPath: string; initializedConfigs: boolean }) {
@@ -114,7 +119,9 @@ describe('SteamworksVerification', () => {
 			expect(screen.getAllByText('Steam is not available right now.').length).toBeGreaterThan(0);
 			expect(screen.getAllByText('Start Steam, sign in, then retry the Steamworks check.').length).toBeGreaterThan(0);
 		});
-		const retryButton = screen.getByRole('button', { name: 'Try Steamworks Again' });
+		const retryButton = screen.getByRole('button', {
+			name: 'Try Steamworks Again'
+		});
 		retryButton.click();
 
 		await waitFor(() => {
@@ -191,11 +198,6 @@ describe('SteamworksVerification', () => {
 				resolveVerification = resolve;
 			});
 		});
-
-		function LocationProbe() {
-			const location = useLocation();
-			return <div data-testid="location">{location.pathname}</div>;
-		}
 
 		const view = render(
 			<MemoryRouter initialEntries={['/loading/steamworks']}>

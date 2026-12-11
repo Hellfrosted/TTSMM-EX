@@ -1,6 +1,6 @@
 import { useAtomRef } from '@effect/atom-react';
 import { CollectionManagerModalType, type ModData, type NotificationProps } from 'model';
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import api from 'renderer/Api';
 import { type ActiveCollectionDraftDriver, createActiveCollectionDraftDriver } from 'renderer/active-collection-draft-driver';
 import { getCollectionModDataList } from 'renderer/collection-mod-list';
@@ -43,13 +43,17 @@ function useInventoryUpdates(input: {
 	const { appStore, driver, contextRef, modsRef, mods, loadingMods } = input;
 	const previousMods = useRef(mods);
 	useEffect(() => {
-		if (!appStore) return;
+		if (!appStore) return undefined;
 		let previous = appStore.value;
 		return appStore.subscribe(() => {
 			const next = appStore.value;
 			const before = previous;
 			previous = next;
-			contextRef.current = { ...contextRef.current, config: next.config, mods: next.mods };
+			contextRef.current = {
+				...contextRef.current,
+				config: next.config,
+				mods: next.mods
+			};
 			modsRef.current = next.mods;
 			if (before.config !== next.config || before.activeCollection !== next.activeCollection) {
 				driver.dispatch({
@@ -61,7 +65,10 @@ function useInventoryUpdates(input: {
 			if (before.mods !== next.mods) {
 				previousMods.current = next.mods;
 				driver.dispatch({ type: 'inventory-changed' });
-				driver.dispatch({ type: 'mod-metadata-updated', loadingMods: next.loadingMods });
+				driver.dispatch({
+					type: 'mod-metadata-updated',
+					loadingMods: next.loadingMods
+				});
 			}
 		});
 	}, [appStore, driver, contextRef, modsRef]);
@@ -81,13 +88,16 @@ function useValidationExecutor(
 	openNotification: UseCollectionWorkspaceSessionOptions['openNotification']
 ) {
 	const contextRef = useRef({ config, mods, openNotification });
-	contextRef.current = { config, mods, openNotification };
-	const executorRef = useRef<ReturnType<typeof createCollectionValidationExecutor> | undefined>(undefined);
-	executorRef.current ??= createCollectionValidationExecutor({
-		getContext: () => contextRef.current,
-		openNotification: (props, type) => contextRef.current.openNotification(props, type)
+	useLayoutEffect(() => {
+		contextRef.current = { config, mods, openNotification };
 	});
-	const executor = executorRef.current;
+	// oxlint-disable-next-line react/refs -- lazy singleton creation in a useState initializer; the ref values are only read later inside executor callbacks.
+	const [executor] = useState(() =>
+		createCollectionValidationExecutor({
+			getContext: () => contextRef.current,
+			openNotification: (props, type) => contextRef.current.openNotification(props, type)
+		})
+	);
 	return { contextRef, executor };
 }
 
@@ -110,40 +120,38 @@ export function useCollectionWorkspaceSession({
 	const setModalTypeRef = useRef(setModalType);
 	const updateStateRef = useRef(updateState);
 
-	const driverRef = useRef<ActiveCollectionDraftDriver | undefined>(undefined);
-	driverRef.current ??= createActiveCollectionDraftDriver({
-		initial: { config, draft: activeCollection },
-		initialFacts: {
-			gameRunning,
-			launchingGame: !!launchingGame,
-			loadingMods: !!loadingMods,
-			savingDraft: false
-		},
-		adapters: {
-			cancelValidation: () => executor.cancel(),
-			clearCollectionErrors: () => {},
-			clearLaunchState: () => {
-				updateStateRef.current({ launchingGame: false });
-				onLaunchStateClearedRef.current?.();
+	// oxlint-disable-next-line react/refs -- lazy singleton creation in a useState initializer; adapter callbacks read refs only when invoked after mount.
+	const [driver] = useState(() =>
+		createActiveCollectionDraftDriver({
+			initial: { config, draft: activeCollection },
+			initialFacts: {
+				gameRunning,
+				launchingGame: !!launchingGame,
+				loadingMods: !!loadingMods,
+				savingDraft: false
 			},
-			launchDraft: (draft) => launchModsRef.current(getCollectionModDataList(modsRef.current, draft)),
-			openModal: (modalType) => setModalTypeRef.current(modalType),
-			persistDraft: (draft, launchSaveId) => collectionsRef.current?.persistCollection(draft, launchSaveId),
-			recalculateModData: () => collectionsRef.current?.recalculateModData(),
-			setLaunchingGame: (nextLaunchingGame) => updateStateRef.current({ launchingGame: nextLaunchingGame }),
-			validateDraft: (draft, launchIfValid, options) => executor.validate(draft, launchIfValid, options)
-		}
-	});
-	const driver = driverRef.current;
+			adapters: {
+				cancelValidation: () => executor.cancel(),
+				clearCollectionErrors: () => {},
+				clearLaunchState: () => {
+					updateStateRef.current({ launchingGame: false });
+					onLaunchStateClearedRef.current?.();
+				},
+				launchDraft: (draft) => launchModsRef.current(getCollectionModDataList(modsRef.current, draft)),
+				openModal: (modalType) => setModalTypeRef.current(modalType),
+				persistDraft: (draft, launchSaveId) => collectionsRef.current?.persistCollection(draft, launchSaveId),
+				recalculateModData: () => collectionsRef.current?.recalculateModData(),
+				setLaunchingGame: (nextLaunchingGame) => updateStateRef.current({ launchingGame: nextLaunchingGame }),
+				validateDraft: (draft, launchIfValid, options) => executor.validate(draft, launchIfValid, options)
+			}
+		})
+	);
 	useAtomRef(driver.workflowRef);
 	const collectionWorkspaceSession = driver.getSnapshot();
 
 	useEffect(() => {
 		return () => {
 			driver.dispose();
-			if (driverRef.current === driver) {
-				driverRef.current = undefined;
-			}
 		};
 	}, [driver]);
 
@@ -156,7 +164,10 @@ export function useCollectionWorkspaceSession({
 
 	const onCollectionContentSaveCompleted = useCallback(
 		(completion: CollectionContentSaveCompletion) => {
-			driver.dispatch({ type: 'collection-content-save-completed', completion });
+			driver.dispatch({
+				type: 'collection-content-save-completed',
+				completion
+			});
 		},
 		[driver]
 	);
@@ -196,7 +207,7 @@ export function useCollectionWorkspaceSession({
 		setModalTypeRef.current = setModalType;
 		updateStateRef.current = updateState;
 		collectionsRef.current = collections;
-	}, [collections, launchMods, mods, onLaunchStateCleared, setModalType, updateState]);
+	});
 
 	const validation = {
 		validatingMods: collectionWorkspaceSession.validatingDraft,
@@ -218,10 +229,21 @@ export function useCollectionWorkspaceSession({
 	}, [collections.savingCollection, driver, gameRunning, loadingMods]);
 
 	useEffect(() => {
-		driver.dispatch({ type: 'active-draft-changed', config, currentDraft: activeCollection });
+		driver.dispatch({
+			type: 'active-draft-changed',
+			config,
+			currentDraft: activeCollection
+		});
 	}, [activeCollection, config, driver]);
 
-	useInventoryUpdates({ appStore, driver, contextRef, modsRef, mods, loadingMods });
+	useInventoryUpdates({
+		appStore,
+		driver,
+		contextRef,
+		modsRef,
+		mods,
+		loadingMods
+	});
 
 	useEffect(() => {
 		driver.dispatch({ type: 'loaded-mods-changed', loadingMods });

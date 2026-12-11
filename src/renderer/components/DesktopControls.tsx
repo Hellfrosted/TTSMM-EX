@@ -26,6 +26,20 @@ import {
 	joinClassNames
 } from './desktop-control-classes';
 
+function getElementInert(element: Element): boolean | undefined {
+	if (!('inert' in element)) {
+		return undefined;
+	}
+	const inertValue: unknown = Reflect.get(element, 'inert');
+	return typeof inertValue === 'boolean' ? inertValue : undefined;
+}
+
+function setElementInert(element: Element, inertValue: boolean) {
+	if ('inert' in element) {
+		Reflect.set(element, 'inert', inertValue);
+	}
+}
+
 interface DesktopButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 	danger?: boolean;
 	icon?: ReactNode;
@@ -220,7 +234,7 @@ export function DesktopDialog({
 							states.push({
 								element,
 								ariaHidden: element.getAttribute('aria-hidden'),
-								inert: 'inert' in element ? (element as HTMLElement & { inert: boolean }).inert : undefined
+								inert: getElementInert(element)
 							});
 						}
 						return states;
@@ -229,7 +243,7 @@ export function DesktopDialog({
 		for (const state of siblingStates) {
 			state.element.setAttribute('aria-hidden', 'true');
 			if (state.inert !== undefined) {
-				(state.element as HTMLElement & { inert: boolean }).inert = true;
+				setElementInert(state.element, true);
 			}
 		}
 
@@ -277,7 +291,7 @@ export function DesktopDialog({
 					state.element.setAttribute('aria-hidden', state.ariaHidden);
 				}
 				if (state.inert !== undefined) {
-					(state.element as HTMLElement & { inert: boolean }).inert = state.inert;
+					setElementInert(state.element, state.inert);
 				}
 			}
 			if (previousActiveElement?.isConnected) {

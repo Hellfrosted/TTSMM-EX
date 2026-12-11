@@ -9,6 +9,7 @@ import type { ElectronApi } from './src/shared/electron-api';
 import type { SteamworksStatus } from './src/shared/ipc';
 
 const electronLogMock = vi.hoisted(() => {
+	// oxlint-disable-next-line unicorn/consistent-function-scoping -- quiet must live inside vi.hoisted: the hoisted factory runs before module-scope consts are initialized.
 	const quiet = (..._args: unknown[]) => undefined;
 	return {
 		transports: {
@@ -80,61 +81,61 @@ function createElectronMock() {
 			verbose: noop
 		},
 		updateLogLevel: noop,
-		getUserDataPath: vi.fn(async () => ''),
-		readConfig: vi.fn(async () => null),
-		updateConfig: vi.fn(async (config) => config),
-		readCollection: vi.fn(async () => null),
-		readCollectionsList: vi.fn(async () => []),
-		updateCollection: vi.fn(async (request) => ({
+		getUserDataPath: vi.fn<ElectronApi['getUserDataPath']>(async () => ''),
+		readConfig: vi.fn<ElectronApi['readConfig']>(async () => null),
+		updateConfig: vi.fn<ElectronApi['updateConfig']>(async (config) => config),
+		readCollection: vi.fn<ElectronApi['readCollection']>(async () => null),
+		readCollectionsList: vi.fn<ElectronApi['readCollectionsList']>(async () => []),
+		updateCollection: vi.fn<ElectronApi['updateCollection']>(async (request) => ({
 			ok: true as const,
 			collection: { name: request.collectionName, mods: [...request.mods] }
 		})),
-		createCollectionLifecycle: vi.fn(async (request) =>
+		createCollectionLifecycle: vi.fn<ElectronApi['createCollectionLifecycle']>(async (request) =>
 			lifecycleSuccess(request.config, {
 				name: request.name,
 				mods: request.mods ?? []
 			})
 		),
-		duplicateCollectionLifecycle: vi.fn(async (request) =>
+		duplicateCollectionLifecycle: vi.fn<ElectronApi['duplicateCollectionLifecycle']>(async (request) =>
 			lifecycleSuccess(request.config, {
 				name: request.name,
 				mods: request.dirtyCollection?.mods ?? []
 			})
 		),
-		renameCollectionLifecycle: vi.fn(async (request) =>
+		renameCollectionLifecycle: vi.fn<ElectronApi['renameCollectionLifecycle']>(async (request) =>
 			lifecycleSuccess(request.config, {
 				name: request.name,
 				mods: request.dirtyCollection?.mods ?? []
 			})
 		),
-		deleteCollectionLifecycle: vi.fn(async (request) =>
+		deleteCollectionLifecycle: vi.fn<ElectronApi['deleteCollectionLifecycle']>(async (request) =>
 			lifecycleSuccess(request.config, {
 				name: 'default',
 				mods: []
 			})
 		),
-		switchCollectionLifecycle: vi.fn(async (request) =>
+		switchCollectionLifecycle: vi.fn<ElectronApi['switchCollectionLifecycle']>(async (request) =>
 			lifecycleSuccess(request.config, {
 				name: request.name,
 				mods: []
 			})
 		),
-		resolveStartupCollection: vi.fn(async (request) => {
+		resolveStartupCollection: vi.fn<ElectronApi['resolveStartupCollection']>(async (request) => {
 			const activeCollection: ModCollection = {
 				name: request.config.activeCollection || 'default',
 				mods: []
 			};
 			return lifecycleSuccess(request.config, activeCollection);
 		}),
-		pathExists: vi.fn(async () => true),
-		discoverGameExecutable: vi.fn(async () => null),
-		selectPath: vi.fn(async () => null),
-		readBlockLookupSettings: vi.fn(async () => ({
+		pathExists: vi.fn<ElectronApi['pathExists']>(async () => true),
+		discoverGameExecutable: vi.fn<ElectronApi['discoverGameExecutable']>(async () => null),
+		selectPath: vi.fn<ElectronApi['selectPath']>(async () => null),
+		readBlockLookupSettings: vi.fn<ElectronApi['readBlockLookupSettings']>(async () => ({
 			workshopRoot: '',
 			renderedPreviewsEnabled: false
 		})),
-		saveBlockLookupSettings: vi.fn(async (settings) => settings),
-		buildBlockLookupIndex: vi.fn(async () => ({
+		saveBlockLookupSettings: vi.fn<ElectronApi['saveBlockLookupSettings']>(async (settings) => settings),
+		buildBlockLookupIndex: vi.fn<ElectronApi['buildBlockLookupIndex']>(async () => ({
 			stats: {
 				sources: 0,
 				scanned: 0,
@@ -148,49 +149,56 @@ function createElectronMock() {
 				builtAt: new Date(0).toISOString()
 			}
 		})),
-		searchBlockLookup: vi.fn(async () => ({ rows: [], stats: null })),
-		getBlockLookupStats: vi.fn(async () => null),
-		autoDetectBlockLookupWorkshopRoot: vi.fn(async () => null),
-		scanPopulationPool: vi.fn(async () => ({ rows: [], pathStatuses: [], warnings: [] })),
-		disablePopulationEntry: vi.fn(async () => ({
+		searchBlockLookup: vi.fn<ElectronApi['searchBlockLookup']>(async () => ({
 			rows: [],
-			pathStatuses: [],
-			warnings: [],
-			operationStatus: ''
+			stats: null
 		})),
-		restorePopulationEntry: vi.fn(async () => ({
-			rows: [],
-			pathStatuses: [],
-			warnings: [],
-			operationStatus: ''
-		})),
-		addStablePopulationEntry: vi.fn(async () => ({
-			rows: [],
-			pathStatuses: [],
-			warnings: [],
-			operationStatus: ''
-		})),
-		createWorkshopPopulationRequest: vi.fn(async () => ({
+		getBlockLookupStats: vi.fn<ElectronApi['getBlockLookupStats']>(async () => null),
+		autoDetectBlockLookupWorkshopRoot: vi.fn<ElectronApi['autoDetectBlockLookupWorkshopRoot']>(async () => null),
+		scanPopulationPool: vi.fn<ElectronApi['scanPopulationPool']>(async () => ({
 			rows: [],
 			pathStatuses: [],
 			warnings: []
 		})),
-		launchGame: vi.fn(async () => true),
-		isGameRunning: vi.fn(async () => false),
-		readModMetadata: vi.fn(async () => new SessionMods('', [])),
-		fetchWorkshopDependencies: vi.fn(async () => ({ status: 'unknown' }) as const),
-		steamworksInited: vi.fn(async () => steamworksReadyStatus()),
-		downloadMod: vi.fn(async () => true),
-		subscribeMod: vi.fn(async () => true),
-		unsubscribeMod: vi.fn(async () => true),
+		disablePopulationEntry: vi.fn<ElectronApi['disablePopulationEntry']>(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: [],
+			operationStatus: ''
+		})),
+		restorePopulationEntry: vi.fn<ElectronApi['restorePopulationEntry']>(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: [],
+			operationStatus: ''
+		})),
+		addStablePopulationEntry: vi.fn<ElectronApi['addStablePopulationEntry']>(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: [],
+			operationStatus: ''
+		})),
+		createWorkshopPopulationRequest: vi.fn<ElectronApi['createWorkshopPopulationRequest']>(async () => ({
+			rows: [],
+			pathStatuses: [],
+			warnings: []
+		})),
+		launchGame: vi.fn<ElectronApi['launchGame']>(async () => true),
+		isGameRunning: vi.fn<ElectronApi['isGameRunning']>(async () => false),
+		readModMetadata: vi.fn<ElectronApi['readModMetadata']>(async () => new SessionMods('', [])),
+		fetchWorkshopDependencies: vi.fn<ElectronApi['fetchWorkshopDependencies']>(async () => ({ status: 'unknown' }) as const),
+		steamworksInited: vi.fn<ElectronApi['steamworksInited']>(async () => steamworksReadyStatus()),
+		downloadMod: vi.fn<ElectronApi['downloadMod']>(async () => true),
+		subscribeMod: vi.fn<ElectronApi['subscribeMod']>(async () => true),
+		unsubscribeMod: vi.fn<ElectronApi['unsubscribeMod']>(async () => true),
 		openModBrowser: noop,
 		openModSteam: noop,
 		openModContextMenu: noop,
-		onProgressChange: vi.fn(() => noop),
-		onBlockLookupIndexProgress: vi.fn(() => noop),
-		onModMetadataUpdate: vi.fn(() => noop),
-		onModRefreshRequested: vi.fn(() => noop),
-		onReloadSteamworks: vi.fn(() => noop)
+		onProgressChange: vi.fn<ElectronApi['onProgressChange']>(() => noop),
+		onBlockLookupIndexProgress: vi.fn<ElectronApi['onBlockLookupIndexProgress']>(() => noop),
+		onModMetadataUpdate: vi.fn<ElectronApi['onModMetadataUpdate']>(() => noop),
+		onModRefreshRequested: vi.fn<ElectronApi['onModRefreshRequested']>(() => noop),
+		onReloadSteamworks: vi.fn<ElectronApi['onReloadSteamworks']>(() => noop)
 	} satisfies ElectronApi;
 }
 
@@ -208,8 +216,8 @@ if (typeof window !== 'undefined') {
 	const originalGetComputedStyle = window.getComputedStyle.bind(window);
 
 	Object.defineProperty(window, 'getComputedStyle', {
-		value: ((element: Element, pseudoElt?: string | null) =>
-			originalGetComputedStyle(element, pseudoElt && pseudoElt.length > 0 ? null : (pseudoElt ?? null))) as typeof window.getComputedStyle,
+		value: (element: Element, pseudoElt?: string | null) =>
+			originalGetComputedStyle(element, pseudoElt && pseudoElt.length > 0 ? null : (pseudoElt ?? null)),
 		writable: true,
 		configurable: true
 	});
@@ -221,7 +229,7 @@ if (typeof window !== 'undefined') {
 	});
 
 	Object.defineProperty(window, 'matchMedia', {
-		value: vi.fn().mockImplementation((query: string) => ({
+		value: vi.fn<typeof window.matchMedia>().mockImplementation((query: string) => ({
 			matches: false,
 			media: query,
 			onchange: null,
@@ -235,13 +243,15 @@ if (typeof window !== 'undefined') {
 		configurable: true
 	});
 
-	const ResizeObserverMock = vi.fn(function ResizeObserverMock() {
-		return {
-			observe: vi.fn(),
-			unobserve: vi.fn(),
-			disconnect: vi.fn()
-		};
-	});
+	const ResizeObserverMock = vi.fn<(...args: ConstructorParameters<typeof ResizeObserver>) => ResizeObserver>(
+		function ResizeObserverMock() {
+			return {
+				observe: vi.fn<ResizeObserver['observe']>(),
+				unobserve: vi.fn<ResizeObserver['unobserve']>(),
+				disconnect: vi.fn<ResizeObserver['disconnect']>()
+			};
+		}
+	);
 
 	Object.defineProperty(window, 'ResizeObserver', {
 		value: ResizeObserverMock,

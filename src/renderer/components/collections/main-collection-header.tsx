@@ -164,17 +164,11 @@ export function getMainCollectionHeaderColumnBehavior(columnTitle: MainColumnTit
 					}
 
 					if (key.startsWith('hide:')) {
-						const targetColumn = key.slice('hide:'.length) as MainColumnTitles;
-						if (!canSetMainColumnVisibility(targetColumn, false, columnActiveConfig)) {
-							return;
-						}
-						void Promise.resolve(setMainColumnVisibilityCallback?.(targetColumn, false));
-						return;
+						applyMainColumnVisibilityMenuAction(key, false, columnActiveConfig, setMainColumnVisibilityCallback);
 					}
 
 					if (key.startsWith('show:')) {
-						const targetColumn = key.slice('show:'.length) as MainColumnTitles;
-						void Promise.resolve(setMainColumnVisibilityCallback?.(targetColumn, true));
+						applyMainColumnVisibilityMenuAction(key, true, columnActiveConfig, setMainColumnVisibilityCallback);
 					}
 				}
 			},
@@ -216,6 +210,22 @@ interface MainCollectionVirtualHeaderRowProps<TColumn extends MainCollectionHead
 	onSortStateChange: (nextSortState: MainSortState | ((currentSortState: MainSortState) => MainSortState)) => void;
 }
 
+function applyMainColumnVisibilityMenuAction(
+	key: string,
+	visible: boolean,
+	columnActiveConfig: Parameters<typeof canSetMainColumnVisibility>[2],
+	setMainColumnVisibilityCallback: ((columnTitle: MainColumnTitles, visible: boolean) => unknown) | undefined
+) {
+	const title = key.slice(visible ? 'show:'.length : 'hide:'.length);
+	if (!isMainColumnTitle(title)) {
+		return;
+	}
+	if (!visible && !canSetMainColumnVisibility(title, false, columnActiveConfig)) {
+		return;
+	}
+	void Promise.resolve(setMainColumnVisibilityCallback?.(title, visible));
+}
+
 export function MainCollectionVirtualHeaderRow<TColumn extends MainCollectionHeaderColumn>({
 	columns,
 	selectionControl,
@@ -241,7 +251,7 @@ export function MainCollectionVirtualHeaderRow<TColumn extends MainCollectionHea
 						{...(headerProps || {})}
 						aria-sort={sorted ? (sortState.order === 'ascend' ? 'ascending' : 'descending') : 'none'}
 						className={`MainCollectionVirtualHeaderCell ${sortable ? 'is-sortable' : ''} ${sorted ? 'is-sorted' : ''}`}
-						style={{ ...(headerProps?.style || {}), width: widthStyle }}
+						style={{ ...headerProps?.style, width: widthStyle }}
 					>
 						<button
 							type="button"

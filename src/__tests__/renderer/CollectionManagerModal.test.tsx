@@ -5,6 +5,8 @@ import { CollectionManagerModalType, CollectionViewType, MainColumnTitles, ModTy
 import CollectionManagerModal from '../../renderer/components/collections/CollectionManagerModal';
 import { createAppState, renderInAppRoot } from './test-utils';
 
+type ModalProps = React.ComponentProps<typeof CollectionManagerModal>;
+
 afterEach(() => {
 	cleanup();
 });
@@ -18,10 +20,10 @@ describe('CollectionManagerModal', () => {
 				modalType={CollectionManagerModalType.DESELECTING_MOD_MANAGER}
 				launchGameWithErrors={false}
 				currentView={CollectionViewType.MAIN}
-				launchAnyway={vi.fn()}
-				openNotification={vi.fn()}
-				closeModal={vi.fn()}
-				deleteCollection={vi.fn()}
+				launchAnyway={vi.fn<ModalProps['launchAnyway']>()}
+				openNotification={vi.fn<ModalProps['openNotification']>()}
+				closeModal={vi.fn<ModalProps['closeModal']>()}
+				deleteCollection={vi.fn<ModalProps['deleteCollection']>()}
 			/>
 		);
 		expect(screen.getByText(/Current manager: Unavailable/)).toBeInTheDocument();
@@ -58,11 +60,11 @@ describe('CollectionManagerModal', () => {
 						incompatibleMods: [conflictingMod.uid]
 					}
 				}}
-				launchAnyway={vi.fn()}
-				openNotification={vi.fn()}
-				closeModal={vi.fn()}
+				launchAnyway={vi.fn<ModalProps['launchAnyway']>()}
+				openNotification={vi.fn<ModalProps['openNotification']>()}
+				closeModal={vi.fn<ModalProps['closeModal']>()}
 				currentRecord={brokenMod}
-				deleteCollection={vi.fn()}
+				deleteCollection={vi.fn<ModalProps['deleteCollection']>()}
 			/>
 		);
 
@@ -77,7 +79,7 @@ describe('CollectionManagerModal', () => {
 
 	it('saves main table settings from the settings dialog form', async () => {
 		const appState = createAppState();
-		const closeModal = vi.fn();
+		const closeModal = vi.fn<ModalProps['closeModal']>();
 
 		renderInAppRoot(
 			<CollectionManagerModal
@@ -85,10 +87,10 @@ describe('CollectionManagerModal', () => {
 				modalType={CollectionManagerModalType.VIEW_SETTINGS}
 				launchGameWithErrors={false}
 				currentView={CollectionViewType.MAIN}
-				launchAnyway={vi.fn()}
-				openNotification={vi.fn()}
+				launchAnyway={vi.fn<ModalProps['launchAnyway']>()}
+				openNotification={vi.fn<ModalProps['openNotification']>()}
 				closeModal={closeModal}
-				deleteCollection={vi.fn()}
+				deleteCollection={vi.fn<ModalProps['deleteCollection']>()}
 			/>
 		);
 
@@ -123,11 +125,11 @@ describe('CollectionManagerModal', () => {
 				modalType={CollectionManagerModalType.EDIT_OVERRIDES}
 				launchGameWithErrors={false}
 				currentView={CollectionViewType.MAIN}
-				launchAnyway={vi.fn()}
-				openNotification={vi.fn()}
-				closeModal={vi.fn()}
+				launchAnyway={vi.fn<ModalProps['launchAnyway']>()}
+				openNotification={vi.fn<ModalProps['openNotification']>()}
+				closeModal={vi.fn<ModalProps['closeModal']>()}
 				currentRecord={record}
-				deleteCollection={vi.fn()}
+				deleteCollection={vi.fn<ModalProps['deleteCollection']>()}
 			/>
 		);
 

@@ -108,7 +108,7 @@ describe('config handlers', () => {
 		const tempDir = createTempDir('ttsmm-config-test-');
 		const configPath = path.join(tempDir, 'config.json');
 		fs.writeFileSync(configPath, payload, 'utf8');
-		expect(() => readConfigFile(configPath, true)).toThrow();
+		expect(() => readConfigFile(configPath, true)).toThrow('Config file must contain an object');
 	});
 
 	it('fills missing config defaults when loading older config files', () => {
@@ -298,13 +298,13 @@ describe('config handlers', () => {
 		);
 
 		const originalRenameSync = fs.renameSync;
-		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation(((oldPath, newPath) => {
+		const renameSyncSpy = vi.spyOn(fs, 'renameSync').mockImplementation((oldPath, newPath) => {
 			if (String(oldPath).endsWith('.tmp') && String(newPath) === configPath) {
 				throw new Error('rename failed');
 			}
 
 			return originalRenameSync(oldPath, newPath);
-		}) as typeof fs.renameSync);
+		});
 
 		const writeSuccess = writeConfigFile(configPath, {
 			closeOnLaunch: false,
@@ -316,7 +316,8 @@ describe('config handlers', () => {
 			currentPath: '/collections/main',
 			viewConfigs: {},
 			ignoredValidationErrors: new Map(),
-			userOverrides: new Map()
+			userOverrides: new Map(),
+			treatNuterraSteamBetaAsEquivalent: true
 		});
 
 		expect(writeSuccess).toBeNull();
@@ -333,6 +334,7 @@ describe('config handlers', () => {
 		const tempDir = createTempDir('ttsmm-config-test-');
 		const { invoke } = createConfigHandlerHarness(tempDir);
 
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- malformed IPC payload: workshopID is a string where a bigint is required.
 		await expect(invoke(ValidChannel.UPDATE_CONFIG, createValidConfig({ workshopID: '1' as never }))).rejects.toThrow(
 			'Invalid IPC payload for update-config'
 		);

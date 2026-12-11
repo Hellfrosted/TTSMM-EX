@@ -22,7 +22,9 @@ describe('block lookup index planner', () => {
 			sources: [source],
 			records: []
 		};
-		const indexer = vi.fn((sources: readonly BlockLookupSourceRecord[]) => {
+		const indexer = vi.fn<
+			(sources: readonly BlockLookupSourceRecord[]) => Effect.Effect<{ recordsBySourcePath: Map<string, BlockLookupRecord[]> }>
+		>((sources) => {
 			const recordsBySourcePath = new Map<string, BlockLookupRecord[]>();
 			for (const changed of sources) {
 				recordsBySourcePath.set(changed.sourcePath, [

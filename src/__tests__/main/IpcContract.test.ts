@@ -73,14 +73,20 @@ function registerAllMainHandlers() {
 	const mainWindowProvider = { getWebContents: () => null };
 	const steamStatus = { inited: true, readiness: { kind: 'ready', retryable: false } } as const;
 
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
 	registerConfigHandlers(ipcMain as never, true, userDataPathProvider);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
 	registerBlockLookupHandlers(ipcMain as never, userDataPathProvider);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
 	registerPopulationPoolHandlers(ipcMain as never, userDataPathProvider);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
 	registerCollectionHandlers(ipcMain as never, userDataPathProvider);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
 	registerGameHandlers(ipcMain as never);
 	registerModHandlers(
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
 		ipcMain as never,
-		mainWindowProvider as never,
+		mainWindowProvider,
 		() => steamStatus,
 		() => steamStatus
 	);
@@ -97,8 +103,8 @@ describe('ipc contract', () => {
 	it('registers every request and send-only contract channel in the main process', () => {
 		const { handledChannels, listenerChannels } = registerAllMainHandlers();
 
-		expect(Object.values(ipcInvokeChannels).sort()).toEqual(Array.from(handledChannels).sort());
-		expect(Object.values(ipcSendChannels).sort()).toEqual(Array.from(listenerChannels).sort());
+		expect(Object.values(ipcInvokeChannels).toSorted()).toEqual(Array.from(handledChannels).toSorted());
+		expect(Object.values(ipcSendChannels).toSorted()).toEqual(Array.from(listenerChannels).toSorted());
 	});
 
 	it('exhausts ValidChannel across the invoke, send, and subscription maps without duplicates', () => {
@@ -106,7 +112,7 @@ describe('ipc contract', () => {
 		const union = contractMaps.flatMap((contractMap) => Object.values(contractMap));
 
 		expect(new Set(union).size).toBe(union.length);
-		expect([...union].sort()).toEqual(Object.values(ValidChannel).sort());
+		expect([...union].toSorted()).toEqual(Object.values(ValidChannel).toSorted());
 	});
 
 	it('keeps the invoke, send, and subscription maps pairwise disjoint in keys and values', () => {
@@ -135,9 +141,10 @@ describe('ipc contract', () => {
 
 		expect(handlers.size).toBe(Object.values(ipcInvokeChannels).length);
 		for (const [channel, handler] of handlers) {
-			await expect(handler({ senderFrame: { url: 'https://example.com/index.html' } }) as Promise<unknown>).rejects.toThrow(
-				`Rejected IPC sender for ${channel}`
-			);
+			const result = handler({ senderFrame: { url: 'https://example.com/index.html' } });
+			if (!(result instanceof Promise)) throw new Error(`handler for ${channel} did not return a promise`);
+			// oxlint-disable-next-line eslint/no-await-in-loop -- sequential per-channel checks keep each failure attributed to its channel.
+			await expect(result).rejects.toThrow(`Rejected IPC sender for ${channel}`);
 		}
 	});
 
@@ -145,7 +152,7 @@ describe('ipc contract', () => {
 		const mainSource = readRepoFile('src', 'main', 'main.ts');
 		const productionHandlerNames = Array.from(mainSource.matchAll(/^\s*(register\w+Handlers)\(/gm), (match) => match[1]);
 
-		expect([...productionHandlerNames].sort()).toEqual([...HARNESS_HANDLER_NAMES].sort());
+		expect([...productionHandlerNames].toSorted()).toEqual([...HARNESS_HANDLER_NAMES].toSorted());
 	});
 
 	it('has a main-process producer for every subscription channel', () => {
@@ -173,7 +180,7 @@ describe('ipc contract', () => {
 			}
 		}
 
-		expect(violations.sort()).toEqual([]);
+		expect(violations.toSorted()).toEqual([]);
 	});
 
 	it('references every send and subscription channel key in preload', () => {

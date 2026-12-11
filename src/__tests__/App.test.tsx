@@ -129,10 +129,10 @@ describe('App', () => {
 
 		vi.mocked(window.electron.onModRefreshRequested).mockImplementation((callback) => {
 			modRefreshHandler = callback;
-			return vi.fn();
+			return vi.fn<() => void>();
 		});
 		vi.mocked(window.electron.onReloadSteamworks).mockImplementation(() => {
-			return vi.fn();
+			return vi.fn<() => void>();
 		});
 
 		render(
@@ -203,6 +203,7 @@ describe('App', () => {
 		expect(collectionsStage).toHaveAttribute('data-active', 'true');
 	});
 
+	// oxlint-disable-next-line vitest/expect-expect -- assertions live in the expectStartupCollectionWorkspaceReady helper
 	it(
 		'runs the startup loading routes once before entering the collection workspace',
 		async () => {
@@ -217,6 +218,7 @@ describe('App', () => {
 		STARTUP_ROUTE_TEST_TIMEOUT_MS
 	);
 
+	// oxlint-disable-next-line vitest/expect-expect -- assertions live in the expectStartupCollectionWorkspaceReady helper
 	it(
 		'does not loop when the saved startup route points at a loading screen',
 		async () => {

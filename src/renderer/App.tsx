@@ -85,7 +85,7 @@ export function AppViewStage({ active, children, name, overflow = 'hidden' }: Ap
 			data-active={active ? 'true' : 'false'}
 			data-view-stage={name}
 			onBlurCapture={(event) => {
-				if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+				if (!event.currentTarget.contains(event.relatedTarget)) {
 					setContainsFocus(false);
 				}
 			}}
@@ -213,21 +213,11 @@ function MenuBarStageView({
 	return <MenuBarLazy disableNavigation={disableNavigation} onWorkspacePreview={onWorkspacePreview} />;
 }
 
-export function AppShell() {
-	const location = useLocation();
+type AppShellViewModel = ReturnType<typeof createAppShellViewModel>;
+
+function useMountedWorkspaceStages(currentPathname: string) {
 	const [previewPathname, setPreviewPathname] = useReducer((_current: string | null, next: string | null) => next, null);
-	const currentPathname = location.pathname;
 	const committedPathnameRef = useRef(currentPathname);
-	const navigateApp = useAppStateSelector((state) => state.navigate);
-	const updateAppState = useAppStateSelector((state) => state.updateState);
-	const launchingGame = useAppStateSelector((state) => state.launchingGame);
-	const sidebarCollapsed = useAppStateSelector((state) => state.sidebarCollapsed);
-	const savingConfig = useAppStateSelector((state) => state.savingConfig);
-	const madeConfigEdits = useAppStateSelector((state) => state.madeConfigEdits);
-	const configErrorCount = useAppStateSelector((state) => Object.keys(state.configErrors || {}).length);
-	const activeCollection = useAppStateSelector((state) => state.activeCollection);
-	const loadingMods = useAppStateSelector((state) => state.loadingMods);
-	const initializedConfigs = useAppStateSelector((state) => state.initializedConfigs);
 	const initialRouteKind = getAppRouteKind(currentPathname);
 	const [mountedStages, setMountedStages] = useState<AppShellMountedStages>({
 		blockLookup: initialRouteKind === 'block-lookup',
@@ -236,15 +226,35 @@ export function AppShell() {
 		settings: initialRouteKind === 'settings'
 	});
 	const effectivePathname = previewPathname ?? currentPathname;
-	const appShell = createAppShellViewModel({
-		activeCollection,
-		configErrorCount,
-		launchingGame: !!launchingGame,
-		loadingMods: !!loadingMods,
-		madeConfigEdits: !!madeConfigEdits,
-		pathname: effectivePathname,
-		savingConfig: !!savingConfig
-	});
+	const [previousStagePathname, setPreviousStagePathname] = useState(effectivePathname);
+	if (getAppRouteKind(effectivePathname) !== 'loading' && previousStagePathname !== effectivePathname) {
+		const stageKey = getWorkspaceStageKey(effectivePathname);
+		setPreviousStagePathname(effectivePathname);
+		setMountedStages((current) => (current[stageKey] ? current : { ...current, [stageKey]: true }));
+	}
+	const previewWorkspaceNavigation = useCallback((pathname: string) => {
+		if (getAppRouteKind(pathname) !== 'loading') {
+			const stageKey = getWorkspaceStageKey(pathname);
+			setMountedStages((current) => (current[stageKey] ? current : { ...current, [stageKey]: true }));
+			setPreviewPathname(pathname);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (committedPathnameRef.current === currentPathname) {
+			return;
+		}
+		committedPathnameRef.current = currentPathname;
+		setPreviewPathname(null);
+	}, [currentPathname]);
+
+	return { effectivePathname, mountedStages, previewWorkspaceNavigation };
+}
+
+function useSteamworksVerificationRedirect() {
+	const navigateApp = useAppStateSelector((state) => state.navigate);
+	const updateAppState = useAppStateSelector((state) => state.updateState);
+	const initializedConfigs = useAppStateSelector((state) => state.initializedConfigs);
 	const navigateToSteamworks = useEffectEvent(() => {
 		navigateApp(APP_ROUTES.loadingSteamworks);
 	});
@@ -257,13 +267,6 @@ export function AppShell() {
 	const startForcedModReload = useEffectEvent(() => {
 		updateAppState({ loadingMods: true, forceReloadMods: true });
 	});
-	const previewWorkspaceNavigation = useCallback((pathname: string) => {
-		if (getAppRouteKind(pathname) !== 'loading') {
-			const stageKey = getWorkspaceStageKey(pathname);
-			setMountedStages((current) => (current[stageKey] ? current : { ...current, [stageKey]: true }));
-			setPreviewPathname(pathname);
-		}
-	}, []);
 
 	useEffect(() => {
 		if (api.uiSmokeMode) {
@@ -286,31 +289,18 @@ export function AppShell() {
 			unsubscribeReloadSteamworks();
 		};
 	}, []);
+}
 
+function useWorkspaceRoutePreload(isLoadingRoute: boolean) {
 	useEffect(() => {
-		if (committedPathnameRef.current === currentPathname) {
-			return;
-		}
-		committedPathnameRef.current = currentPathname;
-		setPreviewPathname(null);
-	}, [currentPathname]);
-
-	useLayoutEffect(() => {
-		if (appShell.isLoadingRoute) {
-			return;
-		}
-
-		const stageKey = getWorkspaceStageKey(effectivePathname);
-		setMountedStages((current) => (current[stageKey] ? current : { ...current, [stageKey]: true }));
-	}, [appShell.isLoadingRoute, effectivePathname]);
-
-	useEffect(() => {
-		if (appShell.isLoadingRoute) {
+		if (isLoadingRoute) {
 			return undefined;
 		}
 
 		if (typeof window.requestIdleCallback === 'function') {
-			const idleId = window.requestIdleCallback(preloadWorkspaceRoutes, { timeout: 1000 });
+			const idleId = window.requestIdleCallback(preloadWorkspaceRoutes, {
+				timeout: 1000
+			});
 			return () => {
 				window.cancelIdleCallback(idleId);
 			};
@@ -320,85 +310,138 @@ export function AppShell() {
 		return () => {
 			window.clearTimeout(timeoutId);
 		};
-	}, [appShell.isLoadingRoute]);
+	}, [isLoadingRoute]);
+}
+
+function AppShellSidebar({
+	disableNavigation,
+	onWorkspacePreview
+}: {
+	disableNavigation: boolean;
+	onWorkspacePreview: (path: string) => void;
+}) {
+	const sidebarCollapsed = useAppStateSelector((state) => state.sidebarCollapsed);
+	const updateAppState = useAppStateSelector((state) => state.updateState);
+	return (
+		<aside className={`AppSidebar${sidebarCollapsed ? ' is-collapsed' : ''}`} aria-label="Workspace navigation">
+			<Suspense fallback={null}>
+				<MenuBarStageView disableNavigation={disableNavigation} onWorkspacePreview={onWorkspacePreview} />
+			</Suspense>
+			<button
+				type="button"
+				className="MenuCollapseButton"
+				aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+				aria-pressed={sidebarCollapsed}
+				onClick={() => {
+					updateAppState({ sidebarCollapsed: !sidebarCollapsed });
+				}}
+			>
+				<span className="MenuCollapseButtonIcon t-icon-swap" data-state={sidebarCollapsed ? 'collapsed' : 'expanded'} aria-hidden="true">
+					<span className="t-icon" data-icon="collapsed">
+						<PanelLeftOpen size={18} />
+					</span>
+					<span className="t-icon" data-icon="expanded">
+						<PanelLeftClose size={18} />
+					</span>
+				</span>
+			</button>
+		</aside>
+	);
+}
+
+interface WorkspaceStageProps extends PropsWithChildren {
+	active: boolean;
+	detail: string;
+	mounted: boolean;
+	name: AppViewStageProps['name'];
+	overflow?: 'auto' | 'hidden';
+	title: string;
+}
+
+function WorkspaceStage({ active, children, detail, mounted, name, overflow, title }: WorkspaceStageProps) {
+	if (!mounted) {
+		return null;
+	}
+	return (
+		<AppViewStage active={active} name={name} overflow={overflow}>
+			<Suspense fallback={<ViewStageLoadingFallback title={title} detail={detail} />}>{children}</Suspense>
+		</AppViewStage>
+	);
+}
+
+function AppShellStages({ appShell, mountedStages }: { appShell: AppShellViewModel; mountedStages: AppShellMountedStages }) {
+	return (
+		<div className="AppViewHost">
+			<AppViewStage active={appShell.isLoadingRoute} name="loading">
+				{appShell.isLoadingRoute ? <LoadingStageOutlet /> : null}
+			</AppViewStage>
+			<WorkspaceStage
+				active={appShell.showCollections}
+				detail="Preparing collections, filters, and validation controls."
+				mounted={mountedStages.collections && appShell.hasCollectionWorkspace}
+				name="collections"
+				title="Loading mod workspace"
+			>
+				<CollectionsStageView />
+			</WorkspaceStage>
+			<WorkspaceStage
+				active={appShell.showSettings}
+				detail="Preparing paths, launch options, and logging controls."
+				mounted={mountedStages.settings}
+				name="settings"
+				overflow="auto"
+				title="Loading settings"
+			>
+				<SettingsStageView />
+			</WorkspaceStage>
+			<WorkspaceStage
+				active={appShell.showBlockLookup}
+				detail="Preparing the block alias index and search controls."
+				mounted={mountedStages.blockLookup}
+				name="block-lookup"
+				title="Loading block lookup"
+			>
+				<BlockLookupStageView />
+			</WorkspaceStage>
+			<WorkspaceStage
+				active={appShell.showPopulationPool}
+				detail="Scanning TAC population entries, saved Tech candidates, and Workshop requests."
+				mounted={mountedStages.populationPool}
+				name="population-pool"
+				title="Loading Population Pool"
+			>
+				<PopulationPoolStageView />
+			</WorkspaceStage>
+		</div>
+	);
+}
+
+export function AppShell() {
+	const location = useLocation();
+	const currentPathname = location.pathname;
+	const launchingGame = useAppStateSelector((state) => state.launchingGame);
+	const savingConfig = useAppStateSelector((state) => state.savingConfig);
+	const madeConfigEdits = useAppStateSelector((state) => state.madeConfigEdits);
+	const configErrorCount = useAppStateSelector((state) => Object.keys(state.configErrors || {}).length);
+	const activeCollection = useAppStateSelector((state) => state.activeCollection);
+	const loadingMods = useAppStateSelector((state) => state.loadingMods);
+	const { effectivePathname, mountedStages, previewWorkspaceNavigation } = useMountedWorkspaceStages(currentPathname);
+	useSteamworksVerificationRedirect();
+	const appShell = createAppShellViewModel({
+		activeCollection,
+		configErrorCount,
+		launchingGame: !!launchingGame,
+		loadingMods: !!loadingMods,
+		madeConfigEdits: !!madeConfigEdits,
+		pathname: effectivePathname,
+		savingConfig
+	});
+	useWorkspaceRoutePreload(appShell.isLoadingRoute);
 
 	return (
 		<div className="AppLayout">
-			<aside className={`AppSidebar${sidebarCollapsed ? ' is-collapsed' : ''}`} aria-label="Workspace navigation">
-				<Suspense fallback={null}>
-					<MenuBarStageView disableNavigation={appShell.disableNavigation} onWorkspacePreview={previewWorkspaceNavigation} />
-				</Suspense>
-				<button
-					type="button"
-					className="MenuCollapseButton"
-					aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-					aria-pressed={sidebarCollapsed}
-					onClick={() => {
-						updateAppState({ sidebarCollapsed: !sidebarCollapsed });
-					}}
-				>
-					<span className="MenuCollapseButtonIcon t-icon-swap" data-state={sidebarCollapsed ? 'collapsed' : 'expanded'} aria-hidden="true">
-						<span className="t-icon" data-icon="collapsed">
-							<PanelLeftOpen size={18} />
-						</span>
-						<span className="t-icon" data-icon="expanded">
-							<PanelLeftClose size={18} />
-						</span>
-					</span>
-				</button>
-			</aside>
-			<div className="AppViewHost">
-				<AppViewStage active={appShell.isLoadingRoute} name="loading">
-					{appShell.isLoadingRoute ? <LoadingStageOutlet /> : null}
-				</AppViewStage>
-				{mountedStages.collections && appShell.hasCollectionWorkspace ? (
-					<AppViewStage active={appShell.showCollections} name="collections">
-						<Suspense
-							fallback={
-								<ViewStageLoadingFallback title="Loading mod workspace" detail="Preparing collections, filters, and validation controls." />
-							}
-						>
-							<CollectionsStageView />
-						</Suspense>
-					</AppViewStage>
-				) : null}
-				{mountedStages.settings ? (
-					<AppViewStage active={appShell.showSettings} name="settings" overflow="auto">
-						<Suspense
-							fallback={
-								<ViewStageLoadingFallback title="Loading settings" detail="Preparing paths, launch options, and logging controls." />
-							}
-						>
-							<SettingsStageView />
-						</Suspense>
-					</AppViewStage>
-				) : null}
-				{mountedStages.blockLookup ? (
-					<AppViewStage active={appShell.showBlockLookup} name="block-lookup">
-						<Suspense
-							fallback={
-								<ViewStageLoadingFallback title="Loading block lookup" detail="Preparing the block alias index and search controls." />
-							}
-						>
-							<BlockLookupStageView />
-						</Suspense>
-					</AppViewStage>
-				) : null}
-				{mountedStages.populationPool ? (
-					<AppViewStage active={appShell.showPopulationPool} name="population-pool">
-						<Suspense
-							fallback={
-								<ViewStageLoadingFallback
-									title="Loading Population Pool"
-									detail="Scanning TAC population entries, saved Tech candidates, and Workshop requests."
-								/>
-							}
-						>
-							<PopulationPoolStageView />
-						</Suspense>
-					</AppViewStage>
-				) : null}
-			</div>
+			<AppShellSidebar disableNavigation={appShell.disableNavigation} onWorkspacePreview={previewWorkspaceNavigation} />
+			<AppShellStages appShell={appShell} mountedStages={mountedStages} />
 		</div>
 	);
 }

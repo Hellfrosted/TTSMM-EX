@@ -93,6 +93,7 @@ function createInitialAppState(): AppStateData {
 }
 
 function mergeStateIfChanged(state: AppStateData, payload: Partial<AppStateData>) {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.entries keys come from payload itself, so they are AppStateData keys by construction.
 	const entries = Object.entries(payload) as Array<[keyof AppStateData, AppStateData[keyof AppStateData]]>;
 	if (entries.length === 0) {
 		return state;
@@ -130,6 +131,7 @@ export function appReducer(state: AppStateData, action: AppAction): AppStateData
 				mods: action.payload
 			};
 	}
+	return state;
 }
 
 interface AppStateStore extends AppState {
@@ -141,7 +143,12 @@ type AppStateStoreApi = AtomRef.AtomRef<AppStateStore>;
 function createAppStateStore(navigate: (path: string) => void): AppStateStoreApi {
 	let storeRef: AppStateStoreApi;
 	const dispatch: React.Dispatch<AppAction> = (action) => {
-		storeRef.update((state) => appReducer(state, action) as AppStateStore);
+		storeRef.update((state) => ({
+			...appReducer(state, action),
+			dispatch: state.dispatch,
+			navigate: state.navigate,
+			updateState: state.updateState
+		}));
 	};
 	const updateState: AppState['updateState'] = (props) => {
 		dispatch(mergeAppState(props));

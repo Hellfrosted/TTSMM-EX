@@ -33,10 +33,10 @@ export function createDataTransfer() {
 	return {
 		effectAllowed: '',
 		dropEffect: '',
-		setData: vi.fn((type: string, value: string) => {
+		setData: vi.fn<(type: string, value: string) => void>((type: string, value: string) => {
 			data.set(type, value);
 		}),
-		getData: vi.fn((type: string) => data.get(type) || '')
+		getData: vi.fn<(type: string) => string>((type: string) => data.get(type) || '')
 	};
 }
 
@@ -67,10 +67,10 @@ export function createAppState(overrides: Partial<AppState> = {}): AppState {
 		configErrors: {},
 		loadingMods: false,
 		forceReloadMods: false,
-		updateState: vi.fn((props: Partial<AppState>) => {
+		updateState: vi.fn<AppState['updateState']>((props: Partial<AppState>) => {
 			Object.assign(state, props);
 		}),
-		navigate: vi.fn(),
+		navigate: vi.fn<AppState['navigate']>(),
 		...overrides
 	};
 

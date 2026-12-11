@@ -12,6 +12,10 @@ function readArgValue(prefix: string, argv: string[] = process.argv) {
 	return arg ? arg.slice(prefix.length) : undefined;
 }
 
+function fallbackAppDataDir(): string {
+	return process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+}
+
 // Electron's conventional appData directory per platform, used as the
 // stub getPath('appData') input to resolveUserDataPath off-electron.
 export function getDefaultAppDataDir(): string {
@@ -19,7 +23,6 @@ export function getDefaultAppDataDir(): string {
 		darwin: () => path.join(os.homedir(), 'Library', 'Application Support'),
 		win32: () => process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
 	};
-	const fallbackAppDataDir = () => process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
 	return (appDataDirByPlatform[process.platform] ?? fallbackAppDataDir)();
 }
 

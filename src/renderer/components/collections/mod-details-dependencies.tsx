@@ -3,6 +3,7 @@ import type { Key, ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import StatusCallout from '../StatusCallout';
 import { DetailCollapse } from './mod-details-collapse';
+import { toRenderableValue } from './mod-details-presentation';
 
 type DetailCellRenderer = {
 	render(value: DisplayModData[keyof DisplayModData] | undefined, record: DisplayModData, rowIndex: number): ReactNode;
@@ -93,13 +94,20 @@ function DependencyActionButton({ children, onClick }: { children: ReactNode; on
 }
 
 function getRecordValue(record: DisplayModData, dataIndex?: string) {
-	return dataIndex ? record[dataIndex as keyof DisplayModData] : undefined;
+	if (!dataIndex || !Object.prototype.hasOwnProperty.call(record, dataIndex)) {
+		return undefined;
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hasOwnProperty check above proves dataIndex names an own DisplayModData field for these schema columns.
+	return record[dataIndex as keyof DisplayModData];
 }
 
 function flattenDetailRows(rows: DisplayModData[]) {
 	return rows.flatMap((record) => [
 		{ record, depth: 0 },
-		...(record.children || []).map((childRecord) => ({ record: childRecord, depth: 1 }))
+		...(record.children || []).map((childRecord) => ({
+			record: childRecord,
+			depth: 1
+		}))
 	]);
 }
 
@@ -174,7 +182,10 @@ function DetailTable({
 							</th>
 						) : null}
 						{columns.map((column) => (
-							<th key={String(column.dataIndex ?? column.title)} style={{ width: column.width, textAlign: column.align }}>
+							<th
+								key={column.dataIndex ?? (typeof column.title === 'string' ? column.title : 'column')}
+								style={{ width: column.width, textAlign: column.align }}
+							>
 								{column.title}
 							</th>
 						))}
@@ -220,10 +231,11 @@ function DetailTable({
 									) : null}
 									{columns.map((column, columnIndex) => {
 										const value = getRecordValue(record, column.dataIndex);
-										const rendered = column.render ? column.render(value, record, rowIndex) : (value as ReactNode);
+										const rendered = column.render ? column.render(value, record, rowIndex) : toRenderableValue(value);
+										const columnKey = column.dataIndex ?? (typeof column.title === 'string' ? column.title : 'column');
 										return (
 											<td
-												key={`${record.uid}:${columnIndex}`}
+												key={`${record.uid}:${columnKey}`}
 												style={{
 													width: column.width,
 													textAlign: column.align,

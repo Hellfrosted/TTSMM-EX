@@ -49,7 +49,7 @@ export function parseLaunchGamePayload(
 	closeOnLaunch: unknown,
 	args: unknown
 ) {
-	return parseEffectIpcPayload(
+	const parsed = parseEffectIpcPayload(
 		channel,
 		launchGamePayloadSchema,
 		{
@@ -59,12 +59,8 @@ export function parseLaunchGamePayload(
 			args
 		},
 		{ onExcessProperty: 'ignore' }
-	) as {
-		args: string[];
-		closeOnLaunch: boolean;
-		gameExec: string;
-		workshopID: bigint | null | string;
-	};
+	);
+	return { ...parsed, args: [...parsed.args] };
 }
 
 export function parsePathExistsPayload(channel: ValidChannel, targetPath: unknown, expectedType: unknown) {

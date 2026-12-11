@@ -59,12 +59,12 @@ describe('active collection transition', () => {
 		fs.mkdirSync(path.join(tempDir, 'config.json'), { recursive: true });
 		const freshCollectionPath = path.join(tempDir, 'collections', 'fresh.json');
 		const originalUnlinkSync = fs.unlinkSync;
-		const spy = vi.spyOn(fs, 'unlinkSync').mockImplementation(((...args) => {
+		const spy = vi.spyOn(fs, 'unlinkSync').mockImplementation((...args: Parameters<typeof fs.unlinkSync>) => {
 			if (String(args[0]).endsWith(path.join('collections', 'fresh.json'))) {
 				throw new Error('unlink denied');
 			}
-			return (originalUnlinkSync as (...unlinkArgs: unknown[]) => unknown)(...args);
-		}) as typeof fs.unlinkSync);
+			return originalUnlinkSync(...args);
+		});
 		try {
 			const result = Effect.runSync(
 				createActiveCollectionTransition(tempDir, {
@@ -101,10 +101,9 @@ describe('active collection transition', () => {
 			name: 'default',
 			mods: ['local:dirty']
 		});
-		if (result.ok) {
-			expect(result.activeCollection).toEqual({ name: 'alt', mods: ['local:alt'] });
-			expect(result.config.activeCollection).toBe('alt');
-		}
+		if (!result.ok) return;
+		expect(result.activeCollection).toEqual({ name: 'alt', mods: ['local:alt'] });
+		expect(result.config.activeCollection).toBe('alt');
 	});
 
 	it('does not change the active selection when the final collection read fails', () => {
@@ -135,10 +134,10 @@ describe('active collection transition', () => {
 	it('rolls back a new collection when the final collection read fails', () => {
 		const originalReaddir = fs.readdirSync;
 		let calls = 0;
-		const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((...args) => {
+		const spy = vi.spyOn(fs, 'readdirSync').mockImplementation((...args) => {
 			if (++calls > 1) throw new Error('access denied');
-			return originalReaddir(...(args as Parameters<typeof fs.readdirSync>));
-		}) as typeof fs.readdirSync);
+			return originalReaddir(...args);
+		});
 		try {
 			const result = Effect.runSync(
 				createActiveCollectionTransition(tempDir, {
@@ -185,9 +184,8 @@ describe('active collection transition', () => {
 			name: 'renamed',
 			mods: ['local:old']
 		});
-		if (result.ok) {
-			expect(result.config.activeCollection).toBe('renamed');
-		}
+		if (!result.ok) return;
+		expect(result.config.activeCollection).toBe('renamed');
 
 		fs.rmSync(path.join(tempDir, 'config.json'), { force: true });
 		fs.mkdirSync(path.join(tempDir, 'config.json'), { recursive: true });
@@ -226,9 +224,8 @@ describe('active collection transition', () => {
 
 		expect(result.ok).toBe(true);
 		expect(readCollectionFile(tempDir, 'default')).toBeNull();
-		if (result.ok) {
-			expect(result.activeCollection).toEqual({ name: 'archived', mods: ['local:a'] });
-		}
+		if (!result.ok) return;
+		expect(result.activeCollection).toEqual({ name: 'archived', mods: ['local:a'] });
 
 		const fallbackResult = Effect.runSync(
 			deleteActiveCollectionTransition(tempDir, {
