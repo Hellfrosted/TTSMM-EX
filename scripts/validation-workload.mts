@@ -11,8 +11,10 @@ import { hydrateSessionMods, SessionMods } from '../src/model/SessionMods';
 import { validateCollection } from '../src/model/collection-validator';
 import { getCollectionValidationKey } from '../src/model/collection-validation-result';
 import type { AppConfig } from '../src/model/AppConfig';
-import type { ModData } from '../src/model/Mod';
+import { ModErrorType } from '../src/model/CollectionValidation';
+import { ModType, type ModData } from '../src/model/Mod';
 import type { ModCollection } from '../src/model/ModCollection';
+import { createDefaultAppConfig } from '../src/shared/app-config-defaults';
 import { buildSteamDependencies, buildWorkshopIds, createPick, runTimedLoop, seededRandom } from './workload-shared';
 
 const PARTS = ['Laser Blaster', 'Battery', 'Turret', 'Wheel', 'Shield', 'Rocket', 'Antenna', 'Drill'];
@@ -30,7 +32,7 @@ function buildWorkload(modCount: number): { session: SessionMods; collection: Mo
 		return {
 			uid: `workshop:${workshopID}`,
 			id: `${pick(PARTS).replace(/\s+/g, '')}${index}`,
-			type: 'workshop',
+			type: ModType.WORKSHOP,
 			name: `${pick(PARTS)} ${index}`,
 			workshopID,
 			subscribed: rand() < 0.9,
@@ -41,29 +43,31 @@ function buildWorkload(modCount: number): { session: SessionMods; collection: Mo
 			steamDependenciesFetchedAt: now - 1000,
 			authors: ['Someone'],
 			tags: []
-		} as ModData;
+		};
 	});
 
 	const session = new SessionMods(undefined, mods);
 	hydrateSessionMods(session, new Map());
-	const collection = { name: 'All', mods: mods.map((m) => m.uid) } as unknown as ModCollection;
+	const collection: ModCollection = { name: 'All', mods: mods.map((m) => m.uid) };
 
-	const ignored = new Map<number, Record<string, string[]>>();
-	for (let t = 0; t < 3; t += 1) {
+	const ignored = new Map<ModErrorType, Record<string, string[]>>();
+	const ignoredErrorTypes = [ModErrorType.INVALID_ID, ModErrorType.MISSING_DEPENDENCIES, ModErrorType.INCOMPATIBLE_MODS];
+	for (const errorType of ignoredErrorTypes) {
 		const byUid: Record<string, string[]> = {};
 		for (let i = 0; i < 300; i += 1) byUid[`workshop:${2500000000 + i * 7}`] = [`dep-${i}`, `dep-${i + 1}`];
-		ignored.set(t, byUid);
+		ignored.set(errorType, byUid);
 	}
 	const userOverrides = new Map<string, { id: string; tags: string[] }>();
 	for (let i = 0; i < 500; i += 1) userOverrides.set(`workshop:${2500000000 + i}`, { id: `id-${i}`, tags: [`t${i}`] });
 
-	const config = {
+	const config: AppConfig = {
+		...createDefaultAppConfig('win32'),
 		workshopID: BigInt(322170),
 		localDir: 'C:/games/TT',
 		treatNuterraSteamBetaAsEquivalent: true,
 		ignoredValidationErrors: ignored,
 		userOverrides
-	} as unknown as AppConfig;
+	};
 
 	return { session, collection, config };
 }
@@ -88,9 +92,7 @@ function main() {
 		keyMs += performance.now() - keyStartedAt;
 	});
 
-	console.log(
-		`validation-workload: ${iterations} validations over ${modCount} mods in ${elapsedSeconds.toFixed(2)}s`
-	);
+	console.log(`validation-workload: ${iterations} validations over ${modCount} mods in ${elapsedSeconds.toFixed(2)}s`);
 	console.log(
 		`SECONDARY validate_ms=${(validateMs / iterations).toFixed(3)} key_ms=${(keyMs / iterations).toFixed(3)} errors=${Object.keys(firstErrors).length} key_length=${firstKey.length}`
 	);

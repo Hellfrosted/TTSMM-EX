@@ -8,7 +8,7 @@
 // Env: FA_SORT_ROWS (default 2000), FA_SORT_SECONDS (default 6)
 
 import { sortMainCollectionRows, type MainCollectionSorter } from '../src/renderer/components/collections/main-collection-table-model';
-import { compareModDataAuthors, compareModDataDisplayId, compareModDataDisplayName, type ModData } from '../src/model/Mod';
+import { compareModDataAuthors, compareModDataDisplayId, compareModDataDisplayName, ModType, type ModData } from '../src/model/Mod';
 import type { DisplayModData } from '../src/model/CollectionValidation';
 import { addToMap, averageMs, createPick, runTimedLoop, seededRandom } from './workload-shared';
 
@@ -28,14 +28,14 @@ function buildRows(rowCount: number): DisplayModData[] {
 		const mod: ModData = {
 			uid: workshopID !== undefined ? `workshop:${workshopID}` : `local:${index}`,
 			id: rand() < 0.8 ? name.replace(/\s+/g, '') : null,
-			type: workshopID !== undefined ? 'workshop' : 'local',
+			type: workshopID !== undefined ? ModType.WORKSHOP : ModType.LOCAL,
 			name: rand() < 0.92 ? name : undefined,
 			authors: Array.from({ length: Math.floor(rand() * 3) }, () => pick(AUTHORS)),
 			tags: [],
 			workshopID,
 			...(rand() < 0.12 ? { overrides: { id: `custom_${index % 97}` } } : {})
 		};
-		return mod as DisplayModData;
+		return mod;
 	});
 }
 

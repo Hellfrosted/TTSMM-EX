@@ -91,7 +91,7 @@ function buildSyntheticIndex(recordCount: number): PersistedBlockLookupIndex {
 		sourcePath: index === 0 ? 'StreamingAssets/aa/standalone.json' : `workshop/content/322170/${2500000000 + index}/mod.json`,
 		workshopId: index === 0 ? '0' : `${2500000000 + index}`,
 		modTitle: index === 0 ? 'Vanilla' : pick(MOD_TITLES),
-		sourceKind: (index === 0 ? 'vanilla' : rand() < 0.3 ? 'json' : 'bundle') as BlockLookupRecord['sourceKind'],
+		sourceKind: index === 0 ? 'vanilla' : rand() < 0.3 ? 'json' : 'bundle',
 		size: 4096 + Math.floor(rand() * 1_000_000),
 		mtimeMs: 1_750_000_000_000 + Math.floor(rand() * 100_000_000)
 	}));
@@ -178,9 +178,7 @@ function main() {
 	console.log(
 		`block-lookup-search-workload: ${iterations} searches over ${recordCount} records in ${elapsedSeconds.toFixed(2)}s (${returnedRows} rows returned)`
 	);
-	console.log(
-		`SECONDARY create_warm_ms=${createWarmMs.toFixed(3)} cold_search_ms=${coldMsPerCall.toFixed(3)} cold_rows=${coldRows}`
-	);
+	console.log(`SECONDARY create_warm_ms=${createWarmMs.toFixed(3)} cold_search_ms=${coldMsPerCall.toFixed(3)} cold_rows=${coldRows}`);
 }
 
 if (import.meta.main) {

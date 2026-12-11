@@ -6,7 +6,7 @@
 // Env: FA_GRAPH_MODS (default 2000), FA_GRAPH_SECONDS (default 6)
 
 import { hydrateSessionMods, SessionMods } from '../src/model/SessionMods';
-import type { ModData, ModDataOverride, ModType } from '../src/model/Mod';
+import { ModType, type ModData, type ModDataOverride } from '../src/model/Mod';
 import { buildSteamDependencies, buildWorkshopIds, createPick, runTimedLoop, seededRandom } from './workload-shared';
 
 const NAME_PARTS = [
@@ -52,7 +52,7 @@ function buildSession(modCount: number): { session: SessionMods; overrides: Map<
 		return {
 			uid: isWorkshop ? `workshop:${workshopID}` : `local:${index}`,
 			id: rand() < 0.8 ? name.replace(/\s+/g, '') : null,
-			type: (isWorkshop ? 'workshop' : rand() < 0.8 ? 'local' : 'ttqmm') as ModType,
+			type: isWorkshop ? ModType.WORKSHOP : rand() < 0.8 ? ModType.LOCAL : ModType.TTQMM,
 			name,
 			workshopID: isWorkshop ? workshopID : undefined,
 			authors: ['Someone'],
