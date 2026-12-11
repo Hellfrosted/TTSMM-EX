@@ -1,6 +1,6 @@
 {
 	"name": "terratech-steam-mod-manager-ex",
-	"version": "2.1.0",
+	"version": "2.2.0",
 	"private": true,
 	"description": "Mod loader for TerraTech that handles Steam Workshop mod configurations",
 	"keywords": [
