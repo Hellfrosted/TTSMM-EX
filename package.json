@@ -139,12 +139,12 @@
 	"devEngines": {
 		"runtime": {
 			"name": "node",
-			"version": ">=24.15 <25 || >=26 <27",
+			"version": ">=26 <27",
 			"onFail": "error"
 		}
 	},
 	"engines": {
-		"node": ">=24.15 <25 || >=26 <27",
+		"node": ">=26 <27",
 		"pnpm": ">=12 <13"
 	},
 	"packageManager": "pnpm@12.29.0",
