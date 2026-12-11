@@ -100,7 +100,10 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 	const { selectingDirectory, selectingPathTarget, modalType, editingContextIndex, modalSnapshot } = uiState;
 
 	useEffect(() => {
-		form.reset(createEditingConfig(config));
+		// Adopt the newly published config for untouched fields while keeping
+		// dirty edits: a slow table-settings write (or any other publisher)
+		// must not discard an unsaved Settings draft when it completes.
+		form.reset(createEditingConfig(config), { keepDirty: true, keepDirtyValues: true });
 		// oxlint-disable-next-line react/set-state-in-effect -- resetting RHF + UI state on external config replacement is an external-store sync; deriving during render would call form.reset in render.
 		setUiState(defaultSettingsFormUiState);
 	}, [config, form]);

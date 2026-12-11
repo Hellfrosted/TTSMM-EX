@@ -6,6 +6,31 @@ import { useSettingsForm } from '../../renderer/hooks/useSettingsForm';
 import { createAppState, createTestWrapper } from './test-utils';
 
 describe('useSettingsForm', () => {
+	it('keeps dirty field edits when config is republished externally', () => {
+		const base = createAppState();
+		const { result, rerender } = renderHook(({ state }) => useSettingsForm(state), {
+			initialProps: { state: base },
+			wrapper: createTestWrapper()
+		});
+
+		act(() => {
+			result.current.setField(AppConfigKeys.GAME_EXEC, 'draft.exe');
+		});
+		expect(result.current.editingConfig.gameExec).toBe('draft.exe');
+
+		// A table-settings write completing publishes a new config object;
+		// untouched fields adopt it, the dirty draft field survives.
+		rerender({
+			state: {
+				...base,
+				config: { ...base.config, viewConfigs: { modsBrowser: { smallRows: true } } }
+			}
+		});
+
+		expect(result.current.editingConfig.gameExec).toBe('draft.exe');
+		expect(result.current.editingConfig.viewConfigs.modsBrowser?.smallRows).toBe(true);
+	});
+
 	it('releases the navigation guard when the settings form unmounts', () => {
 		const appState = createAppState();
 		const { result, unmount } = renderHook(() => useSettingsForm(appState), {
