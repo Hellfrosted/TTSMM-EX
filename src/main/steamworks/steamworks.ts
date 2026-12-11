@@ -1,4 +1,5 @@
 // A wrapper interface around Greenworks written in ts
+import { createRequire } from 'node:module';
 import log from 'electron-log';
 import {
 	// Steam API
@@ -26,6 +27,11 @@ import {
 let greenworksModule: unknown;
 let greenworksLoadError: Error | undefined;
 
+// The bundled main process is CJS and has a global require; ESM contexts
+// (e.g. the vite-plus/register Electron worker scripts) do not, so fall
+// back to createRequire anchored at this module.
+const nativeRequire = typeof require === 'function' ? require : createRequire(import.meta.url);
+
 const getGreenworksModule = () => {
 	if (greenworksModule) {
 		return greenworksModule;
@@ -34,7 +40,7 @@ const getGreenworksModule = () => {
 		return undefined;
 	}
 	try {
-		greenworksModule = require('greenworks');
+		greenworksModule = nativeRequire('greenworks');
 		return greenworksModule;
 	} catch (error) {
 		greenworksLoadError = error instanceof Error ? error : new Error(String(error));

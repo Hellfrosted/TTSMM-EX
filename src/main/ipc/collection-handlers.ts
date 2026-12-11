@@ -2,6 +2,7 @@ import type { IpcMain } from 'electron';
 import { app } from 'electron';
 
 import { ValidChannel } from '../../model';
+import type { AppConfig } from '../../model';
 import type { CollectionLifecycleResult } from '../../shared/collection-lifecycle';
 import { saveExistingCollectionContent } from '../collection-content-save';
 import {
@@ -31,6 +32,22 @@ interface UserDataPathProvider {
 	getUserDataPath: () => string;
 }
 
+function withStoredConfig(command: CollectionLifecycleCommand, config: AppConfig): CollectionLifecycleCommand {
+	switch (command.type) {
+		case 'create':
+			return { request: { ...command.request, config }, type: 'create' };
+		case 'duplicate':
+			return { request: { ...command.request, config }, type: 'duplicate' };
+		case 'rename':
+			return { request: { ...command.request, config }, type: 'rename' };
+		case 'delete':
+			return { request: { ...command.request, config }, type: 'delete' };
+		case 'switch':
+			return { request: { ...command.request, config }, type: 'switch' };
+	}
+	throw new Error('Unknown collection lifecycle command');
+}
+
 function runAuthoritativeLifecycle(userDataPath: string, command: CollectionLifecycleCommand) {
 	return runConfigTransaction(userDataPath, async () => {
 		const stored = await runMain(readConfigFileEffect(configFilePath(userDataPath), false));
@@ -58,13 +75,7 @@ function runAuthoritativeLifecycle(userDataPath: string, command: CollectionLife
 		beginCollectionLifecycleJournal(userDataPath, names);
 		let result: CollectionLifecycleResult;
 		try {
-			result = await runMain(
-				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- spreading command preserves its discriminated shape; only the config is replaced with the stored config read above.
-				runCollectionLifecycle(userDataPath, {
-					...command,
-					request: { ...command.request, config: stored }
-				} as CollectionLifecycleCommand)
-			);
+			result = await runMain(runCollectionLifecycle(userDataPath, withStoredConfig(command, stored)));
 		} catch (error) {
 			try {
 				recoverCollectionLifecycleJournal(userDataPath);

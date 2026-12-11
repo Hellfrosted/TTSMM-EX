@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ValidGreenworksChannels } from '../../main/steamworks/types';
 
 const mockSteamworks = {
-	on: vi.fn<(channel: ValidGreenworksChannels, callback: (steamID: string) => void) => void>(),
+	on: vi.fn<(channel: ValidGreenworksChannels, callback: (steamID: string | { getRawSteamID: () => string }) => void) => void>(),
 	requestUserInformation: vi.fn<(steamID: string, nameOnly: boolean) => boolean>(),
 	getFriendPersonaName: vi.fn<(steamID: string) => string>()
 };
@@ -12,7 +12,7 @@ vi.mock('../../main/steamworks', () => ({
 }));
 
 describe('steam persona resolution', () => {
-	let personaStateChangeListener: ((steamID: string) => void) | undefined;
+	let personaStateChangeListener: ((steamID: string | { getRawSteamID: () => string }) => void) | undefined;
 
 	beforeEach(() => {
 		vi.resetModules();
@@ -47,7 +47,8 @@ describe('steam persona resolution', () => {
 			expect(personaStateChangeListener).toBeDefined();
 		});
 
-		personaStateChangeListener?.('123');
+		// greenworks emits a SteamID object with the persona-state-change event.
+		personaStateChangeListener?.({ getRawSteamID: () => '123' });
 
 		await expect(firstLookup).resolves.toBe('Player One');
 		await expect(secondLookup).resolves.toBe('Player One');

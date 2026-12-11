@@ -368,7 +368,10 @@ export const populateWorkshopModMetadata = Effect.fnUntraced(function* (
 	potentialMod.preview = steamUGCDetails.previewURL;
 
 	const snapshotAuthor = steamUGCDetails.authorName;
-	const author = snapshotAuthor ?? (yield* (yield* SteamPersonaCache).resolve(steamUGCDetails.steamIDOwner));
+	// A snapshot/cache entry can carry the raw owner id as its author name
+	// when Steam returned no persona; never surface that as an author.
+	const usableSnapshotAuthor = snapshotAuthor && snapshotAuthor !== steamUGCDetails.steamIDOwner ? snapshotAuthor : undefined;
+	const author = usableSnapshotAuthor ?? (yield* (yield* SteamPersonaCache).resolve(steamUGCDetails.steamIDOwner));
 	if (author !== undefined) {
 		potentialMod.authors = [author];
 	}

@@ -23,7 +23,7 @@ const rowSchema = Schema.Struct({
 	path: Schema.optional(Schema.String),
 	fileName: Schema.optional(Schema.String),
 	workshopId: Schema.optional(Schema.String),
-	tags: Schema.optional(Schema.Array(Schema.String)),
+	tags: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
 	previewUrl: Schema.optional(Schema.String),
 	detail: Schema.optional(Schema.String),
 	canStableAdd: Schema.Boolean,
@@ -47,11 +47,9 @@ export function parsePopulationScan(channel: ValidChannel, payload: unknown): Po
 }
 
 export function parsePopulationFileOperation(channel: ValidChannel, payload: unknown): PopulationPoolFileOperationRequest {
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges the readonly schema-inferred row type to the contract type.
-	return parseEffectIpcPayload(channel, fileOperationSchema, payload) as PopulationPoolFileOperationRequest;
+	return parseEffectIpcPayload(channel, fileOperationSchema, payload);
 }
 
 export function parsePopulationWorkshopRequest(channel: ValidChannel, payload: unknown): PopulationPoolCreateWorkshopRequest {
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Effect Schema decode validates the payload at runtime; the assertion only bridges the readonly schema-inferred row type to the contract type.
-	return parseEffectIpcPayload(channel, workshopRequestSchema, payload) as PopulationPoolCreateWorkshopRequest;
+	return parseEffectIpcPayload(channel, workshopRequestSchema, payload);
 }

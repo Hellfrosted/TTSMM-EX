@@ -1,33 +1,16 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import electronPath from 'electron';
-import { releaseAppNodeModulesPath, repoRoot } from './lib/paths';
+import { createElectronWorker } from './lib/electron-worker';
+import { repoRoot } from './lib/paths';
 import { fenceMessage } from './lib/terminal-style';
 
-if (typeof electronPath !== 'string') {
-	throw new Error('Electron binary path is not a string.');
-}
-const electronBinary = electronPath;
-const outputPath = path.join(os.tmpdir(), 'ttsmm-workshop-snapshot-output.json');
-const workerDir = path.join(repoRoot, 'scripts', '.tmp');
-const workerPath = path.join(workerDir, 'ttsmm-workshop-snapshot-worker.ts');
+const { cleanup, outputPath, run } = createElectronWorker({
+	outputFileName: 'ttsmm-workshop-snapshot-output.json',
+	workerFileName: 'ttsmm-workshop-snapshot-worker.ts'
+});
 const steamworksModulePath = path.join(repoRoot, 'src', 'main', 'steamworks', 'index.ts').replace(/\\/g, '/');
 const snapshotPath = path.join(repoRoot, 'src', 'main', 'workshop-snapshot.json');
 const expectedAppId = 285920;
-
-function cleanup() {
-	if (fs.existsSync(outputPath)) {
-		fs.rmSync(outputPath, { force: true });
-	}
-	if (fs.existsSync(workerPath)) {
-		fs.rmSync(workerPath, { force: true });
-	}
-	if (fs.existsSync(workerDir) && fs.readdirSync(workerDir).length === 0) {
-		fs.rmSync(workerDir, { recursive: true, force: true });
-	}
-}
 
 const workerScript = `
 import fs from 'fs';
@@ -41,8 +24,9 @@ function writeOutput(value) {
 	fs.writeFileSync(${JSON.stringify(outputPath)}, JSON.stringify(value, null, 2));
 }
 
-function usablePersonaName(name) {
-	return typeof name === 'string' && name.length > 0 && name !== '[unknown]';
+function usablePersonaName(name, steamIDOwner) {
+	// Steam echoes the raw id back when no persona is known; that is not a name.
+	return typeof name === 'string' && name.length > 0 && name !== '[unknown]' && name !== steamIDOwner;
 }
 
 (async () => {
@@ -97,7 +81,7 @@ function usablePersonaName(name) {
 		const personaNames = new Map();
 		for (const ownerId of ownerIds) {
 			const name = Steamworks.getFriendPersonaName(ownerId);
-			if (usablePersonaName(name)) {
+			if (usablePersonaName(name, ownerId)) {
 				personaNames.set(ownerId, name);
 			}
 		}
@@ -112,9 +96,11 @@ function usablePersonaName(name) {
 					}
 				};
 				Steamworks.on(PERSONA_STATE_CHANGE, (steamID) => {
-					const name = Steamworks.getFriendPersonaName(steamID);
-					if (usablePersonaName(name)) {
-						personaNames.set(steamID.toString(), name);
+					// greenworks emits a SteamID object here, not a raw string id.
+					const rawSteamID = typeof steamID === 'string' ? steamID : steamID.getRawSteamID();
+					const name = Steamworks.getFriendPersonaName(rawSteamID);
+					if (usablePersonaName(name, rawSteamID)) {
+						personaNames.set(rawSteamID, name);
 					}
 					if (ownerIds.every((ownerId) => personaNames.has(ownerId))) {
 						done();
@@ -132,7 +118,7 @@ function usablePersonaName(name) {
 			for (const ownerId of unknownOwnerIds) {
 				if (!personaNames.has(ownerId)) {
 					const name = Steamworks.getFriendPersonaName(ownerId);
-					if (usablePersonaName(name)) {
+					if (usablePersonaName(name, ownerId)) {
 						personaNames.set(ownerId, name);
 					}
 				}
@@ -167,28 +153,9 @@ function usablePersonaName(name) {
 })();
 `;
 
-fs.mkdirSync(workerDir, { recursive: true });
-fs.writeFileSync(workerPath, workerScript);
-if (fs.existsSync(outputPath)) {
-	fs.rmSync(outputPath, { force: true });
-}
-
 try {
-	const result = spawnSync(electronBinary, [workerPath], {
-		cwd: repoRoot,
-		env: {
-			...process.env,
-			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
-			NODE_OPTIONS: '--import=vite-plus/register'
-		},
-		stdio: 'pipe',
-		encoding: 'utf8',
-		timeout: 600_000
-	});
+	const result = run(workerScript, 600_000);
 
-	if (result.error) {
-		throw result.error;
-	}
 	if (!fs.existsSync(outputPath)) {
 		throw new Error(
 			fenceMessage(
