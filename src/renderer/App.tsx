@@ -25,6 +25,7 @@ import { appCssVariables } from './theme';
 const loadCollectionView = () => import('./views/CollectionView');
 const loadSettingsView = () => import('./views/SettingsView');
 const loadBlockLookupView = () => import('./views/BlockLookupView');
+const loadModsBrowserView = () => import('./views/ModsBrowserView');
 const loadPopulationPoolView = () => import('./views/PopulationPoolView');
 const loadMenuBar = () => import('./components/MenuBar');
 
@@ -48,6 +49,11 @@ const PopulationPoolViewLazy = lazy(async () => {
 	return { default: module.PopulationPoolView };
 });
 
+const ModsBrowserViewLazy = lazy(async () => {
+	const module = await loadModsBrowserView();
+	return { default: module.ModsBrowserView };
+});
+
 const MenuBarLazy = lazy(async () => {
 	const module = await loadMenuBar();
 	return { default: module.default };
@@ -57,7 +63,7 @@ let initialSteamworksVerificationRequested = false;
 
 interface AppViewStageProps extends PropsWithChildren {
 	active: boolean;
-	name: 'loading' | 'collections' | 'population-pool' | 'settings' | 'block-lookup';
+	name: 'loading' | 'collections' | 'population-pool' | 'settings' | 'block-lookup' | 'mods-browser';
 	overflow?: 'auto' | 'hidden';
 }
 
@@ -162,6 +168,21 @@ const BlockLookupStageView = memo(function BlockLookupStageView() {
 	return <BlockLookupViewLazy appState={appState} />;
 });
 
+const ModsBrowserStageView = memo(function ModsBrowserStageView() {
+	const activeCollection = useAppStateSelector((state) => state.activeCollection);
+	const config = useAppStateSelector((state) => state.config);
+	const updateState = useAppStateSelector((state) => state.updateState);
+	const appState = useMemo(
+		() => ({
+			activeCollection,
+			config,
+			updateState
+		}),
+		[activeCollection, config, updateState]
+	);
+	return <ModsBrowserViewLazy appState={appState} />;
+});
+
 const PopulationPoolStageView = memo(function PopulationPoolStageView() {
 	const config = useAppStateSelector((state) => state.config);
 	const updateState = useAppStateSelector((state) => state.updateState);
@@ -183,6 +204,7 @@ function preloadWorkspaceRoutes() {
 	void loadSettingsView();
 	void loadPopulationPoolView();
 	void loadBlockLookupView();
+	void loadModsBrowserView();
 }
 
 function getWorkspaceStageKey(pathname: string): keyof AppShellMountedStages {
@@ -191,14 +213,17 @@ function getWorkspaceStageKey(pathname: string): keyof AppShellMountedStages {
 		? 'settings'
 		: routeKind === 'block-lookup'
 			? 'blockLookup'
-			: routeKind === 'population-pool'
-				? 'populationPool'
-				: 'collections';
+			: routeKind === 'mods-browser'
+				? 'modsBrowser'
+				: routeKind === 'population-pool'
+					? 'populationPool'
+					: 'collections';
 }
 
 interface AppShellMountedStages {
 	blockLookup: boolean;
 	collections: boolean;
+	modsBrowser: boolean;
 	populationPool: boolean;
 	settings: boolean;
 }
@@ -222,6 +247,7 @@ function useMountedWorkspaceStages(currentPathname: string) {
 	const [mountedStages, setMountedStages] = useState<AppShellMountedStages>({
 		blockLookup: initialRouteKind === 'block-lookup',
 		collections: initialRouteKind === 'collections',
+		modsBrowser: initialRouteKind === 'mods-browser',
 		populationPool: initialRouteKind === 'population-pool',
 		settings: initialRouteKind === 'settings'
 	});
@@ -402,6 +428,15 @@ function AppShellStages({ appShell, mountedStages }: { appShell: AppShellViewMod
 				title="Loading block lookup"
 			>
 				<BlockLookupStageView />
+			</WorkspaceStage>
+			<WorkspaceStage
+				active={appShell.showModsBrowser}
+				detail="Preparing the Workshop catalogue, subscription state, and dependency details."
+				mounted={mountedStages.modsBrowser}
+				name="mods-browser"
+				title="Loading Mods Browser"
+			>
+				<ModsBrowserStageView />
 			</WorkspaceStage>
 			<WorkspaceStage
 				active={appShell.showPopulationPool}

@@ -61,7 +61,10 @@
 }
 
 .PopulationPoolTitle p,
+.ModsBrowserTitle p,
 .PopulationPoolInspector p,
+.ModsBrowserInspector p,
+.ModsBrowserRefreshMessage,
 .PopulationPoolEmptyState,
 .PopulationPoolWarning,
 .PopulationPoolError {
@@ -77,6 +80,7 @@
 
 .PopulationPathStatusItem,
 .PopulationPoolInspector,
+.ModsBrowserInspector,
 .PopulationPoolTablePane {
 	border: var(--app-border-hairline);
 	background: var(--app-color-surface);
@@ -106,13 +110,16 @@
 	overflow-wrap: anywhere;
 }
 
-.PopulationPoolToolbar {
+.PopulationPoolToolbar,
+.ModsBrowserToolbar,
+.ModsBrowserRefreshActions {
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 10px;
 }
 
-.PopulationPoolSearchControl {
+.PopulationPoolSearchControl,
+.ModsBrowserSearchControl {
 	position: relative;
 	display: flex;
 	flex: 0 1 35rem;
@@ -120,13 +127,15 @@
 	align-items: center;
 }
 
-.PopulationPoolSearchControl .DesktopInput {
+.PopulationPoolSearchControl .DesktopInput,
+.ModsBrowserSearchControl .DesktopInput {
 	width: 100%;
 	min-width: 0;
 	padding-left: 38px;
 }
 
-.PopulationPoolSearchIcon {
+.PopulationPoolSearchIcon,
+.ModsBrowserSearchIcon {
 	position: absolute;
 	left: 12px;
 	z-index: 1;
@@ -135,20 +144,23 @@
 }
 
 .PopulationPoolCompactToggle,
-.PopulationPoolColumnControl,
-.PopulationPoolColumnControl label {
+.ModsBrowserCompactToggle,
+.TableColumnControl,
+.TableColumnControl label {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	color: var(--app-color-text-muted);
 }
 
-.PopulationPoolFilters {
+.PopulationPoolFilters,
+.ModsBrowserFilters {
 	flex-wrap: wrap;
 	gap: 8px;
 }
 
-.PopulationPoolFilters button {
+.PopulationPoolFilters button,
+.ModsBrowserFilters button {
 	min-height: 32px;
 	padding: 0 10px;
 	border: var(--app-border-hairline);
@@ -161,7 +173,8 @@
 	cursor: pointer;
 }
 
-.PopulationPoolFilters button[aria-pressed='true'] {
+.PopulationPoolFilters button[aria-pressed='true'],
+.ModsBrowserFilters button[aria-pressed='true'] {
 	background: var(--app-color-surface-elevated);
 	color: var(--app-color-text-base);
 }
@@ -181,7 +194,7 @@
 	overflow: auto;
 }
 
-.PopulationPoolColumnControls {
+.TableColumnControls {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 10px;
@@ -190,7 +203,7 @@
 	background: color-mix(in srgb, var(--app-color-surface) 86%, var(--app-color-surface-elevated));
 }
 
-.PopulationPoolColumnControls input[type='number'] {
+.TableColumnControls input[type='number'] {
 	width: 74px;
 }
 
@@ -256,7 +269,9 @@
 	gap: 8px;
 }
 
-.PopulationPoolError {
+.PopulationPoolError,
+.ModsBrowserWarning,
+.ModsBrowserError {
 	color: var(--app-color-danger-text);
 }
 
@@ -1736,7 +1751,8 @@ a:hover {
 	height: 100%;
 }
 
-.BlockLookupVirtualShell {
+.BlockLookupVirtualShell,
+.ModsBrowserVirtualShell {
 	position: relative;
 	width: 100%;
 	height: 100%;
@@ -1748,7 +1764,8 @@ a:hover {
 	overflow: hidden;
 }
 
-.BlockLookupVirtualScroll {
+.BlockLookupVirtualScroll,
+.ModsBrowserVirtualScroll {
 	width: 100%;
 	height: 100%;
 	min-width: 0;
@@ -1761,7 +1778,8 @@ a:hover {
 	overflow-x: auto;
 }
 
-.BlockLookupVirtualTable {
+.BlockLookupVirtualTable,
+.ModsBrowserVirtualTable {
 	border-collapse: separate;
 	border-spacing: 0;
 	table-layout: fixed;
@@ -1770,14 +1788,16 @@ a:hover {
 	font-variant-numeric: tabular-nums;
 }
 
-.BlockLookupVirtualTableHeader {
+.BlockLookupVirtualTableHeader,
+.ModsBrowserVirtualTableHeader {
 	position: sticky;
 	top: 0;
 	z-index: 3;
 	background: var(--app-color-table-header);
 }
 
-.BlockLookupVirtualTableHeader th {
+.BlockLookupVirtualTableHeader th,
+.ModsBrowserVirtualTableHeader th {
 	height: 42px;
 	padding: 0 8px;
 	color: var(--app-color-table-header-text);
@@ -1791,7 +1811,8 @@ a:hover {
 	overflow: hidden;
 }
 
-.BlockLookupVirtualHeaderButton {
+.BlockLookupVirtualHeaderButton,
+.ModsBrowserVirtualHeaderButton {
 	position: relative;
 	z-index: 2;
 	display: inline-flex;
@@ -1840,13 +1861,15 @@ a:hover {
 	width: 260px;
 }
 
-.BlockLookupVirtualHeaderButton:focus-visible {
+.BlockLookupVirtualHeaderButton:focus-visible,
+.ModsBrowserVirtualHeaderButton:focus-visible {
 	outline: none;
 	border-radius: var(--app-radius-sm);
 	box-shadow: var(--app-shadow-focus-ring);
 }
 
-.BlockLookupVirtualSortIndicator {
+.BlockLookupVirtualSortIndicator,
+.ModsBrowserVirtualSortIndicator {
 	position: absolute;
 	right: 2px;
 	color: var(--app-color-text-muted);
@@ -1854,13 +1877,15 @@ a:hover {
 	line-height: 1;
 }
 
-.BlockLookupVirtualTableBody {
+.BlockLookupVirtualTableBody,
+.ModsBrowserVirtualTableBody {
 	position: relative;
 	display: block;
 	min-width: 100%;
 }
 
-.BlockLookupVirtualRow {
+.BlockLookupVirtualRow,
+.ModsBrowserVirtualRow {
 	position: absolute;
 	left: 0;
 	top: 0;
@@ -1871,11 +1896,13 @@ a:hover {
 	overflow: hidden;
 }
 
-.BlockLookupVirtualRow:hover {
+.BlockLookupVirtualRow:hover,
+.ModsBrowserVirtualRow:hover {
 	background: var(--app-color-table-row-hover);
 }
 
-.BlockLookupVirtualRow:focus-visible {
+.BlockLookupVirtualRow:focus-visible,
+.ModsBrowserVirtualRow:focus-visible {
 	outline: 2px solid color-mix(in srgb, var(--app-color-text-base) 78%, var(--app-color-primary) 22%);
 	outline-offset: -2px;
 }
@@ -1901,14 +1928,16 @@ a:hover {
 }
 
 .BlockLookupVirtualTableHeader .BlockLookupVirtualFillerCell,
-.MainCollectionVirtualTableHeader .MainCollectionVirtualFillerCell {
+.MainCollectionVirtualTableHeader .MainCollectionVirtualFillerCell,
+.ModsBrowserVirtualTableHeader .ModsBrowserVirtualFillerCell {
 	padding: 0;
 	width: auto;
 	min-width: 0;
 }
 
 .BlockLookupVirtualRow > .BlockLookupVirtualFillerCell,
-.MainCollectionVirtualRow > .MainCollectionVirtualFillerCell {
+.MainCollectionVirtualRow > .MainCollectionVirtualFillerCell,
+.ModsBrowserVirtualRow > .ModsBrowserVirtualFillerCell {
 	flex: 1 1 auto;
 	min-width: 0;
 	padding: 0;
@@ -2049,7 +2078,8 @@ a:hover {
 	opacity: 0.62;
 }
 
-.BlockLookupVirtualRow.is-selected > .BlockLookupVirtualCell {
+.BlockLookupVirtualRow.is-selected > .BlockLookupVirtualCell,
+.ModsBrowserVirtualRow.is-selected > .ModsBrowserVirtualCell {
 	background: color-mix(in srgb, var(--app-color-primary) 14%, transparent);
 }
 
@@ -2811,7 +2841,8 @@ a:hover {
 		box-shadow var(--app-motion-duration-fast) var(--app-motion-ease-out);
 }
 
-.MainCollectionTagHeaderFilterButton > span:first-of-type {
+.MainCollectionTagHeaderFilterButton > span:first-of-type,
+.ModsBrowserCellText {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3529,5 +3560,114 @@ a:hover {
 
 	.BlockLookupDetailsGrid {
 		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.ModsBrowserView {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	background: var(--app-color-bg);
+}
+
+.ModsBrowserVirtualScroll {
+	overflow-x: auto;
+}
+
+.ModsBrowserContent {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.ModsBrowserTablePane {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ModsBrowserVirtualRow > .ModsBrowserVirtualCell {
+	display: flex;
+	align-items: center;
+	height: 56px;
+	min-height: 56px;
+	padding: 8px;
+	border-bottom: var(--app-border-hairline);
+	box-sizing: border-box;
+	overflow: hidden;
+}
+
+.ModsBrowserVirtualRow.is-compact > .ModsBrowserVirtualCell {
+	height: 40px;
+	min-height: 40px;
+	padding-top: 2px;
+	padding-bottom: 2px;
+}
+
+.ModsBrowserMutedText {
+	color: var(--app-color-text-muted);
+}
+
+.ModsBrowserPreviewImage {
+	width: 64px;
+	height: 40px;
+	border: var(--app-border-hairline);
+	border-radius: var(--app-radius-sm);
+	object-fit: cover;
+}
+
+.ModsBrowserVirtualEmpty {
+	position: absolute;
+	inset: 42px 0 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	color: var(--app-color-text-muted);
+	text-align: center;
+	pointer-events: none;
+}
+
+.ModsBrowserInspector {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(360px, 34vw);
+	min-width: 280px;
+	padding: 12px;
+	overflow: auto;
+}
+
+.ModsBrowserInspectorActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ModsBrowserDependencyList {
+	margin: 4px 0;
+	padding-left: 18px;
+}
+
+.ModsBrowserDescription {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+	.ModsBrowserContent {
+		flex-direction: column;
+	}
+
+	.ModsBrowserInspector {
+		width: 100%;
+		min-width: 0;
+		min-height: 0;
 	}
 }

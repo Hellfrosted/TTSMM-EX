@@ -5,6 +5,7 @@ import { registerCollectionHandlers } from './collection-handlers';
 import { registerConfigHandlers } from './config-handlers';
 import { registerGameHandlers } from './game-handlers';
 import { registerModHandlers } from './mod-handlers';
+import { registerModsBrowserHandlers } from './mods-browser-handlers';
 import { registerPopulationPoolHandlers } from './population-pool-handlers';
 
 export interface RegisterAllIpcHandlersDeps {
@@ -27,4 +28,5 @@ export function registerAllIpcHandlers(ipcMain: IpcMain, deps: RegisterAllIpcHan
 	registerCollectionHandlers(ipcMain, deps.userDataPathProvider);
 	registerGameHandlers(ipcMain);
 	registerModHandlers(ipcMain, deps.mainWindowProvider, deps.getSteamStatus, deps.tryInitSteamworks);
+	registerModsBrowserHandlers(ipcMain, deps.getSteamStatus);
 }

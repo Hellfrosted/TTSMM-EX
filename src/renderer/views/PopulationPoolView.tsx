@@ -7,6 +7,8 @@ import { POPULATION_POOL_COLUMN_TITLES } from 'shared/population-pool';
 import { normalizedOrder } from 'shared/view-config';
 import api from '../Api';
 import { DesktopButton, DesktopIconButton, DesktopInput } from '../components/DesktopControls';
+import { TableColumnControls } from '../components/table-column-controls';
+import { useTableViewConfigSettings } from '../hooks/use-table-view-config-settings';
 
 interface PopulationPoolViewProps {
 	appState: {
@@ -85,52 +87,6 @@ function cloneConfigWithPopulationPool(config: AppConfig, update: NonNullable<Ap
 	};
 }
 
-function PopulationPoolColumnControls({
-	config,
-	onVisibilityChange,
-	onWidthChange,
-	onMove
-}: {
-	config: AppConfig['viewConfigs']['populationPool'];
-	onVisibilityChange: (column: PopulationPoolColumnKey, visible: boolean) => void;
-	onWidthChange: (column: PopulationPoolColumnKey, width: number | undefined) => void;
-	onMove: (column: PopulationPoolColumnKey, direction: -1 | 1) => void;
-}) {
-	return (
-		<div className="PopulationPoolColumnControls" role="group" aria-label="Population Pool table settings">
-			{POPULATION_POOL_COLUMN_KEYS.map((column) => (
-				<div key={column} className="PopulationPoolColumnControl">
-					<label>
-						<input
-							type="checkbox"
-							checked={config?.columnActiveConfig?.[column] !== false}
-							onChange={(event) => onVisibilityChange(column, event.target.checked)}
-						/>
-						<span>{POPULATION_POOL_COLUMN_TITLES[column]}</span>
-					</label>
-					<input
-						aria-label={`Saved width for ${POPULATION_POOL_COLUMN_TITLES[column]} column`}
-						type="number"
-						min={120}
-						value={config?.columnWidthConfig?.[column] ?? ''}
-						placeholder="Auto"
-						onChange={(event) => {
-							const width = event.currentTarget.valueAsNumber;
-							onWidthChange(column, Number.isFinite(width) ? width : undefined);
-						}}
-					/>
-					<button type="button" aria-label={`Move ${POPULATION_POOL_COLUMN_TITLES[column]} column left`} onClick={() => onMove(column, -1)}>
-						Left
-					</button>
-					<button type="button" aria-label={`Move ${POPULATION_POOL_COLUMN_TITLES[column]} column right`} onClick={() => onMove(column, 1)}>
-						Right
-					</button>
-				</div>
-			))}
-		</div>
-	);
-}
-
 function PopulationPoolActions({
 	row,
 	busy,
@@ -187,115 +143,6 @@ function PopulationPoolInspector({
 			)}
 		</aside>
 	);
-}
-
-function usePopulationPoolSettings(
-	config: AppConfig,
-	updateState: PopulationPoolViewProps['appState']['updateState'],
-	setError: (message: string) => void
-) {
-	const configRef = useRef(config);
-	const persistedConfigRef = useRef(config);
-	const configWrites = useRef(Promise.resolve());
-	const pendingConfigWrites = useRef(0);
-	useEffect(() => {
-		if (pendingConfigWrites.current === 0) {
-			configRef.current = config;
-			persistedConfigRef.current = config;
-		}
-	}, [config]);
-	const persistConfig = useCallback(
-		(update: (config: AppConfig) => AppConfig) => {
-			const nextConfig = update(configRef.current);
-			configRef.current = nextConfig;
-			pendingConfigWrites.current++;
-			updateState({ config: nextConfig });
-			configWrites.current = configWrites.current.then(async () => {
-				try {
-					const baseConfig = persistedConfigRef.current;
-					const persistedConfig = await api.updateConfig(update(baseConfig), baseConfig);
-					if (!persistedConfig) throw new Error('Could not save Population Pool settings');
-					persistedConfigRef.current = persistedConfig;
-				} catch (error) {
-					setError(error instanceof Error ? error.message : String(error));
-				} finally {
-					pendingConfigWrites.current--;
-					if (pendingConfigWrites.current === 0) {
-						configRef.current = persistedConfigRef.current;
-						updateState({ config: persistedConfigRef.current });
-					}
-				}
-			});
-		},
-		[setError, updateState]
-	);
-
-	const updateColumnVisibility = useCallback(
-		(column: PopulationPoolColumnKey, visible: boolean) => {
-			persistConfig((currentConfig) =>
-				cloneConfigWithPopulationPool(currentConfig, {
-					columnActiveConfig: {
-						...currentConfig.viewConfigs.populationPool?.columnActiveConfig,
-						[column]: visible
-					}
-				})
-			);
-		},
-		[persistConfig]
-	);
-
-	const updateColumnWidth = useCallback(
-		(column: PopulationPoolColumnKey, width: number | undefined) => {
-			persistConfig((currentConfig) => {
-				const columnWidthConfig = {
-					...currentConfig.viewConfigs.populationPool?.columnWidthConfig
-				};
-				if (width === undefined) {
-					delete columnWidthConfig[column];
-				} else {
-					columnWidthConfig[column] = width;
-				}
-				return cloneConfigWithPopulationPool(currentConfig, {
-					columnWidthConfig
-				});
-			});
-		},
-		[persistConfig]
-	);
-
-	const moveColumn = useCallback(
-		(column: PopulationPoolColumnKey, direction: -1 | 1) => {
-			persistConfig((currentConfig) => {
-				const currentOrder = normalizedOrder(currentConfig.viewConfigs.populationPool?.columnOrder, POPULATION_POOL_COLUMN_KEYS);
-				const fromIndex = currentOrder.indexOf(column);
-				const toIndex = fromIndex + direction;
-				if (fromIndex < 0 || toIndex < 0 || toIndex >= currentOrder.length) {
-					return currentConfig;
-				}
-				const nextOrder = [...currentOrder];
-				nextOrder.splice(fromIndex, 1);
-				nextOrder.splice(toIndex, 0, column);
-				return cloneConfigWithPopulationPool(currentConfig, {
-					columnOrder: nextOrder
-				});
-			});
-		},
-		[persistConfig]
-	);
-
-	const updateCompactRows = useCallback(
-		(smallRows: boolean) => {
-			persistConfig((currentConfig) => cloneConfigWithPopulationPool(currentConfig, { smallRows }));
-		},
-		[persistConfig]
-	);
-
-	return {
-		updateColumnVisibility,
-		updateColumnWidth,
-		moveColumn,
-		updateCompactRows
-	};
 }
 
 // fallow-ignore-next-line added-suppression
@@ -367,11 +214,14 @@ export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 		};
 	}, [refresh]);
 
-	const { updateColumnVisibility, updateColumnWidth, moveColumn, updateCompactRows } = usePopulationPoolSettings(
+	const { updateColumnVisibility, updateColumnWidth, moveColumn, updateCompactRows } = useTableViewConfigSettings({
+		cloneWithSection: (currentConfig, section) => cloneConfigWithPopulationPool(currentConfig, section),
+		columnKeys: POPULATION_POOL_COLUMN_KEYS,
 		config,
-		updateState,
-		setError
-	);
+		getSection: (currentConfig) => currentConfig.viewConfigs.populationPool,
+		setError,
+		updateState
+	});
 
 	const runOperation = useCallback(
 		async (operation: PopulationPoolOperation, row: PopulationPoolRow) => {
@@ -498,8 +348,11 @@ export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 
 			<div className="PopulationPoolContent">
 				<section className="PopulationPoolTablePane" aria-label="Population Pool table">
-					<PopulationPoolColumnControls
+					<TableColumnControls
+						groupLabel="Population Pool table settings"
+						columns={POPULATION_POOL_COLUMN_KEYS}
 						config={config.viewConfigs.populationPool}
+						titles={POPULATION_POOL_COLUMN_TITLES}
 						onVisibilityChange={updateColumnVisibility}
 						onWidthChange={updateColumnWidth}
 						onMove={moveColumn}

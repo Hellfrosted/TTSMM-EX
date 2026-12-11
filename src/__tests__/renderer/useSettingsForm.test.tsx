@@ -6,6 +6,31 @@ import { useSettingsForm } from '../../renderer/hooks/useSettingsForm';
 import { createAppState, createTestWrapper } from './test-utils';
 
 describe('useSettingsForm', () => {
+	it('keeps dirty field edits when config is republished externally', () => {
+		const base = createAppState();
+		const { result, rerender } = renderHook(({ state }) => useSettingsForm(state), {
+			initialProps: { state: base },
+			wrapper: createTestWrapper()
+		});
+
+		act(() => {
+			result.current.setField(AppConfigKeys.GAME_EXEC, 'draft.exe');
+		});
+		expect(result.current.editingConfig.gameExec).toBe('draft.exe');
+
+		// A table-settings write completing publishes a new config object;
+		// untouched fields adopt it, the dirty draft field survives.
+		rerender({
+			state: {
+				...base,
+				config: { ...base.config, viewConfigs: { modsBrowser: { smallRows: true } } }
+			}
+		});
+
+		expect(result.current.editingConfig.gameExec).toBe('draft.exe');
+		expect(result.current.editingConfig.viewConfigs.modsBrowser?.smallRows).toBe(true);
+	});
+
 	it('releases the navigation guard when the settings form unmounts', () => {
 		const appState = createAppState();
 		const { result, unmount } = renderHook(() => useSettingsForm(appState), {
@@ -100,6 +125,39 @@ describe('useSettingsForm', () => {
 			reloadRequired: false
 		});
 		expect(appState.configErrors).toEqual({});
+	});
+
+	it('clears dirty state after a successful save so a later edit is tracked cleanly', async () => {
+		const appState = createAppState({
+			config: {
+				...DEFAULT_CONFIG,
+				gameExec: 'C:\\Games\\TerraTech\\TerraTechWin64.exe',
+				viewConfigs: {},
+				ignoredValidationErrors: new Map(),
+				userOverrides: new Map()
+			}
+		});
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
+
+		act(() => {
+			result.current.setField(AppConfigKeys.GAME_EXEC, 'D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
+		});
+		expect(appState.madeConfigEdits).toBe(true);
+
+		await act(async () => {
+			await result.current.saveChanges();
+		});
+		expect(appState.madeConfigEdits).toBe(false);
+		expect(result.current.editingConfig.gameExec).toBe('D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
+
+		act(() => {
+			result.current.setField(AppConfigKeys.LOCAL_DIR, 'C:\\Mods');
+		});
+		expect(appState.madeConfigEdits).toBe(true);
+		expect(result.current.editingConfig.gameExec).toBe('D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
+		expect(result.current.editingConfig.localDir).toBe('C:\\Mods');
 	});
 
 	it('marks mod data for reload when NuterraSteam compatibility changes', async () => {

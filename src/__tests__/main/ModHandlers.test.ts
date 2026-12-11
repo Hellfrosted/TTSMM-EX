@@ -58,6 +58,33 @@ describe('mod handlers', () => {
 		}
 	});
 
+	it('reconciles a subscribe that succeeds after the action timeout', async () => {
+		vi.useFakeTimers();
+		let finish: ((result: EResult) => void) | undefined;
+		try {
+			const onLateSuccess = vi.fn<(workshopID: bigint) => void>();
+			const steamworks = {
+				ugcSubscribe: vi.fn<(workshopID: bigint, success: (result: EResult) => void) => void>((_workshopID, success) => {
+					finish = success;
+				})
+			};
+			// fallow-ignore-next-line added-suppression
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub Steamworks exposes only the ugcSubscribe surface exercised here.
+			const handler = createSubscribeModHandler(steamworks as never, undefined, onLateSuccess);
+			const result = handler({}, 42n);
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(await result).toBe(false);
+			expect(onLateSuccess).not.toHaveBeenCalled();
+
+			finish?.(EResult.k_EResultOK);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(onLateSuccess).toHaveBeenCalledWith(42n);
+		} finally {
+			finish?.(EResult.k_EResultOK);
+			vi.useRealTimers();
+		}
+	});
+
 	it('blocks conflicting retries after timeout until the native callback arrives', async () => {
 		vi.useFakeTimers();
 		let complete: ((result: EResult) => void) | undefined;

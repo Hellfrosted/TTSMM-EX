@@ -7,17 +7,19 @@ export const APP_ROUTES = {
 	settings: '/settings',
 	populationPool: '/population-pool',
 	blockLookup: '/block-lookup',
+	modsBrowser: '/mods-browser',
 	loading,
 	loadingConfig: `${loading}/config`,
 	loadingSteamworks: `${loading}/steamworks`
 } as const;
 
-type AppRouteKind = 'block-lookup' | 'collections' | 'loading' | 'population-pool' | 'settings';
+type AppRouteKind = 'block-lookup' | 'collections' | 'loading' | 'mods-browser' | 'population-pool' | 'settings';
 type StoredViewPath =
 	| typeof APP_ROUTES.settings
 	| typeof APP_ROUTES.collectionMain
 	| typeof APP_ROUTES.populationPool
-	| typeof APP_ROUTES.blockLookup;
+	| typeof APP_ROUTES.blockLookup
+	| typeof APP_ROUTES.modsBrowser;
 
 export const DEFAULT_COLLECTIONS_PATH: StoredViewPath = APP_ROUTES.collectionMain;
 
@@ -44,6 +46,12 @@ const routePolicies = [
 		kind: 'population-pool',
 		prefix: APP_ROUTES.populationPool,
 		storedPath: APP_ROUTES.populationPool,
+		restoreOnStartup: true
+	},
+	{
+		kind: 'mods-browser',
+		prefix: APP_ROUTES.modsBrowser,
+		storedPath: APP_ROUTES.modsBrowser,
 		restoreOnStartup: true
 	}
 ] as const;

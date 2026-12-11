@@ -61,7 +61,11 @@ export function createDownloadModHandler(steamworks = Steamworks, getSteamStatus
 	};
 }
 
-export function createSubscribeModHandler(steamworks = Steamworks, getSteamStatus?: () => SteamworksStatus) {
+export function createSubscribeModHandler(
+	steamworks = Steamworks,
+	getSteamStatus?: () => SteamworksStatus,
+	onLateSuccess?: (workshopID: bigint) => void
+) {
 	return async (_event: unknown, workshopID: bigint): Promise<boolean> => {
 		const validatedWorkshopID = parseWorkshopIdPayload(ValidChannel.SUBSCRIBE_MOD, workshopID);
 		return runMain(
@@ -72,7 +76,9 @@ export function createSubscribeModHandler(steamworks = Steamworks, getSteamStatu
 					steamworks.ugcSubscribe(validatedWorkshopID, success, failure);
 				},
 				log,
-				validatedWorkshopID.toString()
+				validatedWorkshopID.toString(),
+				undefined,
+				onLateSuccess ? () => onLateSuccess(validatedWorkshopID) : undefined
 			)
 		);
 	};
@@ -309,7 +315,14 @@ export function registerModHandlers(
 		openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${validatedWorkshopID}`);
 	});
 
-	const subscribeMod = createSubscribeModHandler(Steamworks, getSteamStatus);
+	const subscribeMod = createSubscribeModHandler(Steamworks, getSteamStatus, (workshopID) => {
+		// Steamworks answered after the action already timed out and reported
+		// failure; reconcile so inventory/catalogue state converges instead of
+		// staying stale until a manual refresh (mirrors the context-menu path).
+		const webContents = mainWindowProvider.getWebContents();
+		webContents?.send(ValidChannel.MOD_METADATA_UPDATE, createModUid(ModType.WORKSHOP, workshopID), { subscribed: true });
+		webContents?.send(ValidChannel.MOD_REFRESH_REQUESTED);
+	});
 	registerValidatedIpcHandler(ipcMain, ValidChannel.SUBSCRIBE_MOD, async (event, workshopID: bigint) => {
 		return subscribeMod(event, workshopID);
 	});

@@ -29,6 +29,8 @@ export const ipcInvokeChannels = {
 	discoverGameExecutable: ValidChannel.DISCOVER_GAME_EXEC,
 	downloadMod: ValidChannel.DOWNLOAD_MOD,
 	fetchWorkshopDependencies: ValidChannel.FETCH_WORKSHOP_DEPENDENCIES,
+	getModsBrowserCatalogue: ValidChannel.MODS_BROWSER_CATALOGUE,
+	refreshModsBrowserCatalogue: ValidChannel.MODS_BROWSER_REFRESH,
 	getBlockLookupStats: ValidChannel.BLOCK_LOOKUP_STATS,
 	getUserDataPath: ValidChannel.USER_DATA_PATH,
 	isGameRunning: ValidChannel.GAME_RUNNING,

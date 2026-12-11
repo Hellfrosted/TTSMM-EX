@@ -20,6 +20,17 @@ export class WorkshopPagingFailure extends Error {
 	}
 }
 
+export class ModsBrowserRefreshFailure extends Error {
+	readonly _tag = 'ModsBrowserRefreshFailure';
+
+	constructor(
+		readonly mode: 'steamworks' | 'web-api',
+		readonly cause: unknown
+	) {
+		super(`Mods Browser ${mode === 'steamworks' ? 'Steamworks' : 'Web API'} refresh failed`);
+	}
+}
+
 export type WorkshopPagingStallReason = 'page-limit' | 'no-progress' | 'timeout';
 
 export class WorkshopPagingStalled extends Error {

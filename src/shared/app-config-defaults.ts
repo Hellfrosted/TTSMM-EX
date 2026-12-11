@@ -5,6 +5,7 @@ import { DEFAULT_COLLECTIONS_PATH, getStoredViewPath } from 'shared/app-route-po
 import { normalizeBlockLookupViewConfig } from 'shared/block-lookup-view-config';
 import { LogLevel } from 'shared/ipc';
 import { normalizeMainCollectionConfig } from 'shared/main-collection-view-config';
+import { normalizeModsBrowserViewConfig } from 'shared/mods-browser-view-config';
 import { normalizePopulationPoolViewConfig } from 'shared/population-pool-view-config';
 
 export const DEFAULT_WORKSHOP_ID = BigInt(2790161231);
@@ -117,27 +118,27 @@ function normalizeLogLevel(value: unknown): AppConfig['logLevel'] {
 	return isLogLevel(value) ? value : undefined;
 }
 
+function normalizeViewConfigSection<T>(value: unknown, normalize: (config: object) => T): T | undefined {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		return undefined;
+	}
+	const normalized = normalize(value);
+	return normalized && typeof normalized === 'object' && Object.keys(normalized).length > 0 ? normalized : undefined;
+}
+
 function normalizeViewConfigs(value: unknown): AppConfig['viewConfigs'] {
 	if (!isRecord(value)) {
 		return {};
 	}
-	const viewConfigs = value;
-	const mainConfig =
-		viewConfigs.main && typeof viewConfigs.main === 'object' && !Array.isArray(viewConfigs.main)
-			? normalizeMainCollectionConfig(viewConfigs.main)
-			: undefined;
-	const blockLookupConfig =
-		viewConfigs.blockLookup && typeof viewConfigs.blockLookup === 'object' && !Array.isArray(viewConfigs.blockLookup)
-			? normalizeBlockLookupViewConfig(viewConfigs.blockLookup)
-			: undefined;
-	const populationPoolConfig =
-		viewConfigs.populationPool && typeof viewConfigs.populationPool === 'object' && !Array.isArray(viewConfigs.populationPool)
-			? normalizePopulationPoolViewConfig(viewConfigs.populationPool)
-			: undefined;
+	const mainConfig = normalizeViewConfigSection(value.main, normalizeMainCollectionConfig);
+	const blockLookupConfig = normalizeViewConfigSection(value.blockLookup, normalizeBlockLookupViewConfig);
+	const populationPoolConfig = normalizeViewConfigSection(value.populationPool, normalizePopulationPoolViewConfig);
+	const modsBrowserConfig = normalizeViewConfigSection(value.modsBrowser, normalizeModsBrowserViewConfig);
 	return {
-		...(mainConfig && Object.keys(mainConfig).length > 0 ? { main: mainConfig } : {}),
-		...(blockLookupConfig && Object.keys(blockLookupConfig).length > 0 ? { blockLookup: blockLookupConfig } : {}),
-		...(populationPoolConfig && Object.keys(populationPoolConfig).length > 0 ? { populationPool: populationPoolConfig } : {})
+		...(mainConfig ? { main: mainConfig } : {}),
+		...(blockLookupConfig ? { blockLookup: blockLookupConfig } : {}),
+		...(populationPoolConfig ? { populationPool: populationPoolConfig } : {}),
+		...(modsBrowserConfig ? { modsBrowser: modsBrowserConfig } : {})
 	};
 }
 

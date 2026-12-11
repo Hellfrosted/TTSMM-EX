@@ -9,6 +9,7 @@ export * from './collection-validator';
 export * from './MainCollectionView';
 export * from './Mod';
 export * from './ModCollection';
+export * from './ModsBrowserView';
 export * from './mod-dependency-projection';
 export * from './mod-dependency-target';
 export * from './nuterrasteam-compatibility';
