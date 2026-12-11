@@ -2,10 +2,18 @@
 	"$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
 	"entry": [
 		"scripts/after-pack-set-win-icon.cjs",
+		"scripts/block-lookup-search-workload.mts",
 		"scripts/check-native-dep.ts",
+		"scripts/collection-row-filter-workload.mts",
+		"scripts/collection-sort-workload.mts",
+		"scripts/dependency-graph-workload.mts",
+		"scripts/validation-workload.mts",
 		"scripts/electron-rebuild.ts",
+		"scripts/fast-anything-hooks.mjs",
+		"scripts/fast-anything-register.mjs",
 		"scripts/link-modules.ts",
 		"scripts/vite-dev.ts",
+		"scripts/workload-shared.mts",
 		"src/__benchmarks__/**/*.ts",
 		"src/__tests__/**/*.{ts,tsx}",
 		"src/renderer/index.html",
@@ -19,5 +27,5 @@
 		"src/main/types/vendor.d.ts",
 		"src/renderer/types/global.d.ts"
 	],
-	"ignoreDependencies": ["electron-debug", "electron-devtools-installer", "greenworks"]
+	"ignoreDependencies": ["electron-debug", "electron-devtools-installer", "greenworks", "typescript-legacy"]
 }
