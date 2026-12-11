@@ -2,28 +2,88 @@ import { getModDataDisplayId, getModDataDisplayName, type ModData, type SessionM
 import { getCollectionRows } from './collection-mod-row-source';
 import { getAllCollectionTags, getCollectionTagSearchTexts } from './collection-tags';
 
-function includesSearchText(value: string | undefined | null, normalizedSearch: string) {
-	return value?.toLowerCase().includes(normalizedSearch) ?? false;
+interface CachedRowFilterData {
+	name: string | undefined;
+	id: string | null;
+	uid: string;
+	type: ModData['type'];
+	workshopID: bigint | undefined;
+	tags: string[] | undefined;
+	authors: string[] | undefined;
+	overrides: ModData['overrides'];
+	displayNameLower: string | null;
+	displayIdLower: string | null;
+	uidLower: string;
+	typeLower: string;
+	authorsLower: string[];
+	tagSearchTextsLower: string[];
+	tagsLowerSet: Set<string>;
+}
+
+// Rows keep their identity between keystrokes (SessionMods updates clone rows;
+// hydrate only replaces `overrides`), so the expensive per-row derivations —
+// lowercased fields and tag search texts — are cached per row object and
+// validated against the source fields/identities on every use.
+const rowFilterCache = new WeakMap<ModData, CachedRowFilterData>();
+
+function getRowFilterData(row: ModData): CachedRowFilterData {
+	const cached = rowFilterCache.get(row);
+	if (
+		cached &&
+		cached.name === row.name &&
+		cached.id === row.id &&
+		cached.uid === row.uid &&
+		cached.type === row.type &&
+		cached.workshopID === row.workshopID &&
+		cached.tags === row.tags &&
+		cached.authors === row.authors &&
+		cached.overrides === row.overrides
+	) {
+		return cached;
+	}
+
+	const displayName = getModDataDisplayName(row);
+	const displayId = getModDataDisplayId(row);
+	const data: CachedRowFilterData = {
+		name: row.name,
+		id: row.id,
+		uid: row.uid,
+		type: row.type,
+		workshopID: row.workshopID,
+		tags: row.tags,
+		authors: row.authors,
+		overrides: row.overrides,
+		displayNameLower: displayName?.toLowerCase() ?? null,
+		displayIdLower: displayId?.toLowerCase() ?? null,
+		uidLower: row.uid.toLowerCase(),
+		typeLower: row.type.toLowerCase(),
+		authorsLower: (row.authors ?? []).map((author) => author.toLowerCase()),
+		tagSearchTextsLower: getCollectionTagSearchTexts(row).map((text) => text.toLowerCase()),
+		tagsLowerSet: new Set(getAllCollectionTags(row).map((tag) => tag.toLowerCase()))
+	};
+	rowFilterCache.set(row, data);
+	return data;
 }
 
 function rowMatchesSearch(row: ModData, normalizedSearch: string) {
-	if (includesSearchText(getModDataDisplayName(row), normalizedSearch)) {
+	const data = getRowFilterData(row);
+	if (data.displayNameLower !== null && data.displayNameLower.includes(normalizedSearch)) {
 		return true;
 	}
-	if (includesSearchText(getModDataDisplayId(row), normalizedSearch)) {
+	if (data.displayIdLower !== null && data.displayIdLower.includes(normalizedSearch)) {
 		return true;
 	}
-	if (includesSearchText(row.uid, normalizedSearch)) {
+	if (data.uidLower.includes(normalizedSearch)) {
 		return true;
 	}
-	if (includesSearchText(row.type, normalizedSearch)) {
+	if (data.typeLower.includes(normalizedSearch)) {
 		return true;
 	}
-	if (row.authors?.some((author) => includesSearchText(author, normalizedSearch))) {
+	if (data.authorsLower.some((author) => author.includes(normalizedSearch))) {
 		return true;
 	}
 
-	return getCollectionTagSearchTexts(row).some((tag) => includesSearchText(tag, normalizedSearch));
+	return data.tagSearchTextsLower.some((text) => text.includes(normalizedSearch));
 }
 
 export function getCollectionRowFilterTags(row: ModData) {
@@ -37,7 +97,7 @@ export function filterCollectionRowsByTags(rows: ModData[], selectedTags: readon
 
 	const normalizedTags = selectedTags.map((tag) => tag.toLowerCase());
 	return rows.filter((row) => {
-		const rowTags = new Set(getCollectionRowFilterTags(row).map((tag) => tag.toLowerCase()));
+		const rowTags = getRowFilterData(row).tagsLowerSet;
 		return normalizedTags.every((tag) => rowTags.has(tag));
 	});
 }
