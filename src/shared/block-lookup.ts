@@ -10,13 +10,13 @@ export interface BlockLookupPreviewBounds {
 	z: number;
 }
 
-export interface BlockLookupPersistedRenderedPreview {
+interface BlockLookupPersistedRenderedPreview {
 	cacheRelativePath: string;
 	width?: number;
 	height?: number;
 }
 
-export interface BlockLookupRenderedPreview {
+interface BlockLookupRenderedPreview {
 	imageUrl: string;
 	width?: number;
 	height?: number;

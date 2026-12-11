@@ -7,9 +7,9 @@ export const POPULATION_POOL_PATH_LABELS = {
 } as const;
 
 export type PopulationPoolPathKey = keyof typeof POPULATION_POOL_PATH_LABELS;
-export type PopulationPoolPathState = 'detected' | 'missing' | 'manual';
+type PopulationPoolPathState = 'detected' | 'missing' | 'manual';
 export type PopulationPoolSource = 'active' | 'disabled' | 'saved-candidate' | 'workshop-candidate' | 'workshop-request';
-export type PopulationPoolCompatibility = 'compatible' | 'candidate' | 'incompatible' | 'unavailable';
+type PopulationPoolCompatibility = 'compatible' | 'candidate' | 'incompatible' | 'unavailable';
 
 export interface PopulationPoolPathStatus {
 	key: PopulationPoolPathKey;

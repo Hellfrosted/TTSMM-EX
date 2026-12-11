@@ -11,7 +11,6 @@ import {
 import { type CollectionWorkspaceValidationResult, createCollectionWorkspaceSession } from './collection-workspace-session-policy';
 
 export {
-	type ActiveCollectionDraftRuntimeFacts,
 	getCollectionLaunchCommandState,
 	getCollectionLaunchRequestDecision,
 	getCollectionLaunchWorkflowDecision,

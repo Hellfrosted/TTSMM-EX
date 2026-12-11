@@ -12,12 +12,12 @@ if (typeof electronPath !== 'string') {
 }
 const electronBinary = electronPath;
 
-export interface ElectronWorkerOptions {
+interface ElectronWorkerOptions {
 	readonly outputFileName: string;
 	readonly workerFileName: string;
 }
 
-export interface ElectronWorker {
+interface ElectronWorker {
 	readonly cleanup: () => void;
 	readonly outputPath: string;
 	readonly run: (workerScript: string, timeoutMs: number) => SpawnSyncReturns<string>;

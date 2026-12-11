@@ -12,8 +12,8 @@ export const APP_ROUTES = {
 	loadingSteamworks: `${loading}/steamworks`
 } as const;
 
-export type AppRouteKind = 'block-lookup' | 'collections' | 'loading' | 'population-pool' | 'settings';
-export type StoredViewPath =
+type AppRouteKind = 'block-lookup' | 'collections' | 'loading' | 'population-pool' | 'settings';
+type StoredViewPath =
 	| typeof APP_ROUTES.settings
 	| typeof APP_ROUTES.collectionMain
 	| typeof APP_ROUTES.populationPool

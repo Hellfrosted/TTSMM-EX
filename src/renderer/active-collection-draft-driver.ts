@@ -38,7 +38,7 @@ export interface ActiveCollectionDraftDriverAdapters {
 	) => Promise<CollectionValidationRunOutcome>;
 }
 
-export type ActiveCollectionDraftDriverEvent =
+type ActiveCollectionDraftDriverEvent =
 	| {
 			type: 'active-draft-changed';
 			config: CollectionWorkspaceAppState['config'];
