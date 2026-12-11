@@ -7,6 +7,8 @@ describe('app-view-model', () => {
 		expect(getAppRouteKind('/settings')).toBe('settings');
 		expect(getAppRouteKind('/population-pool')).toBe('population-pool');
 		expect(getAppRouteKind('/block-lookup')).toBe('block-lookup');
+		expect(getAppRouteKind('/mods-browser')).toBe('mods-browser');
+		expect(getAppRouteKind('/mods-browser-extra')).toBe('collections');
 		expect(getAppRouteKind('/collections/loading-history')).toBe('collections');
 		expect(getAppRouteKind('/settings-extra')).toBe('collections');
 		expect(getAppRouteKind('block-lookup/details')).toBe('block-lookup');
@@ -44,6 +46,22 @@ describe('app-view-model', () => {
 		).toMatchObject({
 			isPopulationPoolRoute: true,
 			showPopulationPool: true,
+			showCollections: false
+		});
+
+		expect(
+			createAppShellViewModel({
+				activeCollection: undefined,
+				configErrorCount: 0,
+				launchingGame: false,
+				loadingMods: false,
+				madeConfigEdits: false,
+				pathname: '/mods-browser',
+				savingConfig: false
+			})
+		).toMatchObject({
+			isModsBrowserRoute: true,
+			showModsBrowser: true,
 			showCollections: false
 		});
 	});
