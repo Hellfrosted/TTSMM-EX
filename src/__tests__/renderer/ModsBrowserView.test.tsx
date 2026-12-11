@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AppState } from '../../model';
 import type { ModsBrowserCatalogue, ModsBrowserItem } from '../../shared/mods-browser';
@@ -60,6 +60,7 @@ const originalGetCatalogue = window.electron.getModsBrowserCatalogue;
 const originalRefreshCatalogue = window.electron.refreshModsBrowserCatalogue;
 const originalSubscribeMod = window.electron.subscribeMod;
 const originalUnsubscribeMod = window.electron.unsubscribeMod;
+const originalOnModMetadataUpdate = window.electron.onModMetadataUpdate;
 
 afterEach(() => {
 	cleanup();
@@ -67,6 +68,7 @@ afterEach(() => {
 	window.electron.refreshModsBrowserCatalogue = originalRefreshCatalogue;
 	window.electron.subscribeMod = originalSubscribeMod;
 	window.electron.unsubscribeMod = originalUnsubscribeMod;
+	window.electron.onModMetadataUpdate = originalOnModMetadataUpdate;
 });
 
 function renderView(updateState = vi.fn<AppState['updateState']>()) {
@@ -221,6 +223,41 @@ describe('ModsBrowserView', () => {
 		finishRefresh({ catalogue: makeCatalogue([stale, crossCorp]), message: 'stale refresh', mode: 'web-api', status: 'updated' });
 		await waitFor(() => expect(screen.queryByRole('row', { name: /Outrun Stale/ })).not.toBeInTheDocument());
 		expect(screen.getByRole('row', { name: /Outrun Reloaded/ })).toBeInTheDocument();
+	});
+
+	it('reflects subscription changes published from Collections without a reload', async () => {
+		let publishMetadataUpdate: ((uid: string, update: { subscribed?: boolean }) => void) | undefined;
+		window.electron.onModMetadataUpdate = vi.fn<typeof window.electron.onModMetadataUpdate>().mockImplementation((callback) => {
+			publishMetadataUpdate = callback as (uid: string, update: { subscribed?: boolean }) => void;
+			return () => undefined;
+		});
+		window.electron.getModsBrowserCatalogue = vi
+			.fn<typeof window.electron.getModsBrowserCatalogue>()
+			.mockResolvedValue(makeCatalogue([crossCorp, outrun]));
+
+		renderView();
+		await screen.findByRole('heading', { name: 'CrossCorp GSO' });
+		expect(inspector().getByRole('button', { name: 'Unsubscribe' })).toBeInTheDocument();
+
+		act(() => {
+			publishMetadataUpdate?.('workshop:2087949431', { subscribed: false });
+		});
+
+		await waitFor(() => expect(inspector().getByRole('button', { name: 'Subscribe' })).toBeInTheDocument());
+		expect(inspector().queryByRole('button', { name: 'Unsubscribe' })).not.toBeInTheDocument();
+	});
+
+	it('offers Subscribe for an installed item that is no longer subscribed', async () => {
+		const installedUnsubscribed = makeItem({ installed: true, subscribed: false, title: 'Lingering Install', workshopId: '4000000007' });
+		window.electron.getModsBrowserCatalogue = vi
+			.fn<typeof window.electron.getModsBrowserCatalogue>()
+			.mockResolvedValue(makeCatalogue([installedUnsubscribed]));
+
+		renderView();
+		await screen.findByRole('heading', { name: 'Lingering Install' });
+
+		expect(inspector().getByText(/Installed/)).toBeInTheDocument();
+		expect(inspector().getByRole('button', { name: 'Subscribe' })).toBeInTheDocument();
 	});
 
 	it('selects a dependency from the inspector', async () => {

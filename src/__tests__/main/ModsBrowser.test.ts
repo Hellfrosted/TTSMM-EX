@@ -19,7 +19,7 @@ import {
 	refreshModsBrowserCatalogueProgram
 } from '../../main/mods-browser';
 import type { WorkshopMetadataCacheEntry } from '../../main/mod-workshop-metadata';
-import { ModsBrowserRefreshFailure, WorkshopPagingStalled } from '../../main/workshop-errors';
+import { ModsBrowserRefreshFailure, WorkshopPagingFailure, WorkshopPagingStalled } from '../../main/workshop-errors';
 import { ValidChannel } from '../../shared/ipc';
 import type { SteamworksStatus } from '../../shared/ipc';
 import { UGCItemVisibility } from '../../main/steamworks';
@@ -203,7 +203,9 @@ describe('parseWorkshopEntriesFromPublishedFileDetails', () => {
 			description: 'Fresh description',
 			fetchedAt: 5000,
 			fileSize: 4096,
-			manifest: '222',
+			// Preserved children were verified against manifest 111, so the
+			// changed manifest 222 is not adopted (see toRefreshedCatalogueEntry).
+			manifest: '111',
 			previewURL: 'https://example.test/new.jpg',
 			steamIDOwner: '76561198000000001',
 			tagsDisplayNames: ['Mods', 'Skins'],
@@ -231,6 +233,17 @@ describe('parseWorkshopEntriesFromPublishedFileDetails', () => {
 		);
 
 		expect(entries[0]).toMatchObject({ fileSize: 8192, tagsDisplayNames: [], title: 'Resized mod' });
+	});
+
+	it('adopts a changed manifest when no dependencies are preserved', () => {
+		const previous = makeEntry({ children: [], manifest: '111', workshopID: '2052075480' });
+		const entries = parseWorkshopEntriesFromPublishedFileDetails(
+			{ response: { publishedfiledetails: [{ hcontent_file: '222', publishedfileid: '2052075480', result: 1, title: 'New version' }] } },
+			new Map([[previous.workshopID, previous]]),
+			5000
+		);
+
+		expect(entries[0]?.manifest).toBe('222');
 	});
 
 	it('keeps previous tags when the response has no tags field', () => {
@@ -282,9 +295,11 @@ describe('refreshModsBrowserCatalogueFromWebApi', () => {
 describe('refreshModsBrowserCatalogueFromSteamworks', () => {
 	it('enumerates pages until the reported total and fetches details for discovered ids', async () => {
 		const fetchDetails = vi.fn<(ids: bigint[]) => Effect.Effect<unknown, unknown>>(() => Effect.succeed([]));
+		const flushCatalogueCache = vi.fn<() => Effect.Effect<void, unknown>>(() => Effect.void);
 		const result = await Effect.runPromise(
 			refreshModsBrowserCatalogueFromSteamworks({
 				fetchDetails,
+				flushCatalogueCache,
 				fetchPage: (pageNum) =>
 					Effect.succeed({
 						items: (pageNum === 1 ? [2052075480n, 2087949431n] : [3000000001n]).map((publishedFileId) =>
@@ -298,6 +313,44 @@ describe('refreshModsBrowserCatalogueFromSteamworks', () => {
 
 		expect(result.discoveredCount).toBe(3);
 		expect(fetchDetails).toHaveBeenCalledWith([2052075480n, 2087949431n, 3000000001n]);
+		expect(flushCatalogueCache).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps detail-fetch failures distinct from paging failures', async () => {
+		const failure = await Effect.runPromise(
+			refreshModsBrowserCatalogueFromSteamworks({
+				fetchDetails: () => Effect.fail(new Error('details lookup exploded')),
+				fetchPage: () =>
+					Effect.succeed({
+						items: [createWorkshopDetails({ publishedFileId: 2052075480n })],
+						numReturned: 1,
+						totalItems: 1
+					}),
+				flushCatalogueCache: () => Effect.void
+			}).pipe(Effect.catch((error) => Effect.succeed(error)))
+		);
+
+		expect(failure).toBeInstanceOf(ModsBrowserRefreshFailure);
+		expect(failure.cause).not.toBeInstanceOf(WorkshopPagingFailure);
+		expect(failure.cause).toMatchObject({ message: 'details lookup exploded' });
+	});
+
+	it('reports failure when the catalogue cache cannot be flushed after discovery', async () => {
+		const attempt = Effect.runPromise(
+			refreshModsBrowserCatalogueFromSteamworks({
+				fetchDetails: () => Effect.succeed([]),
+				fetchPage: () =>
+					Effect.succeed({
+						items: [createWorkshopDetails({ publishedFileId: 2052075480n })],
+						numReturned: 1,
+						totalItems: 1
+					}),
+				flushCatalogueCache: () => Effect.fail(new Error('disk full'))
+			})
+		);
+
+		await expect(attempt).rejects.toBeInstanceOf(ModsBrowserRefreshFailure);
+		await expect(attempt).rejects.toMatchObject({ cause: expect.objectContaining({ message: 'disk full' }) });
 	});
 
 	it('fails with a typed paging stall when pages stop making progress', async () => {

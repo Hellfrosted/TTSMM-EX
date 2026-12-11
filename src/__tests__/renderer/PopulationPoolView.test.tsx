@@ -39,6 +39,37 @@ describe('PopulationPoolView', () => {
 			source: false
 		});
 	});
+	it('preserves unrelated config edits made while a table write is in flight', async () => {
+		let finishWrite!: (value: ReturnType<typeof createTestConfig>) => void;
+		const update = vi.fn<typeof window.electron.updateConfig>().mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					finishWrite = resolve;
+				})
+		);
+		window.electron.updateConfig = update;
+		const updateState = vi.fn<(state: Partial<{ config: AppConfig }>) => void>();
+		const config = createTestConfig();
+		const view = render(<PopulationPoolView appState={{ config, updateState }} />);
+
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Name' }));
+		await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+
+		// An unrelated edit (e.g. a Settings draft field) lands in app config
+		// while the table write is still in flight.
+		const draftConfig = { ...config, gameExec: 'draft-value' };
+		view.rerender(<PopulationPoolView appState={{ config: draftConfig, updateState }} />);
+
+		await act(async () => finishWrite(update.mock.calls[0][0]));
+		await waitFor(() =>
+			expect(updateState).toHaveBeenLastCalledWith(
+				expect.objectContaining({ config: expect.objectContaining({ gameExec: 'draft-value' }) })
+			)
+		);
+		const reconciledConfig = updateState.mock.calls.at(-1)?.[0].config;
+		expect(reconciledConfig?.viewConfigs.populationPool?.columnActiveConfig).toMatchObject({ name: false });
+	});
+
 	it('does not carry a failed setting into a queued write', async () => {
 		let failFirst!: (value: null) => void;
 		const update = vi
