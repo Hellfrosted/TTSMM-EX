@@ -3,6 +3,7 @@ import { BlockLookupViewConfig } from './BlockLookupView';
 import { ModErrorType } from './CollectionValidation';
 import { MainCollectionConfig } from './MainCollectionView';
 import { ModDataOverride } from './Mod';
+import { ModsBrowserViewConfig } from './ModsBrowserView';
 import { PopulationPoolViewConfig } from './PopulationPoolView';
 
 export enum AppConfigKeys {
@@ -48,6 +49,7 @@ export interface AppConfig {
 		main?: MainCollectionConfig;
 		blockLookup?: BlockLookupViewConfig;
 		populationPool?: PopulationPoolViewConfig;
+		modsBrowser?: ModsBrowserViewConfig;
 	};
 
 	ignoredValidationErrors: Map<ModErrorType, { [uid: string]: string[] }>;

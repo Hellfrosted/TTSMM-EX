@@ -187,6 +187,19 @@ function createElectronMock() {
 		isGameRunning: vi.fn<ElectronApi['isGameRunning']>(async () => false),
 		readModMetadata: vi.fn<ElectronApi['readModMetadata']>(async () => new SessionMods('', [])),
 		fetchWorkshopDependencies: vi.fn<ElectronApi['fetchWorkshopDependencies']>(async () => ({ status: 'unknown' }) as const),
+		getModsBrowserCatalogue: vi.fn<ElectronApi['getModsBrowserCatalogue']>(async () => ({
+			fetchedAt: 0,
+			items: [],
+			snapshotGeneratedAt: '1970-01-01T00:00:00.000Z',
+			steamworksReady: true,
+			warnings: []
+		})),
+		refreshModsBrowserCatalogue: vi.fn<ElectronApi['refreshModsBrowserCatalogue']>(async (request) => ({
+			catalogue: { fetchedAt: 0, items: [], snapshotGeneratedAt: '1970-01-01T00:00:00.000Z', steamworksReady: true, warnings: [] },
+			message: '',
+			mode: request.mode,
+			status: 'updated' as const
+		})),
 		steamworksInited: vi.fn<ElectronApi['steamworksInited']>(async () => steamworksReadyStatus()),
 		downloadMod: vi.fn<ElectronApi['downloadMod']>(async () => true),
 		subscribeMod: vi.fn<ElectronApi['subscribeMod']>(async () => true),

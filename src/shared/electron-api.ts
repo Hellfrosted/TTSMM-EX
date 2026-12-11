@@ -22,6 +22,7 @@ import type {
 } from './collection-lifecycle';
 import type { LogLevel, PathType, ProgressUpdatePayload, SteamworksStatus } from './ipc';
 import type { ModContextMenuRequest } from './mod-context-menu';
+import type { ModsBrowserCatalogue, ModsBrowserRefreshRequest, ModsBrowserRefreshResult } from './mods-browser';
 import type {
 	PopulationPoolCreateWorkshopRequest,
 	PopulationPoolFileOperationRequest,
@@ -92,6 +93,8 @@ export interface ElectronApi {
 	restorePopulationEntry: (request: PopulationPoolFileOperationRequest) => Promise<PopulationPoolFileOperationResult>;
 	addStablePopulationEntry: (request: PopulationPoolFileOperationRequest) => Promise<PopulationPoolFileOperationResult>;
 	createWorkshopPopulationRequest: (request: PopulationPoolCreateWorkshopRequest) => Promise<PopulationPoolScanResult>;
+	getModsBrowserCatalogue: () => Promise<ModsBrowserCatalogue>;
+	refreshModsBrowserCatalogue: (request: ModsBrowserRefreshRequest) => Promise<ModsBrowserRefreshResult>;
 	launchGame: (gameExec: string, workshopID: string | bigint | null, closeOnLaunch: boolean, args: string[]) => Promise<boolean>;
 	isGameRunning: () => Promise<boolean>;
 	readModMetadata: (

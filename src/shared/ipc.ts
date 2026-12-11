@@ -38,6 +38,8 @@ export enum ValidChannel {
 	POPULATION_POOL_RESTORE = 'population-pool-restore',
 	POPULATION_POOL_STABLE_ADD = 'population-pool-stable-add',
 	POPULATION_POOL_CREATE_WORKSHOP_REQUEST = 'population-pool-create-workshop-request',
+	MODS_BROWSER_CATALOGUE = 'mods-browser-catalogue',
+	MODS_BROWSER_REFRESH = 'mods-browser-refresh',
 	OPEN_MOD_CONTEXT_MENU = 'mod-context-menu',
 	MOD_METADATA_UPDATE = 'mod-metadata-update',
 	OPEN_MOD_BROWSER = 'open-mod-browser',
