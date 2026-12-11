@@ -34,6 +34,7 @@ export function AppRoutes() {
 				<Route path={APP_ROUTES.settings} element={<StageRoutePlaceholder />} />
 				<Route path={APP_ROUTES.populationPool} element={<StageRoutePlaceholder />} />
 				<Route path={APP_ROUTES.blockLookup} element={<StageRoutePlaceholder />} />
+				<Route path={APP_ROUTES.modsBrowser} element={<StageRoutePlaceholder />} />
 				<Route path={APP_ROUTES.loading} element={<LoadingView />}>
 					<Route
 						path={APP_ROUTES.loadingConfig}

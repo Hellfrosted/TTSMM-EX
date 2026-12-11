@@ -19,10 +19,12 @@ export function createAppShellViewModel(inputs: AppShellInputs) {
 	const isLoadingRoute = routeKind === 'loading';
 	const isSettingsRoute = routeKind === 'settings';
 	const isBlockLookupRoute = routeKind === 'block-lookup';
+	const isModsBrowserRoute = routeKind === 'mods-browser';
 	const isPopulationPoolRoute = routeKind === 'population-pool';
 	const showCollections = routeKind === 'collections';
 	const showSettings = isSettingsRoute;
 	const showBlockLookup = isBlockLookupRoute;
+	const showModsBrowser = isModsBrowserRoute;
 	const showPopulationPool = isPopulationPoolRoute;
 
 	return {
@@ -31,10 +33,12 @@ export function createAppShellViewModel(inputs: AppShellInputs) {
 		hasCollectionWorkspace: showCollections || !!inputs.activeCollection || inputs.loadingMods,
 		isBlockLookupRoute,
 		isLoadingRoute,
+		isModsBrowserRoute,
 		isPopulationPoolRoute,
 		isSettingsRoute,
 		showBlockLookup,
 		showCollections,
+		showModsBrowser,
 		showPopulationPool,
 		showSettings
 	};

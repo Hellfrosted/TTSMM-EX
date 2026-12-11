@@ -1,4 +1,4 @@
-import { Grid3X3, Search, Settings } from 'lucide-react';
+import { Grid3X3, PackageSearch, Search, Settings } from 'lucide-react';
 import { startTransition, useCallback, useEffect, useEffectEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { APP_ROUTES, getStoredViewPath } from 'shared/app-route-policy';
@@ -27,6 +27,7 @@ const navigationItems = [
 		label: 'Population Pool'
 	},
 	{ key: APP_ROUTES.blockLookup, icon: <Search size={18} />, label: 'Block Lookup' },
+	{ key: APP_ROUTES.modsBrowser, icon: <PackageSearch size={18} />, label: 'Mods Browser' },
 	{ key: APP_ROUTES.settings, icon: <Settings size={18} />, label: 'Settings' }
 ];
 

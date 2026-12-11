@@ -25,6 +25,7 @@ import type { SteamworksStatus } from 'shared/ipc';
 import { LogLevel, PathType } from 'shared/ipc';
 import { ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels } from 'shared/ipc-contract';
 import type { ModContextMenuRequest } from 'shared/mod-context-menu';
+import type { ModsBrowserCatalogue, ModsBrowserRefreshRequest, ModsBrowserRefreshResult } from 'shared/mods-browser';
 import type {
 	PopulationPoolCreateWorkshopRequest,
 	PopulationPoolFileOperationRequest,
@@ -249,6 +250,14 @@ class API {
 
 	fetchWorkshopDependencies(workshopID: bigint): Promise<WorkshopDependencyRefreshResult> {
 		return this.invokeElectron('fetchWorkshopDependencies', workshopID);
+	}
+
+	getModsBrowserCatalogue(): Promise<ModsBrowserCatalogue> {
+		return this.invokeElectron('getModsBrowserCatalogue');
+	}
+
+	refreshModsBrowserCatalogue(request: ModsBrowserRefreshRequest): Promise<ModsBrowserRefreshResult> {
+		return this.invokeElectron('refreshModsBrowserCatalogue', request);
 	}
 
 	scanPopulationPool(request: PopulationPoolScanRequest): Promise<PopulationPoolScanResult> {
