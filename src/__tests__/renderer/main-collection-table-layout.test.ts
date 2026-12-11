@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { type MainCollectionConfig, MainColumnTitles } from '../../model';
 import {
 	DEFAULT_SELECTION_COLUMN_WIDTH,

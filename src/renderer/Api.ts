@@ -92,11 +92,13 @@ class API {
 		method: TMethod,
 		...args: ElectronMethod<TMethod>['args']
 	): ElectronMethod<TMethod>['result'] {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic IPC dispatch: TMethod is constrained to the IPC-channel contract, so the indexed method has the inferred signature.
 		const electronMethod = window.electron[method] as (...methodArgs: ElectronMethod<TMethod>['args']) => ElectronMethod<TMethod>['result'];
 		return electronMethod(...args);
 	}
 
 	private sendElectron<TMethod extends ElectronSendMethod>(method: TMethod, ...args: ElectronMethod<TMethod>['args']) {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic IPC dispatch: TMethod is constrained to the IPC-channel contract, so the indexed method has the inferred signature.
 		const electronMethod = window.electron[method] as (...methodArgs: ElectronMethod<TMethod>['args']) => ElectronMethod<TMethod>['result'];
 		electronMethod(...args);
 	}
@@ -105,6 +107,7 @@ class API {
 		method: TMethod,
 		...args: ElectronMethod<TMethod>['args']
 	): ElectronMethod<TMethod>['result'] {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic IPC dispatch: TMethod is constrained to the IPC-channel contract, so the indexed method has the inferred signature.
 		const electronMethod = window.electron[method] as (...methodArgs: ElectronMethod<TMethod>['args']) => ElectronMethod<TMethod>['result'];
 		return electronMethod(...args);
 	}
@@ -122,7 +125,13 @@ class API {
 		logParams?: { [loggerID: string]: NLogLevel },
 		extraParams?: string
 	): Promise<boolean> {
-		const command = createGameLaunchCommand({ extraParams, logParams, modList, pureVanilla, workshopID });
+		const command = createGameLaunchCommand({
+			extraParams,
+			logParams,
+			modList,
+			pureVanilla,
+			workshopID
+		});
 		return this.invokeElectron('launchGame', gameExec, command.workshopID, closeOnLaunch, command.args);
 	}
 

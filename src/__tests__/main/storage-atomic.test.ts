@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { writeBytesFileAtomicEffect, writeUtf8FileAtomicEffect } from '../../main/storage';
 
 let directory = '';
@@ -25,10 +25,10 @@ it('replaces an existing file without first removing its pathname', () => {
 	const file = path.join(dir, 'config.json');
 	fs.writeFileSync(file, 'old');
 	const rename = fs.renameSync;
-	const spy = vi.spyOn(fs, 'renameSync').mockImplementation(((source, destination) => {
+	const spy = vi.spyOn(fs, 'renameSync').mockImplementation((source, destination) => {
 		expect(fs.readFileSync(file, 'utf8')).toBe('old');
 		return rename(source, destination);
-	}) as typeof fs.renameSync);
+	});
 	Effect.runSync(writeUtf8FileAtomicEffect(file, 'new'));
 	expect(fs.readFileSync(file, 'utf8')).toBe('new');
 	expect(spy).toHaveBeenCalledTimes(1);
@@ -38,11 +38,11 @@ it('fsyncs the temp file before renaming it into place', () => {
 	const dir = createDirectory();
 	const file = path.join(dir, 'config.json');
 	const fsync = fs.fsyncSync;
-	const fsyncSpy = vi.spyOn(fs, 'fsyncSync').mockImplementation(((fd) => fsync(fd)) as typeof fs.fsyncSync);
+	const fsyncSpy = vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => fsync(fd));
 	const renameSpy = vi.spyOn(fs, 'renameSync');
 	Effect.runSync(writeUtf8FileAtomicEffect(file, 'new'));
 	expect(fs.readFileSync(file, 'utf8')).toBe('new');
-	expect(fsyncSpy.mock.invocationCallOrder[0]).toBeLessThan(renameSpy.mock.invocationCallOrder[0]!);
+	expect(fsyncSpy.mock.invocationCallOrder[0]).toBeLessThan(renameSpy.mock.invocationCallOrder[0]);
 });
 
 it('sweeps orphaned temp siblings for the target file only', () => {

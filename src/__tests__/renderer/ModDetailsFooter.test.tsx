@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { type ModData, ModType, SessionMods, setupDescriptors } from '../../model';
 import ModDetailsFooter from '../../renderer/components/collections/ModDetailsFooter';
 import { WORKSHOP_DEPENDENCY_SNAPSHOT_TTL_MS } from '../../shared/workshop-dependency-snapshot';
@@ -24,16 +24,16 @@ function createFooterProps(
 		appState,
 		currentRecord,
 		activeTabKey: 'dependencies',
-		setActiveTabKey: vi.fn(),
-		expandFooterCallback: vi.fn(),
-		toggleHalfLayoutCallback: vi.fn(),
-		closeFooterCallback: vi.fn(),
-		enableModCallback: vi.fn(),
-		disableModCallback: vi.fn(),
-		setModSubsetCallback: vi.fn(),
-		openNotification: vi.fn(),
-		validateCollection: vi.fn(),
-		openModal: vi.fn(),
+		setActiveTabKey: vi.fn<FooterProps['setActiveTabKey']>(),
+		expandFooterCallback: vi.fn<FooterProps['expandFooterCallback']>(),
+		toggleHalfLayoutCallback: vi.fn<FooterProps['toggleHalfLayoutCallback']>(),
+		closeFooterCallback: vi.fn<FooterProps['closeFooterCallback']>(),
+		enableModCallback: vi.fn<FooterProps['enableModCallback']>(),
+		disableModCallback: vi.fn<FooterProps['disableModCallback']>(),
+		setModSubsetCallback: vi.fn<FooterProps['setModSubsetCallback']>(),
+		openNotification: vi.fn<FooterProps['openNotification']>(),
+		validateCollection: vi.fn<FooterProps['validateCollection']>(),
+		openModal: vi.fn<FooterProps['openModal']>(),
 		...props
 	};
 }
@@ -139,7 +139,7 @@ describe('ModDetailsFooter', () => {
 
 	it('retries workshop dependency lookup after leaving and reopening the dependencies tab', async () => {
 		const { appState, currentRecord } = createFooterContext([createWorkshopMod()]);
-		const fetchWorkshopDependencies = vi.fn(async () => ({ status: 'failed' as const }));
+		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'failed' as const }));
 		Object.assign(window.electron, { fetchWorkshopDependencies });
 
 		const footerProps = createFooterProps(appState, currentRecord);
@@ -187,7 +187,7 @@ describe('ModDetailsFooter', () => {
 	it('offers a same-tab retry after a workshop dependency lookup failure', async () => {
 		const { appState, currentRecord } = createFooterContext([createWorkshopMod()]);
 		const fetchWorkshopDependencies = vi
-			.fn(async () => ({ status: 'failed' as const }))
+			.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'failed' as const }))
 			.mockResolvedValueOnce({ status: 'failed' as const })
 			.mockResolvedValueOnce({ status: 'updated' as const });
 		Object.assign(window.electron, { fetchWorkshopDependencies });
@@ -213,7 +213,7 @@ describe('ModDetailsFooter', () => {
 
 	it('shows unknown Workshop dependency metadata without presenting it as known empty', async () => {
 		const { appState, currentRecord } = createFooterContext([createWorkshopMod()]);
-		const fetchWorkshopDependencies = vi.fn(async () => ({ status: 'unknown' as const }));
+		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'unknown' as const }));
 		Object.assign(window.electron, { fetchWorkshopDependencies });
 
 		const footerProps = createFooterProps(appState, currentRecord);
@@ -242,7 +242,7 @@ describe('ModDetailsFooter', () => {
 			steamDependenciesFetchedAt: Date.now() - WORKSHOP_DEPENDENCY_SNAPSHOT_TTL_MS - 1
 		});
 		const { appState, currentRecord } = createFooterContext([workshopMod]);
-		const fetchWorkshopDependencies = vi.fn(async () => ({ status: 'unknown' as const }));
+		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'unknown' as const }));
 		Object.assign(window.electron, { fetchWorkshopDependencies });
 
 		renderFooter(createFooterProps(appState, currentRecord));
@@ -261,7 +261,7 @@ describe('ModDetailsFooter', () => {
 			steamDependenciesFetchedAt: Date.now() - WORKSHOP_DEPENDENCY_SNAPSHOT_TTL_MS - 1
 		});
 		const { appState, currentRecord } = createFooterContext([workshopMod]);
-		const fetchWorkshopDependencies = vi.fn(async () => ({ status: 'updated' as const }));
+		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'updated' as const }));
 		Object.assign(window.electron, { fetchWorkshopDependencies });
 
 		renderFooter(createFooterProps(appState, currentRecord));
@@ -279,7 +279,7 @@ describe('ModDetailsFooter', () => {
 			steamDependenciesFetchedAt: Date.now()
 		});
 		const { appState, currentRecord } = createFooterContext([workshopMod]);
-		const fetchWorkshopDependencies = vi.fn(async () => ({ status: 'updated' as const }));
+		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'updated' as const }));
 		Object.assign(window.electron, { fetchWorkshopDependencies });
 
 		renderFooter(createFooterProps(appState, currentRecord));
@@ -301,7 +301,7 @@ describe('ModDetailsFooter', () => {
 			name: 'Dependency Mod'
 		});
 		const { appState, currentRecord } = createFooterContext([currentMod, dependencyMod]);
-		const validateCollection = vi.fn();
+		const validateCollection = vi.fn<FooterProps['validateCollection']>();
 		vi.mocked(window.electron.updateConfig).mockResolvedValueOnce(null);
 
 		renderFooter(createFooterProps(appState, currentRecord, { validateCollection }));

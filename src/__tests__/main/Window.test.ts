@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	ensureSteamAppIdFile,
 	forwardRendererConsoleMessage,
@@ -47,12 +47,12 @@ describe('window helpers', () => {
 
 	it('returns false instead of throwing when steam_appid.txt cannot be written', () => {
 		const logger = {
-			error: vi.fn()
+			error: vi.fn<(...args: unknown[]) => void>()
 		};
 		const fsImpl = {
-			existsSync: vi.fn(() => false),
-			readFileSync: vi.fn(),
-			writeFileSync: vi.fn(() => {
+			existsSync: vi.fn<(path: unknown) => boolean>(() => false),
+			readFileSync: vi.fn<(path: unknown, encoding: string) => string>(),
+			writeFileSync: vi.fn<(path: unknown, data: unknown, encoding: string) => void>(() => {
 				throw new Error('permission denied');
 			})
 		};
@@ -61,7 +61,8 @@ describe('window helpers', () => {
 			ensureSteamAppIdFile({
 				isPackaged: true,
 				exePath: path.join(tempDir, 'TerraTechSteamModManagerEX.exe'),
-				fsImpl,
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fs stub implements only the exists/read/write utf8 surface ensureSteamAppIdFile uses; the full fs overload set cannot be mocked statically.
+				fsImpl: fsImpl as never,
 				logger
 			})
 		).toBe(false);
@@ -71,18 +72,19 @@ describe('window helpers', () => {
 	it('reuses an already loaded devtools extension without deprecated session APIs', async () => {
 		const loadedExtension = { id: 'react-devtools', name: 'React Developer Tools' };
 		const extensionHost = {
-			getAllExtensions: vi.fn(() => [loadedExtension]),
-			loadExtension: vi.fn(),
-			on: vi.fn(),
-			removeExtension: vi.fn(),
-			removeListener: vi.fn()
+			getAllExtensions: vi.fn<() => { id: string; name: string }[]>(() => [loadedExtension]),
+			loadExtension: vi.fn<(path: string, options?: unknown) => Promise<{ id: string; name: string }>>(),
+			on: vi.fn<(event: string, listener: (...args: unknown[]) => void) => void>(),
+			removeExtension: vi.fn<(id: string) => Promise<{ id: string; name: string }>>(),
+			removeListener: vi.fn<(event: string, listener: (...args: unknown[]) => void) => void>()
 		};
-		const downloadChromeExtension = vi.fn();
+		const downloadChromeExtension = vi.fn<(chromeStoreID: string, options?: { forceDownload?: boolean }) => Promise<string>>();
 
 		await expect(
 			installDevtoolsExtension({
 				chromeStoreId: 'react-devtools',
 				downloadChromeExtension,
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub session exposes only the extensions host used by installDevtoolsExtension.
 				targetSession: { extensions: extensionHost } as never
 			})
 		).resolves.toBe(loadedExtension);
@@ -94,19 +96,22 @@ describe('window helpers', () => {
 	it('loads a downloaded devtools extension through the extensions API', async () => {
 		const loadedExtension = { id: 'react-devtools', name: 'React Developer Tools' };
 		const extensionHost = {
-			getAllExtensions: vi.fn(() => []),
-			loadExtension: vi.fn(async () => loadedExtension),
-			on: vi.fn(),
-			removeExtension: vi.fn(),
-			removeListener: vi.fn()
+			getAllExtensions: vi.fn<() => { id: string; name: string }[]>(() => []),
+			loadExtension: vi.fn<(path: string) => Promise<{ id: string; name: string }>>(async () => loadedExtension),
+			on: vi.fn<(event: string, listener: (...args: unknown[]) => void) => void>(),
+			removeExtension: vi.fn<(id: string) => Promise<{ id: string; name: string }>>(),
+			removeListener: vi.fn<(event: string, listener: (...args: unknown[]) => void) => void>()
 		};
-		const downloadChromeExtension = vi.fn(async () => path.join(tempDir, 'react-devtools'));
+		const downloadChromeExtension = vi.fn<(chromeStoreID: string, options?: { forceDownload?: boolean }) => Promise<string>>(async () =>
+			path.join(tempDir, 'react-devtools')
+		);
 
 		await expect(
 			installDevtoolsExtension({
 				chromeStoreId: 'react-devtools',
 				downloadChromeExtension,
 				forceDownload: true,
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub session exposes only the extensions host used by installDevtoolsExtension.
 				targetSession: { extensions: extensionHost } as never
 			})
 		).resolves.toBe(loadedExtension);
@@ -116,9 +121,9 @@ describe('window helpers', () => {
 	});
 
 	it('swallows broken pipe errors while mirroring renderer console output', () => {
-		const fileTransport = vi.fn();
+		const fileTransport = vi.fn<(message: unknown) => void>();
 		const logger = {
-			processMessage: vi.fn(),
+			processMessage: vi.fn<(message: unknown, options?: unknown) => void>(),
 			transports: {
 				file: fileTransport
 			}
@@ -126,9 +131,9 @@ describe('window helpers', () => {
 		const consoleError = new Error('broken pipe');
 		Object.assign(consoleError, { code: 'EPIPE' });
 		const consoleImpl = {
-			error: vi.fn(),
-			warn: vi.fn(),
-			info: vi.fn(() => {
+			error: vi.fn<(...args: unknown[]) => void>(),
+			warn: vi.fn<(...args: unknown[]) => void>(),
+			info: vi.fn<(...args: unknown[]) => void>(() => {
 				throw consoleError;
 			})
 		};
@@ -159,11 +164,11 @@ describe('window helpers', () => {
 
 	it('rethrows unexpected console mirroring failures', () => {
 		const consoleImpl = {
-			error: vi.fn(),
-			warn: vi.fn(() => {
+			error: vi.fn<(...args: unknown[]) => void>(),
+			warn: vi.fn<(...args: unknown[]) => void>(() => {
 				throw new Error('permission denied');
 			}),
-			info: vi.fn()
+			info: vi.fn<(...args: unknown[]) => void>()
 		};
 
 		expect(() =>

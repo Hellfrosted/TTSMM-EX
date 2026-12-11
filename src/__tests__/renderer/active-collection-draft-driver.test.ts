@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { CollectionManagerModalType, type ModCollection } from '../../model';
 import {
 	type ActiveCollectionDraftDriverAdapters,
@@ -31,9 +31,9 @@ function collection(mods: string[]): ModCollection {
 	};
 }
 
-function validationResult(collection: ModCollection, success = true): CollectionWorkspaceValidationResult {
+function validationResult(validatedCollection: ModCollection, success = true): CollectionWorkspaceValidationResult {
 	const result = createCollectionWorkspaceValidationResult({
-		collection,
+		collection: validatedCollection,
 		config: DEFAULT_CONFIG,
 		success,
 		summary
@@ -64,19 +64,19 @@ function createDriverHarness(
 		...options.facts
 	};
 	const adapters: ActiveCollectionDraftDriverAdapters = {
-		cancelValidation: vi.fn(),
-		clearCollectionErrors: vi.fn(),
-		clearLaunchState: vi.fn(),
-		launchDraft: vi.fn(),
-		openModal: vi.fn(),
-		persistDraft: vi.fn(async () => {}),
-		recalculateModData: vi.fn(),
-		setLaunchingGame: vi.fn((launchingGame) => {
+		cancelValidation: vi.fn<ActiveCollectionDraftDriverAdapters['cancelValidation']>(),
+		clearCollectionErrors: vi.fn<ActiveCollectionDraftDriverAdapters['clearCollectionErrors']>(),
+		clearLaunchState: vi.fn<ActiveCollectionDraftDriverAdapters['clearLaunchState']>(),
+		launchDraft: vi.fn<ActiveCollectionDraftDriverAdapters['launchDraft']>(),
+		openModal: vi.fn<ActiveCollectionDraftDriverAdapters['openModal']>(),
+		persistDraft: vi.fn<ActiveCollectionDraftDriverAdapters['persistDraft']>(async () => {}),
+		recalculateModData: vi.fn<ActiveCollectionDraftDriverAdapters['recalculateModData']>(),
+		setLaunchingGame: vi.fn<ActiveCollectionDraftDriverAdapters['setLaunchingGame']>((launchingGame) => {
 			facts.launchingGame = launchingGame;
 		}),
 		validateDraft:
 			options.validateDraft ??
-			vi.fn(async (draft) => ({
+			vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(async (draft) => ({
 				type: 'recorded-current-result',
 				validationResult: validationResult(draft ?? collection(['local:a']))
 			}))
@@ -100,7 +100,11 @@ describe('active-collection-draft-driver', () => {
 		const unsubscribe = driver.subscribe(() => {
 			unsubscribe();
 			driver.dispatch({ type: 'has-unsaved-draft-changed', hasUnsavedDraft: false });
-			driver.dispatch({ type: 'active-draft-changed', config: DEFAULT_CONFIG, currentDraft: undefined });
+			driver.dispatch({
+				type: 'active-draft-changed',
+				config: DEFAULT_CONFIG,
+				currentDraft: undefined
+			});
 		});
 		driver.dispatch({ type: 'launch-anyway-requested' });
 		expect(adapters.persistDraft).not.toHaveBeenCalled();
@@ -130,7 +134,10 @@ describe('active-collection-draft-driver', () => {
 			})
 		);
 		driver.dispatch({ type: 'launch-anyway-requested' });
-		driver.dispatch({ type: 'runtime-facts-changed', facts: { gameRunning: false, loadingMods: false, savingDraft: false } });
+		driver.dispatch({
+			type: 'runtime-facts-changed',
+			facts: { gameRunning: false, loadingMods: false, savingDraft: false }
+		});
 		fail(new Error('launch failed'));
 		await flushPromises();
 		expect(adapters.clearLaunchState).toHaveBeenCalledOnce();
@@ -166,7 +173,7 @@ describe('active-collection-draft-driver', () => {
 	it('validates an edited draft through the driver before launch', async () => {
 		const originalDraft = collection(['local:a']);
 		const editedDraft = collection(['local:a', 'local:b']);
-		const validateDraft = vi.fn(
+		const validateDraft = vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(
 			async (): Promise<CollectionValidationRunOutcome> => ({
 				type: 'recorded-current-result',
 				validationResult: validationResult(editedDraft)
@@ -192,7 +199,7 @@ describe('active-collection-draft-driver', () => {
 
 	it('opens validation errors and clears launching when launch-triggered validation fails', async () => {
 		const draft = collection(['local:a']);
-		const validateDraft = vi.fn(
+		const validateDraft = vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(
 			async (): Promise<CollectionValidationRunOutcome> => ({
 				type: 'recorded-failed-result',
 				modalType: CollectionManagerModalType.ERRORS_FOUND,
@@ -213,7 +220,7 @@ describe('active-collection-draft-driver', () => {
 		const firstDraft = collection(['local:a']);
 		const secondDraft = collection(['local:a', 'local:b']);
 		const completions: Array<(outcome: CollectionValidationRunOutcome) => void> = [];
-		const validateDraft = vi.fn(
+		const validateDraft = vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(
 			() =>
 				new Promise<CollectionValidationRunOutcome>((resolve) => {
 					completions.push(resolve);
@@ -265,12 +272,20 @@ describe('active-collection-draft-driver', () => {
 				uid: 'local:b'
 			})
 		});
-		driver.dispatch({ type: 'active-draft-changed', config: DEFAULT_CONFIG, currentDraft: authoritativeRefresh });
+		driver.dispatch({
+			type: 'active-draft-changed',
+			config: DEFAULT_CONFIG,
+			currentDraft: authoritativeRefresh
+		});
 
 		expect(driver.getSnapshot().draft).toEqual(editedDraft);
 		expect(driver.getSnapshot().hasUnsavedDraft).toBe(true);
 
-		driver.dispatch({ type: 'collection-lifecycle-result-applied', config: DEFAULT_CONFIG, currentDraft: lifecycleCollection });
+		driver.dispatch({
+			type: 'collection-lifecycle-result-applied',
+			config: DEFAULT_CONFIG,
+			currentDraft: lifecycleCollection
+		});
 
 		expect(driver.getSnapshot().draft).toEqual(lifecycleCollection);
 		expect(driver.getSnapshot().hasUnsavedDraft).toBe(false);
@@ -312,7 +327,10 @@ describe('active-collection-draft-driver', () => {
 		await flushPromises();
 		expect(adapters.persistDraft).toHaveBeenCalled();
 
-		driver.dispatch({ type: 'active-draft-edited', edit: { blockedModManagerDeselect: false, nextDraft: collection(['local:b']) } });
+		driver.dispatch({
+			type: 'active-draft-edited',
+			edit: { blockedModManagerDeselect: false, nextDraft: collection(['local:b']) }
+		});
 		driver.dispatch({
 			type: 'collection-content-save-completed',
 			completion: { pureSave: false, writeAccepted: true, savedCollection: draft }
@@ -367,10 +385,19 @@ describe('active-collection-draft-driver', () => {
 		driver.dispatch({ type: 'launch-requested' });
 		await flushPromises();
 		const draftGeneration = driver.getWorkflowState().draftGeneration;
-		driver.dispatch({ type: 'collection-lifecycle-result-applied', config: DEFAULT_CONFIG, currentDraft: replacement });
+		driver.dispatch({
+			type: 'collection-lifecycle-result-applied',
+			config: DEFAULT_CONFIG,
+			currentDraft: replacement
+		});
 		driver.dispatch({
 			type: 'collection-content-save-completed',
-			completion: { draftGeneration, pureSave: false, savedCollection: oldDraft, writeAccepted: true }
+			completion: {
+				draftGeneration,
+				pureSave: false,
+				savedCollection: oldDraft,
+				writeAccepted: true
+			}
 		});
 		expect(driver.getSnapshot().draft).toEqual(replacement);
 		expect(driver.getSnapshot().hasUnsavedDraft).toBe(false);
@@ -388,7 +415,11 @@ describe('active-collection-draft-driver', () => {
 				})
 		});
 		driver.dispatch({ type: 'launch-requested' });
-		driver.dispatch({ type: 'collection-lifecycle-result-applied', config: DEFAULT_CONFIG, currentDraft: draft });
+		driver.dispatch({
+			type: 'collection-lifecycle-result-applied',
+			config: DEFAULT_CONFIG,
+			currentDraft: draft
+		});
 		finish?.({ type: 'recorded-current-result', validationResult: validationResult(draft) });
 		await flushPromises();
 		expect(driver.getSnapshot().validationStatus).toBe('none');
@@ -398,7 +429,10 @@ describe('active-collection-draft-driver', () => {
 
 	it.each([true, false])('accepts an override only when its config is accepted before completion (%s)', async (acceptFirst) => {
 		const draft = collection(['local:a']);
-		const config = { ...DEFAULT_CONFIG, userOverrides: new Map([['local:a', { id: 'changed' }]]) };
+		const config = {
+			...DEFAULT_CONFIG,
+			userOverrides: new Map([['local:a', { id: 'changed' }]])
+		};
 		let finish: ((value: CollectionValidationRunOutcome) => void) | undefined;
 		const { driver } = createDriverHarness({
 			draft,
@@ -408,7 +442,11 @@ describe('active-collection-draft-driver', () => {
 				})
 		});
 		driver.dispatch({ type: 'validate-requested', options: { config } });
-		const result = createCollectionWorkspaceValidationResult({ collection: draft, config, success: true });
+		const result = createCollectionWorkspaceValidationResult({
+			collection: draft,
+			config,
+			success: true
+		});
 		if (!result) throw new Error('Expected result');
 		if (acceptFirst) driver.dispatch({ type: 'active-draft-changed', config, currentDraft: draft });
 		finish?.({ type: 'recorded-current-result', validationResult: result });
@@ -420,7 +458,7 @@ describe('active-collection-draft-driver', () => {
 	it('cancels validation and ignores late completion after dispose', async () => {
 		const draft = collection(['local:a']);
 		let completeValidation: ((outcome: CollectionValidationRunOutcome) => void) | undefined;
-		const validateDraft = vi.fn(
+		const validateDraft = vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(
 			() =>
 				new Promise<CollectionValidationRunOutcome>((resolve) => {
 					completeValidation = resolve;
@@ -441,7 +479,11 @@ describe('active-collection-draft-driver', () => {
 	});
 
 	it('clears validating state when validation has no Active Collection Draft', async () => {
-		const validateDraft = vi.fn(async (): Promise<CollectionValidationRunOutcome> => ({ type: 'missing-active-collection' }));
+		const validateDraft = vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(
+			async (): Promise<CollectionValidationRunOutcome> => ({
+				type: 'missing-active-collection'
+			})
+		);
 		const { driver } = createDriverHarness({ validateDraft });
 
 		driver.dispatch({ type: 'validate-requested' });
@@ -464,7 +506,7 @@ describe('active-collection-draft-driver', () => {
 	});
 
 	it('clears validating state when the validation adapter rejects', async () => {
-		const validateDraft = vi.fn(async (): Promise<CollectionValidationRunOutcome> => {
+		const validateDraft = vi.fn<ActiveCollectionDraftDriverAdapters['validateDraft']>(async (): Promise<CollectionValidationRunOutcome> => {
 			throw new Error('validation adapter failed');
 		});
 		const { driver } = createDriverHarness({ draft: collection(['local:a']), validateDraft });

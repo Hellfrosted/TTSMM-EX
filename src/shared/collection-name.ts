@@ -42,7 +42,15 @@ export function validateCollectionName(name: string): string | undefined {
 		return 'Collection name cannot end with a dot or space';
 	}
 
-	if (INVALID_COLLECTION_NAME_PATTERN.test(name) || [...name].some((character) => character.charCodeAt(0) < 32)) {
+	let hasControlCharacter = false;
+	for (let index = 0; index < name.length; index += 1) {
+		if (name.charCodeAt(index) < 32) {
+			hasControlCharacter = true;
+			break;
+		}
+	}
+
+	if (INVALID_COLLECTION_NAME_PATTERN.test(name) || hasControlCharacter) {
 		return 'Collection name cannot contain path separators or reserved characters';
 	}
 

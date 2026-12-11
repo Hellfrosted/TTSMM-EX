@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import CollectionManagementToolbar from '../../renderer/components/collections/CollectionManagementToolbar';
 import { createAppState, renderInAppRoot } from './test-utils';
 
@@ -37,17 +37,17 @@ function renderToolbar(props: Partial<ToolbarProps> = {}, collectionMods: string
 			appState={appState}
 			madeEdits={false}
 			searchString=""
-			openModal={vi.fn()}
-			saveCollectionCallback={vi.fn()}
-			changeActiveCollectionCallback={vi.fn()}
-			onReloadModListCallback={vi.fn()}
-			openViewSettingsCallback={vi.fn()}
-			onSearchCallback={vi.fn()}
-			onSearchChangeCallback={vi.fn()}
-			newCollectionCallback={vi.fn()}
-			duplicateCollectionCallback={vi.fn()}
-			renameCollectionCallback={vi.fn()}
-			openNotification={vi.fn()}
+			openModal={vi.fn<ToolbarProps['openModal']>()}
+			saveCollectionCallback={vi.fn<ToolbarProps['saveCollectionCallback']>()}
+			changeActiveCollectionCallback={vi.fn<ToolbarProps['changeActiveCollectionCallback']>()}
+			onReloadModListCallback={vi.fn<ToolbarProps['onReloadModListCallback']>()}
+			openViewSettingsCallback={vi.fn<ToolbarProps['openViewSettingsCallback']>()}
+			onSearchCallback={vi.fn<ToolbarProps['onSearchCallback']>()}
+			onSearchChangeCallback={vi.fn<ToolbarProps['onSearchChangeCallback']>()}
+			newCollectionCallback={vi.fn<ToolbarProps['newCollectionCallback']>()}
+			duplicateCollectionCallback={vi.fn<ToolbarProps['duplicateCollectionCallback']>()}
+			renameCollectionCallback={vi.fn<ToolbarProps['renameCollectionCallback']>()}
+			openNotification={vi.fn<ToolbarProps['openNotification']>()}
 			{...props}
 		/>
 	);
@@ -77,8 +77,8 @@ describe('CollectionManagementToolbar', () => {
 	});
 
 	it('copies the active collection JSON to the clipboard and reports success', async () => {
-		const openNotification = vi.fn();
-		const writeText = vi.fn().mockResolvedValue(undefined);
+		const openNotification = vi.fn<ToolbarProps['openNotification']>();
+		const writeText = vi.fn<(data: string) => Promise<void>>().mockResolvedValue(undefined);
 		Object.defineProperty(window.navigator, 'clipboard', {
 			configurable: true,
 			value: { writeText }
@@ -121,8 +121,8 @@ describe('CollectionManagementToolbar', () => {
 	});
 
 	it('reports a clipboard error instead of claiming success when export copying fails', async () => {
-		const openNotification = vi.fn();
-		const writeText = vi.fn().mockRejectedValue(new Error('clipboard blocked'));
+		const openNotification = vi.fn<ToolbarProps['openNotification']>();
+		const writeText = vi.fn<(data: string) => Promise<void>>().mockRejectedValue(new Error('clipboard blocked'));
 		Object.defineProperty(window.navigator, 'clipboard', {
 			configurable: true,
 			value: { writeText }
@@ -157,7 +157,7 @@ describe('CollectionManagementToolbar', () => {
 			renderToolbar({
 				currentValidationOutcome,
 				currentValidationStatus: currentValidationOutcome === undefined ? undefined : currentValidationOutcome === 'valid',
-				validateCollectionCallback: vi.fn()
+				validateCollectionCallback: vi.fn<NonNullable<ToolbarProps['validateCollectionCallback']>>()
 			});
 
 			const validateButton = screen.getByRole('button', { name: 'Validate Collection' });

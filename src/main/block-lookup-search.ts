@@ -106,10 +106,11 @@ export function searchWarmBlockLookupRecordMatches(
 	const effectiveLimit = limit ?? (tokens.length > 0 ? BLOCK_LOOKUP_SEARCH_RESULT_LIMIT : undefined);
 	const rows: SearchableBlockLookupRecord[] = [];
 	for (const record of index.records) {
-		if (tokens.length === 0 || tokens.every((token) => record.blob.includes(token))) {
+		if (tokens.every((token) => record.blob.includes(token))) {
 			rows.push(record);
 		}
 	}
+	const useLabelRank = rows.every((record) => record.labelRank !== undefined);
 	rows.sort((left, right) => {
 		const leftRank =
 			left.blockName === normalizedQuery ? 0 : left.internalName === normalizedQuery ? 1 : left.blockId === normalizedQuery ? 2 : 3;
@@ -123,8 +124,10 @@ export function searchWarmBlockLookupRecordMatches(
 			return left.deprecated ? 1 : -1;
 		}
 
-		if (left.labelRank !== undefined && right.labelRank !== undefined) {
-			return left.labelRank - right.labelRank;
+		// labelRank is only comparable when every record carries one (mixed
+		// hand-built indexes fall back to sortLabel, keeping a total order).
+		if (useLabelRank) {
+			return (left.labelRank ?? 0) - (right.labelRank ?? 0);
 		}
 
 		return left.sortLabel.localeCompare(right.sortLabel);

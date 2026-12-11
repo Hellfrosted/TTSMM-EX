@@ -71,7 +71,10 @@ function createBlockLookupSourceIndexingOptions(
 }
 
 function getChangedBlockLookupSources(
-	indexSources: readonly { readonly reusedRecords?: readonly BlockLookupRecord[]; readonly source: BlockLookupSourceRecord }[]
+	indexSources: readonly {
+		readonly reusedRecords?: readonly BlockLookupRecord[];
+		readonly source: BlockLookupSourceRecord;
+	}[]
 ) {
 	return indexSources.flatMap((task) => (task.reusedRecords ? [] : [task.source]));
 }

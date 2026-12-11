@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { registerBlockLookupHandlers } from '../../main/ipc/block-lookup-handlers';
 import { ValidChannel } from '../../shared/ipc';
 import { createIpcHandlerHarness, createTempDir, createValidIpcEvent } from './test-utils';
@@ -62,12 +62,17 @@ describe('block lookup ipc handlers', () => {
 	it('resolves autodetected workshop roots through the Effect IPC boundary', async () => {
 		const { invoke } = createBlockLookupHandlerHarness();
 
-		await expect(invoke(ValidChannel.BLOCK_LOOKUP_AUTODETECT_WORKSHOP_ROOT, { forceRebuild: true, modSources: [] })).resolves.toBeNull();
+		await expect(
+			invoke(ValidChannel.BLOCK_LOOKUP_AUTODETECT_WORKSHOP_ROOT, {
+				forceRebuild: true,
+				modSources: []
+			})
+		).resolves.toBeNull();
 	});
 
 	it('emits determinate progress while building the index', async () => {
 		const { invokeWithEvent } = createBlockLookupHandlerHarness();
-		const send = vi.fn();
+		const send = vi.fn<(channel: string, ...args: unknown[]) => void>();
 
 		await expect(
 			invokeWithEvent(

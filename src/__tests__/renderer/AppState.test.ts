@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { appReducer, mergeAppState, setActiveCollection } from '../../renderer/state/app-state';
 import { createAppState } from './test-utils';
 

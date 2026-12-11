@@ -22,12 +22,10 @@ const ELECTRON_NODE_MODE_HINT = [
 	'Start the app with pnpm run dev or pnpm start, or unset ELECTRON_RUN_AS_NODE before launching Electron directly.'
 ].join(' ');
 
-class ApplicationLogging {
-	constructor() {
-		log.transports.file.level = isDevelopment ? 'debug' : 'warn';
-		log.transports.console.level = isDevelopment ? 'debug' : 'warn';
-		log.initialize();
-	}
+function initializeApplicationLogging(): void {
+	log.transports.file.level = isDevelopment ? 'debug' : 'warn';
+	log.transports.console.level = isDevelopment ? 'debug' : 'warn';
+	log.initialize();
 }
 
 let mainWindow: BrowserWindow | null = null;
@@ -132,7 +130,9 @@ if (hasInstanceLock)
 			await installProductionSourceMaps();
 			await enableDevelopmentDebugging();
 			if (!previewProtocolRegistered) {
-				registerPreviewProtocol(protocol, { getUserDataPath: () => app.getPath('userData') });
+				registerPreviewProtocol(protocol, {
+					getUserDataPath: () => app.getPath('userData')
+				});
 				previewProtocolRegistered = true;
 			}
 			await createWindow();
@@ -148,4 +148,4 @@ if (hasInstanceLock)
 			return undefined;
 		});
 
-new ApplicationLogging();
+initializeApplicationLogging();

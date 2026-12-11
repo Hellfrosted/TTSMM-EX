@@ -26,7 +26,9 @@ type MainCollectionSortOrder = 'ascend' | 'descend' | null | undefined;
 
 export type MainCollectionSorter =
 	| ((a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number)
-	| { compare?: (a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number }
+	| {
+			compare?: (a: DisplayModData, b: DisplayModData, sortOrder?: MainCollectionSortOrder) => number;
+	  }
 	| undefined;
 
 interface MainCollectionSortableColumn {
@@ -70,8 +72,9 @@ export function getMainCollectionDefaultSortState(columns: MainCollectionSortabl
 		return currentSortState;
 	}
 
+	const nameColumnTitle: string = MainColumnTitles.NAME;
 	const defaultColumn =
-		columns.find((column) => column.title === MainColumnTitles.NAME && getMainCollectionSorterCompare(column.sorter)) ??
+		columns.find((column) => column.title === nameColumnTitle && getMainCollectionSorterCompare(column.sorter)) ??
 		columns.find((column) => getMainCollectionSorterCompare(column.sorter));
 
 	return defaultColumn ? { columnTitle: defaultColumn.title, order: 'ascend' as const } : currentSortState;
@@ -88,7 +91,7 @@ export function sortMainCollectionRows(rows: DisplayModData[], columns: MainColl
 			}
 
 			const direction = sortState.order === 'ascend' ? 1 : -1;
-			return Array.from(rows).sort((left, right) => direction * compare(left, right, sortState.order));
+			return Array.from(rows).toSorted((left, right) => direction * compare(left, right, sortState.order));
 		},
 		{
 			rows: rows.length,

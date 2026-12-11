@@ -47,6 +47,7 @@ export async function readCollectionsListCache(): Promise<string[]> {
 		const cachedCollectionNames = collectionCacheRef.value.collectionNames;
 		if (cachedCollectionNames !== undefined) return cachedCollectionNames;
 		const generation = collectionCacheGeneration;
+		// oxlint-disable-next-line no-await-in-loop -- retry loop must re-check the cache generation after each read; parallelizing would race cache writers.
 		const collectionNames = await runRenderer(readCollectionsListEffect());
 		if (generation === collectionCacheGeneration) {
 			collectionCacheRef.set({ ...collectionCacheRef.value, collectionNames });
@@ -70,10 +71,14 @@ export async function readCollectionCache(collectionName: string): Promise<ModCo
 			return collectionCacheRef.value.collections.get(collectionName) ?? null;
 		}
 		const generation = collectionCacheGeneration;
+		// oxlint-disable-next-line no-await-in-loop -- retry loop must re-check the cache generation after each read; parallelizing would race cache writers.
 		const collection = await runRenderer(readCollectionEffect(collectionName));
 		if (generation === collectionCacheGeneration) {
 			const state = collectionCacheRef.value;
-			collectionCacheRef.set({ ...state, collections: new Map(state.collections).set(collectionName, collection) });
+			collectionCacheRef.set({
+				...state,
+				collections: new Map(state.collections).set(collectionName, collection)
+			});
 			return collection;
 		}
 	}

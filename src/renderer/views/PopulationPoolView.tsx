@@ -23,7 +23,11 @@ const SOURCE_FILTERS: Array<{ source: PopulationPoolSource; label: string }> = [
 	{ source: 'workshop-request', label: 'Workshop Population Requests' }
 ];
 
-const DEFAULT_SCAN_RESULT: PopulationPoolScanResult = { rows: [], pathStatuses: [], warnings: [] };
+const DEFAULT_SCAN_RESULT: PopulationPoolScanResult = {
+	rows: [],
+	pathStatuses: [],
+	warnings: []
+};
 type PopulationPoolOperation = 'disable' | 'restore' | 'stable-add' | 'workshop-request';
 
 async function confirmPopulationWrite(): Promise<string | undefined> {
@@ -65,6 +69,7 @@ function getCellValue(row: PopulationPoolRow, column: PopulationPoolColumnKey) {
 		case 'path':
 			return row.path || row.workshopId || '';
 	}
+	return undefined;
 }
 
 function cloneConfigWithPopulationPool(config: AppConfig, update: NonNullable<AppConfig['viewConfigs']['populationPool']>): AppConfig {
@@ -227,10 +232,10 @@ function usePopulationPoolSettings(
 
 	const updateColumnVisibility = useCallback(
 		(column: PopulationPoolColumnKey, visible: boolean) => {
-			persistConfig((config) =>
-				cloneConfigWithPopulationPool(config, {
+			persistConfig((currentConfig) =>
+				cloneConfigWithPopulationPool(currentConfig, {
 					columnActiveConfig: {
-						...config.viewConfigs.populationPool?.columnActiveConfig,
+						...currentConfig.viewConfigs.populationPool?.columnActiveConfig,
 						[column]: visible
 					}
 				})
@@ -241,14 +246,16 @@ function usePopulationPoolSettings(
 
 	const updateColumnWidth = useCallback(
 		(column: PopulationPoolColumnKey, width: number | undefined) => {
-			persistConfig((config) => {
-				const columnWidthConfig = { ...config.viewConfigs.populationPool?.columnWidthConfig };
+			persistConfig((currentConfig) => {
+				const columnWidthConfig = {
+					...currentConfig.viewConfigs.populationPool?.columnWidthConfig
+				};
 				if (width === undefined) {
 					delete columnWidthConfig[column];
 				} else {
 					columnWidthConfig[column] = width;
 				}
-				return cloneConfigWithPopulationPool(config, {
+				return cloneConfigWithPopulationPool(currentConfig, {
 					columnWidthConfig
 				});
 			});
@@ -258,17 +265,19 @@ function usePopulationPoolSettings(
 
 	const moveColumn = useCallback(
 		(column: PopulationPoolColumnKey, direction: -1 | 1) => {
-			persistConfig((config) => {
-				const currentOrder = normalizedOrder(config.viewConfigs.populationPool?.columnOrder, POPULATION_POOL_COLUMN_KEYS);
+			persistConfig((currentConfig) => {
+				const currentOrder = normalizedOrder(currentConfig.viewConfigs.populationPool?.columnOrder, POPULATION_POOL_COLUMN_KEYS);
 				const fromIndex = currentOrder.indexOf(column);
 				const toIndex = fromIndex + direction;
 				if (fromIndex < 0 || toIndex < 0 || toIndex >= currentOrder.length) {
-					return config;
+					return currentConfig;
 				}
 				const nextOrder = [...currentOrder];
 				nextOrder.splice(fromIndex, 1);
 				nextOrder.splice(toIndex, 0, column);
-				return cloneConfigWithPopulationPool(config, { columnOrder: nextOrder });
+				return cloneConfigWithPopulationPool(currentConfig, {
+					columnOrder: nextOrder
+				});
 			});
 		},
 		[persistConfig]
@@ -276,12 +285,17 @@ function usePopulationPoolSettings(
 
 	const updateCompactRows = useCallback(
 		(smallRows: boolean) => {
-			persistConfig((config) => cloneConfigWithPopulationPool(config, { smallRows }));
+			persistConfig((currentConfig) => cloneConfigWithPopulationPool(currentConfig, { smallRows }));
 		},
 		[persistConfig]
 	);
 
-	return { updateColumnVisibility, updateColumnWidth, moveColumn, updateCompactRows };
+	return {
+		updateColumnVisibility,
+		updateColumnWidth,
+		moveColumn,
+		updateCompactRows
+	};
 }
 
 // fallow-ignore-next-line added-suppression
@@ -345,9 +359,11 @@ export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 	}, [createScanRequest]);
 
 	useEffect(() => {
+		const refreshRequestIdRef = refreshRequestId;
+		// oxlint-disable-next-line react/set-state-in-effect -- refresh flips loading synchronously before the async external scan resolves; this effect is the mount-triggered IPC sync.
 		void refresh();
 		return () => {
-			refreshRequestId.current++;
+			refreshRequestIdRef.current++;
 		};
 	}, [refresh]);
 
@@ -381,16 +397,31 @@ export function PopulationPoolView({ appState }: PopulationPoolViewProps) {
 				const confirmedWhileGameRunning = true;
 				const result =
 					operation === 'disable'
-						? await api.disablePopulationEntry({ row, localDir: config.localDir, confirmedWhileGameRunning, scanRequest })
+						? await api.disablePopulationEntry({
+								row,
+								localDir: config.localDir,
+								confirmedWhileGameRunning,
+								scanRequest
+							})
 						: operation === 'restore'
-							? await api.restorePopulationEntry({ row, localDir: config.localDir, confirmedWhileGameRunning, scanRequest })
-							: await api.addStablePopulationEntry({ row, localDir: config.localDir, confirmedWhileGameRunning, scanRequest });
+							? await api.restorePopulationEntry({
+									row,
+									localDir: config.localDir,
+									confirmedWhileGameRunning,
+									scanRequest
+								})
+							: await api.addStablePopulationEntry({
+									row,
+									localDir: config.localDir,
+									confirmedWhileGameRunning,
+									scanRequest
+								});
 				refreshRequestId.current++;
 				setLoading(false);
 				setScanResult(result);
 				setOperationMessage(result.operationStatus);
-			} catch (error) {
-				setOperationMessage(error instanceof Error ? error.message : String(error));
+			} catch (operationError) {
+				setOperationMessage(operationError instanceof Error ? operationError.message : String(operationError));
 			} finally {
 				operationPending.current = false;
 				setOperationBusy(false);

@@ -28,6 +28,7 @@ export function checkNativeDependencies({
 	rootDir = repoRoot
 }: NativeDepCheckOptions = {}) {
 	const rootPackagePath = path.join(rootDir, 'package.json');
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parses the repo-owned root package.json at this CLI boundary; a missing dependencies field returns early below.
 	const { dependencies } = JSON.parse(readFileSync(rootPackagePath, 'utf8')) as {
 		dependencies?: Record<string, string>;
 	};

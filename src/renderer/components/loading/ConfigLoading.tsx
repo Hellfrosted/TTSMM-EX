@@ -162,6 +162,7 @@ function reduceConfigLoadingState(state: ConfigLoadingState, action: ConfigLoadi
 				totalCollections: action.totalCollections
 			};
 	}
+	return state;
 }
 
 function getConfigLoadingBootError(state: ConfigLoadingState) {
@@ -284,7 +285,10 @@ const resolveConfigLoadingBoot = Effect.fnUntraced(function* ({
 		return;
 	}
 
-	dispatchLoading({ type: 'collections-loaded', totalCollections: result.collectionNames.length });
+	dispatchLoading({
+		type: 'collections-loaded',
+		totalCollections: result.collectionNames.length
+	});
 	const navigation = resolveStartupNavigation(result.config, configErrors);
 	const authoritativeResult = {
 		...result,
@@ -311,7 +315,10 @@ export default function ConfigLoading() {
 			dispatchLoading({ type: 'user-data-path-loaded' });
 		} catch (error) {
 			api.logger.error(error);
-			dispatchLoading({ type: 'user-data-path-failed', message: formatErrorMessage(error) });
+			dispatchLoading({
+				type: 'user-data-path-failed',
+				message: formatErrorMessage(error)
+			});
 		}
 	});
 
@@ -364,7 +371,7 @@ export default function ConfigLoading() {
 		try {
 			const response = await readConfigCache();
 			if (response) {
-				const discoveredConfig = await populateDiscoveredGameExec(response as AppConfig, true);
+				const discoveredConfig = await populateDiscoveredGameExec(response, true);
 				updateAppState({ config: discoveredConfig });
 				await validateConfig(discoveredConfig);
 			} else {
@@ -375,7 +382,10 @@ export default function ConfigLoading() {
 			}
 		} catch (error) {
 			api.logger.error(error);
-			dispatchLoading({ type: 'config-load-failed', message: formatErrorMessage(error) });
+			dispatchLoading({
+				type: 'config-load-failed',
+				message: formatErrorMessage(error)
+			});
 		}
 	});
 

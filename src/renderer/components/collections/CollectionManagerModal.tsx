@@ -11,7 +11,7 @@ import {
 	NotificationProps
 } from 'model';
 import { InputHTMLAttributes, memo, ReactNode, useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import api from 'renderer/Api';
 import {
 	createMainTableSettingsFormValues,
@@ -283,7 +283,7 @@ function MainTableSettingsForm({
 					</div>
 					<CollectionSwitch
 						aria-label="Use extra-compact rows in the main collection table"
-						checked={!!mainConfigDraft.smallRows}
+						checked={mainConfigDraft.smallRows}
 						onChange={setSmallRows}
 					/>
 				</div>
@@ -395,58 +395,48 @@ function managerDisplayName(name: string | undefined) {
 	return name || 'Unavailable';
 }
 
-function CollectionManagerModal({
+function toBooleanColumnActiveConfig(columnActiveConfig: Record<string, unknown> | undefined) {
+	const booleanColumnActiveConfig: Record<string, boolean> = {};
+	for (const [columnTitle, isActive] of Object.entries(columnActiveConfig ?? {})) {
+		if (typeof isActive === 'boolean') {
+			booleanColumnActiveConfig[columnTitle] = isActive;
+		}
+	}
+	return booleanColumnActiveConfig;
+}
+
+function createConfigWithMainTableSettings(config: AppConfig, values: MainCollectionTableSettingsFormValues) {
+	const nextConfig = structuredClone(config);
+	nextConfig.viewConfigs.main = toMainCollectionConfig(values, config.viewConfigs.main);
+	return nextConfig;
+}
+
+function createConfigWithModOverride(config: AppConfig, recordUid: string, overrideIdValue: string) {
+	const nextConfig = structuredClone(config);
+	const nextOverride = nextConfig.userOverrides.get(recordUid) || {};
+	const nextOverrideId = overrideIdValue.trim();
+	if (nextOverrideId) {
+		nextOverride.id = nextOverrideId;
+		nextConfig.userOverrides.set(recordUid, nextOverride);
+	} else {
+		delete nextOverride.id;
+		if (Object.keys(nextOverride).length === 0) {
+			nextConfig.userOverrides.delete(recordUid);
+		} else {
+			nextConfig.userOverrides.set(recordUid, nextOverride);
+		}
+	}
+	return nextConfig;
+}
+
+function useCollectionManagerConfigSaver({
 	appState,
-	modalType,
-	launchGameWithErrors,
-	launchAnyway,
-	openNotification,
-	currentView,
-	collectionErrors,
-	closeModal,
-	deleteCollection,
-	currentRecord
-}: CollectionManagerModalProps) {
+	openNotification
+}: {
+	appState: CollectionWorkspaceAppState;
+	openNotification: CollectionManagerModalProps['openNotification'];
+}) {
 	const [savingConfig, setSavingConfig] = useState(false);
-	const tableSettingsForm = useForm<MainCollectionTableSettingsFormValues>({
-		defaultValues: createMainTableSettingsFormValues(DEFAULT_MAIN_CONFIG),
-		mode: 'onChange',
-		resolver: mainCollectionTableSettingsResolver
-	});
-	const overrideForm = useForm<ModOverrideFormValues>({
-		defaultValues: { overrideId: '' },
-		mode: 'onSubmit',
-		resolver: modOverrideResolver
-	});
-	const mainConfigDraft = useWatch({ control: tableSettingsForm.control }) as MainCollectionTableSettingsFormValues;
-	const activeCollectionName = appState.activeCollection?.name || 'this collection';
-
-	useEffect(() => {
-		if (modalType === CollectionManagerModalType.VIEW_SETTINGS) {
-			tableSettingsForm.reset(createMainTableSettingsFormValues(appState.config.viewConfigs.main));
-		}
-		if (modalType === CollectionManagerModalType.EDIT_OVERRIDES) {
-			overrideForm.reset({ overrideId: currentRecord?.overrides?.id || '' });
-		}
-	}, [appState.config.viewConfigs.main, currentRecord, modalType, overrideForm, tableSettingsForm]);
-
-	const validationIssueSummaries = useMemo(
-		() => getValidationIssueList(collectionErrors, appState.mods),
-		[appState.mods, collectionErrors]
-	);
-	const overrideIdError = overrideForm.formState.errors.overrideId?.message;
-	const overrideFormDirty = overrideForm.formState.isDirty;
-
-	const getModManagerUID = () => {
-		return createModManagerUid(appState.config.workshopID);
-	};
-
-	const setDraftColumnWidth = (columnId: MainColumnTitles, width?: number | null) => {
-		tableSettingsForm.reset(setMainTableSettingsColumnWidth(tableSettingsForm.getValues(), columnId, width), { keepDefaultValues: true });
-	};
-	const closeLaunchWarning = () => {
-		closeModal();
-	};
 
 	const saveConfig = async (nextConfig: AppConfig, afterSave?: () => void) => {
 		setSavingConfig(true);
@@ -468,203 +458,362 @@ function CollectionManagerModal({
 		}
 	};
 
+	return { saveConfig, savingConfig };
+}
+
+function useCollectionManagerFormResets({
+	currentRecord,
+	mainViewConfig,
+	modalType,
+	overrideForm,
+	tableSettingsForm
+}: {
+	currentRecord: ModData | undefined;
+	mainViewConfig: AppConfig['viewConfigs']['main'];
+	modalType: CollectionManagerModalType;
+	overrideForm: UseFormReturn<ModOverrideFormValues>;
+	tableSettingsForm: UseFormReturn<MainCollectionTableSettingsFormValues>;
+}) {
+	useEffect(() => {
+		if (modalType === CollectionManagerModalType.VIEW_SETTINGS) {
+			tableSettingsForm.reset(createMainTableSettingsFormValues(mainViewConfig));
+		}
+		if (modalType === CollectionManagerModalType.EDIT_OVERRIDES) {
+			overrideForm.reset({ overrideId: currentRecord?.overrides?.id || '' });
+		}
+	}, [currentRecord, mainViewConfig, modalType, overrideForm, tableSettingsForm]);
+}
+
+function ModManagerDialog({
+	closeModal,
+	mods,
+	workshopID
+}: {
+	closeModal: () => void;
+	mods: CollectionWorkspaceAppState['mods'];
+	workshopID: AppConfig['workshopID'];
+}) {
+	const managerData = getByUID(mods, createModManagerUid(workshopID));
+
+	return (
+		<CollectionDialog
+			key="manager-warning-modal"
+			title="Mod manager must stay enabled"
+			onCancel={closeModal}
+			footer={
+				<CollectionModalButton variant="primary" onClick={closeModal}>
+					OK
+				</CollectionModalButton>
+			}
+		>
+			<div className={MODAL_COPY_STACK_CLASS_NAME}>
+				<p className={MODAL_COPY_CLASS_NAME}>TTSMM-EX needs one mod manager package enabled so TerraTech can load managed mods reliably.</p>
+				<p className={MODAL_COPY_CLASS_NAME}>Current manager: {`${managerDisplayName(managerData?.name)} (${workshopID})`}.</p>
+				<p className={MODAL_COPY_CLASS_NAME}>
+					To switch managers, update the workshop item ID in Settings instead of disabling the current one here.
+				</p>
+			</div>
+		</CollectionDialog>
+	);
+}
+
+function TableSettingsDialog({
+	closeModal,
+	mainConfigDraft,
+	savingConfig,
+	setColumnActive,
+	setColumnWidth,
+	setSmallRows,
+	submitTableSettings
+}: {
+	closeModal: () => void;
+	mainConfigDraft: MainCollectionTableSettingsFormValues;
+	savingConfig: boolean;
+	setColumnActive: (id: MainColumnTitles, checked: boolean) => void;
+	setColumnWidth: (id: MainColumnTitles, width?: number | null) => void;
+	setSmallRows: (checked: boolean) => void;
+	submitTableSettings: () => void;
+}) {
+	return (
+		<CollectionDialog
+			key="settings-modal"
+			variant="settings"
+			wrapClassName="p-6"
+			title="Collection table settings"
+			width={920}
+			onCancel={closeModal}
+			footer={
+				<>
+					<CollectionModalButton disabled={savingConfig} onClick={closeModal}>
+						Cancel
+					</CollectionModalButton>
+					<CollectionModalButton loading={savingConfig} disabled={savingConfig} variant="primary" onClick={submitTableSettings}>
+						Save Table Settings
+					</CollectionModalButton>
+				</>
+			}
+		>
+			<MainTableSettingsForm
+				mainConfigDraft={mainConfigDraft}
+				setSmallRows={setSmallRows}
+				setColumnActive={setColumnActive}
+				setColumnWidth={setColumnWidth}
+			/>
+		</CollectionDialog>
+	);
+}
+
+function EditOverridesDialog({
+	closeModal,
+	currentRecord,
+	overrideForm,
+	overrideFormDirty,
+	overrideIdError,
+	savingConfig,
+	submitOverrideSettings
+}: {
+	closeModal: () => void;
+	currentRecord: ModData;
+	overrideForm: UseFormReturn<ModOverrideFormValues>;
+	overrideFormDirty: boolean;
+	overrideIdError: string | undefined;
+	savingConfig: boolean;
+	submitOverrideSettings: () => void;
+}) {
+	const overrideIdInputId = 'collection-override-id';
+	const overrideIdHelpId = 'collection-override-id-help';
+	const overrideIdErrorId = 'collection-override-id-error';
+	const currentUserTagsInputId = 'collection-current-user-tags';
+	const currentUserTagsHelpId = 'collection-current-user-tags-help';
+
+	return (
+		<CollectionDialog
+			key="manager-override-modal"
+			title={`Edit Overrides For ${currentRecord.name}`}
+			width={620}
+			onCancel={closeModal}
+			footer={
+				<>
+					<CollectionModalButton disabled={savingConfig} onClick={closeModal}>
+						Cancel
+					</CollectionModalButton>
+					<CollectionModalButton
+						loading={savingConfig}
+						disabled={savingConfig || !overrideFormDirty || !!overrideIdError}
+						variant="primary"
+						onClick={submitOverrideSettings}
+					>
+						Save Settings
+					</CollectionModalButton>
+				</>
+			}
+		>
+			<form className="mt-1 grid gap-4" onSubmit={submitOverrideSettings} noValidate aria-busy={savingConfig}>
+				<p className={MODAL_COPY_CLASS_NAME}>
+					Override the mod ID when you need this entry to satisfy a specific dependency target without changing the original mod metadata.
+				</p>
+				<div className="grid grid-cols-2 gap-4 max-[620px]:grid-cols-1">
+					<div className="h-full rounded-sm border border-border bg-surface-alt px-4.5 py-4">
+						<label className="flex flex-col gap-2" htmlFor={overrideIdInputId}>
+							<span className="font-[650] text-text">Override ID</span>
+							<CollectionTextInput
+								id={overrideIdInputId}
+								className="aria-invalid:border-error"
+								{...overrideForm.register('overrideId')}
+								aria-describedby={overrideIdError ? `${overrideIdHelpId} ${overrideIdErrorId}` : overrideIdHelpId}
+								aria-invalid={overrideIdError ? 'true' : 'false'}
+								placeholder={currentRecord.id || 'DependencyTarget'}
+							/>
+						</label>
+						<p id={overrideIdHelpId} className="mb-0 mt-2 text-caption leading-[var(--app-leading-ui)] text-text-muted">
+							Leave blank to remove the override. Spaces at the start or end are not saved.
+						</p>
+						{overrideIdError ? (
+							<p id={overrideIdErrorId} className="mb-0 mt-2 text-caption leading-[var(--app-leading-ui)] text-error" role="alert">
+								{overrideIdError}
+							</p>
+						) : null}
+					</div>
+					<div className="h-full rounded-sm border border-border bg-surface-alt px-4.5 py-4">
+						<label className="flex flex-col gap-2" htmlFor={currentUserTagsInputId}>
+							<span className="font-[650] text-text">Current User Tags</span>
+							<CollectionTextInput
+								id={currentUserTagsInputId}
+								aria-describedby={currentUserTagsHelpId}
+								disabled
+								value={currentRecord.overrides?.tags?.join(', ') || 'No user tags set'}
+							/>
+						</label>
+						<p id={currentUserTagsHelpId} className="mb-0 mt-2 text-caption leading-[var(--app-leading-ui)] text-text-muted">
+							User tags are shown here for reference and are managed from the mod details panel.
+						</p>
+					</div>
+				</div>
+			</form>
+		</CollectionDialog>
+	);
+}
+
+function useCollectionManagerController(props: CollectionManagerModalProps) {
+	const { appState, collectionErrors, currentRecord, modalType, openNotification } = props;
+	const { saveConfig, savingConfig } = useCollectionManagerConfigSaver({ appState, openNotification });
+	const tableSettingsForm = useForm<MainCollectionTableSettingsFormValues>({
+		defaultValues: createMainTableSettingsFormValues(DEFAULT_MAIN_CONFIG),
+		mode: 'onChange',
+		resolver: mainCollectionTableSettingsResolver
+	});
+	const overrideForm = useForm<ModOverrideFormValues>({
+		defaultValues: { overrideId: '' },
+		mode: 'onSubmit',
+		resolver: modOverrideResolver
+	});
+	const watchedMainConfigDraft = useWatch({
+		control: tableSettingsForm.control
+	});
+	const mainConfigDraft: MainCollectionTableSettingsFormValues = {
+		smallRows: watchedMainConfigDraft.smallRows ?? false,
+		columnActiveConfig: toBooleanColumnActiveConfig(watchedMainConfigDraft.columnActiveConfig),
+		columnWidthConfig: { ...watchedMainConfigDraft.columnWidthConfig }
+	};
+	const activeCollectionName = appState.activeCollection?.name || 'this collection';
+
+	useCollectionManagerFormResets({
+		currentRecord,
+		mainViewConfig: appState.config.viewConfigs.main,
+		modalType,
+		overrideForm,
+		tableSettingsForm
+	});
+
+	const validationIssueSummaries = useMemo(
+		() => getValidationIssueList(collectionErrors, appState.mods),
+		[appState.mods, collectionErrors]
+	);
+	const overrideIdError = overrideForm.formState.errors.overrideId?.message;
+	const overrideFormDirty = overrideForm.formState.isDirty;
+
+	const setDraftColumnWidth = (columnId: MainColumnTitles, width?: number | null) => {
+		tableSettingsForm.reset(setMainTableSettingsColumnWidth(tableSettingsForm.getValues(), columnId, width), { keepDefaultValues: true });
+	};
+	const setSmallRows = (checked: boolean) => {
+		tableSettingsForm.setValue('smallRows', checked, {
+			shouldDirty: true,
+			shouldValidate: true
+		});
+	};
+	const setColumnActive = (id: MainColumnTitles, checked: boolean) => {
+		tableSettingsForm.setValue(`columnActiveConfig.${id}`, checked, {
+			shouldDirty: true,
+			shouldValidate: true
+		});
+	};
+
+	return {
+		...props,
+		activeCollectionName,
+		mainConfigDraft,
+		overrideForm,
+		overrideFormDirty,
+		overrideIdError,
+		saveConfig,
+		savingConfig,
+		setColumnActive,
+		setColumnWidth: setDraftColumnWidth,
+		setSmallRows,
+		tableSettingsForm,
+		validationIssueSummaries
+	};
+}
+
+type CollectionManagerModalController = ReturnType<typeof useCollectionManagerController>;
+
+function CollectionManagerModalView({ controller }: { controller: CollectionManagerModalController }) {
+	const { modalType } = controller;
+
 	switch (modalType) {
 		case CollectionManagerModalType.WARN_DELETE:
 			return (
 				<DeleteCollectionDialog
-					activeCollectionName={activeCollectionName}
-					closeModal={closeModal}
-					deleteCollection={deleteCollection}
-					launchGameWithErrors={launchGameWithErrors}
+					activeCollectionName={controller.activeCollectionName}
+					closeModal={controller.closeModal}
+					deleteCollection={controller.deleteCollection}
+					launchGameWithErrors={controller.launchGameWithErrors}
 				/>
 			);
-		case CollectionManagerModalType.DESELECTING_MOD_MANAGER: {
-			const managerUID = getModManagerUID();
-			const managerData = getByUID(appState.mods, managerUID);
+		case CollectionManagerModalType.DESELECTING_MOD_MANAGER:
 			return (
-				<CollectionDialog
-					key="manager-warning-modal"
-					title="Mod manager must stay enabled"
-					onCancel={closeModal}
-					footer={
-						<CollectionModalButton variant="primary" onClick={closeModal}>
-							OK
-						</CollectionModalButton>
-					}
-				>
-					<div className={MODAL_COPY_STACK_CLASS_NAME}>
-						<p className={MODAL_COPY_CLASS_NAME}>
-							TTSMM-EX needs one mod manager package enabled so TerraTech can load managed mods reliably.
-						</p>
-						<p className={MODAL_COPY_CLASS_NAME}>
-							Current manager: {`${managerDisplayName(managerData?.name)} (${appState.config.workshopID})`}.
-						</p>
-						<p className={MODAL_COPY_CLASS_NAME}>
-							To switch managers, update the workshop item ID in Settings instead of disabling the current one here.
-						</p>
-					</div>
-				</CollectionDialog>
+				<ModManagerDialog
+					closeModal={controller.closeModal}
+					mods={controller.appState.mods}
+					workshopID={controller.appState.config.workshopID}
+				/>
 			);
-		}
 		case CollectionManagerModalType.ERRORS_FOUND:
 		case CollectionManagerModalType.WARNINGS_FOUND:
 			return (
 				<ValidationLaunchDialog
 					blocking={modalType === CollectionManagerModalType.ERRORS_FOUND}
-					closeModal={closeLaunchWarning}
-					launchAnyway={launchAnyway}
-					launchGameWithErrors={launchGameWithErrors}
-					onReviewIssues={closeLaunchWarning}
-					validationIssueSummaries={validationIssueSummaries}
+					closeModal={controller.closeModal}
+					launchAnyway={controller.launchAnyway}
+					launchGameWithErrors={controller.launchGameWithErrors}
+					onReviewIssues={controller.closeModal}
+					validationIssueSummaries={controller.validationIssueSummaries}
 				/>
 			);
 		case CollectionManagerModalType.VIEW_SETTINGS: {
-			if (currentView !== CollectionViewType.MAIN) {
+			if (controller.currentView !== CollectionViewType.MAIN) {
 				return null;
 			}
-			const submitTableSettings = tableSettingsForm.handleSubmit((values) => {
-				const nextConfig = structuredClone(appState.config);
-				nextConfig.viewConfigs.main = toMainCollectionConfig(values, appState.config.viewConfigs.main);
-				void saveConfig(nextConfig, closeModal);
+			const submitTableSettings = controller.tableSettingsForm.handleSubmit((values) => {
+				void controller.saveConfig(createConfigWithMainTableSettings(controller.appState.config, values), controller.closeModal);
 			});
 
 			return (
-				<CollectionDialog
-					key="settings-modal"
-					variant="settings"
-					wrapClassName="p-6"
-					title="Collection table settings"
-					width={920}
-					onCancel={closeModal}
-					footer={
-						<>
-							<CollectionModalButton disabled={savingConfig} onClick={closeModal}>
-								Cancel
-							</CollectionModalButton>
-							<CollectionModalButton loading={savingConfig} disabled={savingConfig} variant="primary" onClick={submitTableSettings}>
-								Save Table Settings
-							</CollectionModalButton>
-						</>
-					}
-				>
-					<MainTableSettingsForm
-						mainConfigDraft={mainConfigDraft}
-						setSmallRows={(checked) => {
-							tableSettingsForm.setValue('smallRows', checked, { shouldDirty: true, shouldValidate: true });
-						}}
-						setColumnActive={(id, checked) => {
-							tableSettingsForm.setValue(`columnActiveConfig.${id}`, checked, {
-								shouldDirty: true,
-								shouldValidate: true
-							});
-						}}
-						setColumnWidth={setDraftColumnWidth}
-					/>
-				</CollectionDialog>
+				<TableSettingsDialog
+					closeModal={controller.closeModal}
+					mainConfigDraft={controller.mainConfigDraft}
+					savingConfig={controller.savingConfig}
+					setSmallRows={controller.setSmallRows}
+					setColumnActive={controller.setColumnActive}
+					setColumnWidth={controller.setColumnWidth}
+					submitTableSettings={submitTableSettings}
+				/>
 			);
 		}
 		case CollectionManagerModalType.EDIT_OVERRIDES: {
-			const nextRecord = currentRecord;
+			const nextRecord = controller.currentRecord;
 			if (!nextRecord) {
 				return null;
 			}
-			const overrideIdInputId = 'collection-override-id';
-			const overrideIdHelpId = 'collection-override-id-help';
-			const overrideIdErrorId = 'collection-override-id-error';
-			const currentUserTagsInputId = 'collection-current-user-tags';
-			const currentUserTagsHelpId = 'collection-current-user-tags-help';
-			const submitOverrideSettings = overrideForm.handleSubmit((values) => {
-				const nextConfig = structuredClone(appState.config);
-				const nextOverride = nextConfig.userOverrides.get(nextRecord.uid) || {};
-				const nextOverrideId = values.overrideId.trim();
-				if (nextOverrideId) {
-					nextOverride.id = nextOverrideId;
-					nextConfig.userOverrides.set(nextRecord.uid, nextOverride);
-				} else {
-					delete nextOverride.id;
-					if (Object.keys(nextOverride).length === 0) {
-						nextConfig.userOverrides.delete(nextRecord.uid);
-					} else {
-						nextConfig.userOverrides.set(nextRecord.uid, nextOverride);
-					}
-				}
-				void saveConfig(nextConfig, () => {
-					closeModal();
-					appState.updateState({ loadingMods: true });
+			const submitOverrideSettings = controller.overrideForm.handleSubmit((values) => {
+				const nextConfig = createConfigWithModOverride(controller.appState.config, nextRecord.uid, values.overrideId);
+				void controller.saveConfig(nextConfig, () => {
+					controller.closeModal();
+					controller.appState.updateState({ loadingMods: true });
 				});
 			});
 
 			return (
-				<CollectionDialog
-					key="manager-override-modal"
-					title={`Edit Overrides For ${nextRecord.name}`}
-					width={620}
-					onCancel={closeModal}
-					footer={
-						<>
-							<CollectionModalButton disabled={savingConfig} onClick={closeModal}>
-								Cancel
-							</CollectionModalButton>
-							<CollectionModalButton
-								loading={savingConfig}
-								disabled={savingConfig || !overrideFormDirty || !!overrideIdError}
-								variant="primary"
-								onClick={submitOverrideSettings}
-							>
-								Save Settings
-							</CollectionModalButton>
-						</>
-					}
-				>
-					<form className="mt-1 grid gap-4" onSubmit={submitOverrideSettings} noValidate aria-busy={savingConfig}>
-						<p className={MODAL_COPY_CLASS_NAME}>
-							Override the mod ID when you need this entry to satisfy a specific dependency target without changing the original mod
-							metadata.
-						</p>
-						<div className="grid grid-cols-2 gap-4 max-[620px]:grid-cols-1">
-							<div className="h-full rounded-sm border border-border bg-surface-alt px-4.5 py-4">
-								<label className="flex flex-col gap-2" htmlFor={overrideIdInputId}>
-									<span className="font-[650] text-text">Override ID</span>
-									<CollectionTextInput
-										id={overrideIdInputId}
-										className="aria-invalid:border-error"
-										{...overrideForm.register('overrideId')}
-										aria-describedby={overrideIdError ? `${overrideIdHelpId} ${overrideIdErrorId}` : overrideIdHelpId}
-										aria-invalid={overrideIdError ? 'true' : 'false'}
-										placeholder={nextRecord.id || 'DependencyTarget'}
-									/>
-								</label>
-								<p id={overrideIdHelpId} className="mb-0 mt-2 text-caption leading-[var(--app-leading-ui)] text-text-muted">
-									Leave blank to remove the override. Spaces at the start or end are not saved.
-								</p>
-								{overrideIdError ? (
-									<p id={overrideIdErrorId} className="mb-0 mt-2 text-caption leading-[var(--app-leading-ui)] text-error" role="alert">
-										{overrideIdError}
-									</p>
-								) : null}
-							</div>
-							<div className="h-full rounded-sm border border-border bg-surface-alt px-4.5 py-4">
-								<label className="flex flex-col gap-2" htmlFor={currentUserTagsInputId}>
-									<span className="font-[650] text-text">Current User Tags</span>
-									<CollectionTextInput
-										id={currentUserTagsInputId}
-										aria-describedby={currentUserTagsHelpId}
-										disabled
-										value={nextRecord.overrides?.tags?.join(', ') || 'No user tags set'}
-									/>
-								</label>
-								<p id={currentUserTagsHelpId} className="mb-0 mt-2 text-caption leading-[var(--app-leading-ui)] text-text-muted">
-									User tags are shown here for reference and are managed from the mod details panel.
-								</p>
-							</div>
-						</div>
-					</form>
-				</CollectionDialog>
+				<EditOverridesDialog
+					closeModal={controller.closeModal}
+					currentRecord={nextRecord}
+					overrideForm={controller.overrideForm}
+					overrideFormDirty={controller.overrideFormDirty}
+					overrideIdError={controller.overrideIdError}
+					savingConfig={controller.savingConfig}
+					submitOverrideSettings={submitOverrideSettings}
+				/>
 			);
 		}
 		default:
 			return null;
 	}
+}
+
+function CollectionManagerModal(props: CollectionManagerModalProps) {
+	const controller = useCollectionManagerController(props);
+
+	return <CollectionManagerModalView controller={controller} />;
 }
 
 export default memo(CollectionManagerModal);

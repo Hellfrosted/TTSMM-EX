@@ -4,7 +4,7 @@ import path from 'node:path';
 const [command, ...args] = process.argv.slice(2);
 
 if (!command) {
-	console.error('Usage: node --import=tsx ./scripts/run-with-clean-electron-env.ts <command> [...args]');
+	console.error('Usage: node --import=vite-plus/register ./scripts/run-with-clean-electron-env.ts <command> [...args]');
 	process.exit(1);
 }
 

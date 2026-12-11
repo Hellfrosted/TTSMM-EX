@@ -150,7 +150,8 @@ function readCachedManifest(previewCacheDir: string): BlockpediaPreviewManifest 
 		return undefined;
 	}
 	try {
-		const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as BlockpediaPreviewManifest;
+		// oxlint-disable-next-line typescript/no-unsafe-type-assignment -- intentional: JSON cache boundary; version/sourceUrl are compared and entries is an array-checked list whose cache files must exist, so malformed cache files fall back to undefined via the catch.
+		const manifest: BlockpediaPreviewManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 		if (
 			manifest.version !== BLOCKPEDIA_MANIFEST_VERSION ||
 			manifest.sourceUrl !== BLOCKPEDIA_URL ||
@@ -187,7 +188,11 @@ const downloadBlockpediaPreviewImages = Effect.fnUntraced(function* (
 				break;
 			}
 			const imageResponse = yield* Effect.tryPromise({
-				try: () => fetchImpl(entry.imageUrl, { signal: AbortSignal.timeout(Math.min(15_000, remaining)), redirect: 'error' }),
+				try: () =>
+					fetchImpl(entry.imageUrl, {
+						signal: AbortSignal.timeout(Math.min(15_000, remaining)),
+						redirect: 'error'
+					}),
 				catch: (error) => toEffectOperationError('fetch Blockpedia preview image', error)
 			}).pipe(
 				Effect.catch((error) => {
@@ -254,7 +259,11 @@ export const loadBlockpediaVanillaPreviewAssets = Effect.fnUntraced(function* (
 	}
 
 	const pageResponse = yield* Effect.tryPromise({
-		try: () => fetchImpl(BLOCKPEDIA_URL, { signal: AbortSignal.timeout(15_000), redirect: 'error' }),
+		try: () =>
+			fetchImpl(BLOCKPEDIA_URL, {
+				signal: AbortSignal.timeout(15_000),
+				redirect: 'error'
+			}),
 		catch: (error) => toEffectOperationError('fetch Blockpedia page', error)
 	}).pipe(
 		Effect.catch((error) => {

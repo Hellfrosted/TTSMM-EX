@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	beginCollectionLifecycleJournal,
 	clearCollectionLifecycleJournal,
@@ -13,6 +13,24 @@ import { type CollectionLifecycleCommand, runCollectionLifecycle } from '../../m
 import { readConfigFile, writeConfigFile } from '../../main/config-store';
 import { runConfigTransaction } from '../../main/config-transaction';
 import { createTestAppConfig, writeTestCollection } from './test-utils';
+
+const lower = (name: string) => name.toLowerCase();
+const journalFile = (root: string) => path.join(root, 'collection-lifecycle-journal.json');
+const collectionsDir = (root: string) => path.join(root, 'collections');
+const sortedRawEntries = (files: Map<string, string>) => [...files.entries()].toSorted((left, right) => left[0].localeCompare(right[0]));
+
+function recoverOrRethrow(root: string, error: unknown): never {
+	try {
+		recoverCollectionLifecycleJournal(root);
+	} catch (recoveryError) {
+		throw new AggregateError([error, recoveryError], 'Collection lifecycle failed and recovery could not complete', {
+			cause: recoveryError
+		});
+	}
+	throw error;
+}
+
+const describeMods = (mods: string[] | undefined) => (mods === undefined ? '-' : `[${mods.join(',')}]`);
 
 describe('collection lifecycle journal', () => {
 	let root: string;
@@ -41,8 +59,16 @@ describe('collection lifecycle journal', () => {
 
 	it('preserves the journal and refuses writes when its contents are invalid', async () => {
 		const journal = path.join(root, 'collection-lifecycle-journal.json');
-		fs.writeFileSync(journal, JSON.stringify({ version: 1, names: ['old'], files: { '../outside.json': 'bad' }, config: null }));
-		const operation = vi.fn(async () => undefined);
+		fs.writeFileSync(
+			journal,
+			JSON.stringify({
+				version: 1,
+				names: ['old'],
+				files: { '../outside.json': 'bad' },
+				config: null
+			})
+		);
+		const operation = vi.fn<() => Promise<void>>(async () => undefined);
 		await expect(runConfigTransaction(root, operation)).rejects.toThrow('Invalid collection lifecycle journal');
 		expect(operation).not.toHaveBeenCalled();
 		expect(fs.existsSync(journal)).toBe(true);
@@ -55,7 +81,7 @@ describe('collection lifecycle journal', () => {
 		const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
 			throw new Error('disk failure');
 		});
-		expect(() => recoverCollectionLifecycleJournal(root)).toThrow();
+		expect(() => recoverCollectionLifecycleJournal(root)).toThrow('Failed to atomic-write-utf8-file');
 		rename.mockRestore();
 		recoverCollectionLifecycleJournal(root);
 		expect(fs.readFileSync(path.join(directory, 'old.json'), 'utf8')).toBe('{"mods":["original"]}');
@@ -90,49 +116,52 @@ describe('collection lifecycle journal', () => {
 			when: 'before' | 'after';
 		}
 
-		const lower = (name: string) => name.toLowerCase();
-		const journalFile = (root: string) => path.join(root, 'collection-lifecycle-journal.json');
-		const collectionsDir = (root: string) => path.join(root, 'collections');
-		const sortedRawEntries = (files: Map<string, string>) => [...files.entries()].sort((left, right) => left[0].localeCompare(right[0]));
-
-		function captureRaw(root: string): RawSnapshot {
-			const directory = collectionsDir(root);
+		// oxlint-disable-next-line unicorn/consistent-function-scoping -- kept with the property-test helper cluster and its local RawSnapshot type.
+		function captureRaw(rootPath: string): RawSnapshot {
+			const collectionsDirectory = collectionsDir(rootPath);
 			const files = new Map<string, string>();
-			if (fs.existsSync(directory)) {
+			if (fs.existsSync(collectionsDirectory)) {
 				const names = fs
-					.readdirSync(directory, { withFileTypes: true })
+					.readdirSync(collectionsDirectory, { withFileTypes: true })
 					.filter((entry) => entry.isFile() && path.parse(entry.name).ext.toLowerCase() === '.json')
 					.map((entry) => entry.name)
-					.sort((left, right) => left.localeCompare(right));
-				for (const name of names) files.set(name, fs.readFileSync(path.join(directory, name), 'utf8'));
+					.toSorted((left, right) => left.localeCompare(right));
+				for (const name of names) files.set(name, fs.readFileSync(path.join(collectionsDirectory, name), 'utf8'));
 			}
-			const configPath = path.join(root, 'config.json');
-			return { config: fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null, files };
+			const configPath = path.join(rootPath, 'config.json');
+			return {
+				config: fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null,
+				files
+			};
 		}
 
-		function assertRawMatches(root: string, expected: RawSnapshot): void {
-			const actual = captureRaw(root);
+		function assertRawMatches(rootPath: string, expected: RawSnapshot): void {
+			const actual = captureRaw(rootPath);
 			expect(actual.config).toBe(expected.config);
 			expect(sortedRawEntries(actual.files)).toEqual(sortedRawEntries(expected.files));
 		}
 
-		function listCollectionNames(root: string): string[] {
-			const directory = collectionsDir(root);
-			if (!fs.existsSync(directory)) return [];
+		// oxlint-disable-next-line unicorn/consistent-function-scoping -- kept with the property-test helper cluster next to captureRaw.
+		function listCollectionNames(rootPath: string): string[] {
+			const collectionsDirectory = collectionsDir(rootPath);
+			if (!fs.existsSync(collectionsDirectory)) return [];
 			return fs
-				.readdirSync(directory, { withFileTypes: true })
+				.readdirSync(collectionsDirectory, { withFileTypes: true })
 				.filter((entry) => entry.isFile() && path.parse(entry.name).ext.toLowerCase() === '.json')
 				.map((entry) => path.parse(entry.name).name);
 		}
 
 		function assertCompletedInvariants(r: RealSystem): void {
-			const directory = collectionsDir(r.root);
-			const entries = fs.existsSync(directory) ? fs.readdirSync(directory, { withFileTypes: true }) : [];
+			const collectionsDirectory = collectionsDir(r.root);
+			const entries = fs.existsSync(collectionsDirectory) ? fs.readdirSync(collectionsDirectory, { withFileTypes: true }) : [];
 			for (const entry of entries) {
 				if (!entry.isFile()) continue;
 				expect(entry.name.endsWith('.tmp')).toBe(false);
 				if (path.parse(entry.name).ext.toLowerCase() !== '.json') continue;
-				const parsed = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8')) as { mods: unknown };
+				const parsed: unknown = JSON.parse(fs.readFileSync(path.join(collectionsDirectory, entry.name), 'utf8'));
+				if (typeof parsed !== 'object' || parsed === null || !('mods' in parsed)) {
+					throw new Error(`expected collection object with mods in ${entry.name}`);
+				}
 				expect(Object.keys(parsed)).toEqual(['mods']);
 				expect(Array.isArray(parsed.mods)).toBe(true);
 			}
@@ -161,6 +190,7 @@ describe('collection lifecycle journal', () => {
 				case 'delete':
 					return live.has(lower(m.active));
 			}
+			return false;
 		}
 
 		function recoverPending(m: JournalModel, r: RealSystem): void {
@@ -182,9 +212,15 @@ describe('collection lifecycle journal', () => {
 		): CollectionLifecycleCommand {
 			switch (spec.kind) {
 				case 'create':
-					return { type: 'create', request: { config: stored, dirtyCollection, name: spec.name, mods: [...spec.mods] } };
+					return {
+						type: 'create',
+						request: { config: stored, dirtyCollection, name: spec.name, mods: [...spec.mods] }
+					};
 				case 'duplicate':
-					return { type: 'duplicate', request: { config: stored, dirtyCollection, name: spec.name } };
+					return {
+						type: 'duplicate',
+						request: { config: stored, dirtyCollection, name: spec.name }
+					};
 				case 'rename':
 					return { type: 'rename', request: { config: stored, dirtyCollection, name: spec.name } };
 				case 'delete':
@@ -192,15 +228,7 @@ describe('collection lifecycle journal', () => {
 				case 'switch':
 					return { type: 'switch', request: { config: stored, dirtyCollection, name: spec.name } };
 			}
-		}
-
-		function recoverOrRethrow(root: string, error: unknown): never {
-			try {
-				recoverCollectionLifecycleJournal(root);
-			} catch (recoveryError) {
-				throw new AggregateError([error, recoveryError], 'Collection lifecycle failed and recovery could not complete');
-			}
-			throw error;
+			throw new Error('unhandled lifecycle spec');
 		}
 
 		function executeEnvelope(
@@ -229,6 +257,7 @@ describe('collection lifecycle journal', () => {
 		function armFault(fault: FaultSpec) {
 			let seen = 0;
 			let fired = false;
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- renameSync and unlinkSync share only an unknown-args shape for the fault injector.
 			const original = (fault.kind === 'renameSync' ? fs.renameSync : fs.unlinkSync) as unknown as (...args: unknown[]) => unknown;
 			const implementation = (...args: unknown[]) => {
 				if (!fired) {
@@ -243,8 +272,8 @@ describe('collection lifecycle journal', () => {
 				return original(...args);
 			};
 			return fault.kind === 'renameSync'
-				? vi.spyOn(fs, 'renameSync').mockImplementation(implementation as unknown as typeof fs.renameSync)
-				: vi.spyOn(fs, 'unlinkSync').mockImplementation(implementation as unknown as typeof fs.unlinkSync);
+				? vi.spyOn(fs, 'renameSync').mockImplementation(implementation)
+				: vi.spyOn(fs, 'unlinkSync').mockImplementation(implementation);
 		}
 
 		function driveLifecycle(m: JournalModel, r: RealSystem, spec: LifecycleSpec, fault: FaultSpec | undefined): void {
@@ -274,7 +303,6 @@ describe('collection lifecycle journal', () => {
 			syncTracker(m, r);
 		}
 
-		const describeMods = (mods: string[] | undefined) => (mods === undefined ? '-' : `[${mods.join(',')}]`);
 		const describeSpec = (spec: LifecycleSpec) => {
 			const dirty = spec.dirtyMods === undefined ? '' : `, dirty=${describeMods(spec.dirtyMods)}`;
 			switch (spec.kind) {
@@ -289,6 +317,7 @@ describe('collection lifecycle journal', () => {
 				case 'switch':
 					return `switch(${spec.name}${dirty})`;
 			}
+			throw new Error('unhandled lifecycle spec');
 		};
 		const describeFault = (fault: FaultSpec) => `${fault.kind}#${fault.after}/${fault.when}`;
 
@@ -332,12 +361,12 @@ describe('collection lifecycle journal', () => {
 				recoverPending(m, r);
 				const snapshotRaw = captureRaw(r.root);
 				beginCollectionLifecycleJournal(r.root, [m.active, 'default', 'torn-orphan']);
-				const directory = collectionsDir(r.root);
-				fs.writeFileSync(path.join(directory, 'torn-orphan.json'), JSON.stringify({ mods: ['local:torn'] }, null, 4));
+				const collectionsDirectory = collectionsDir(r.root);
+				fs.writeFileSync(path.join(collectionsDirectory, 'torn-orphan.json'), JSON.stringify({ mods: ['local:torn'] }, null, 4));
 				const activeName = m.names.find((name) => lower(name) === lower(m.active)) ?? m.active;
-				fs.writeFileSync(path.join(directory, `${activeName}.json`), JSON.stringify({ mods: ['local:torn'] }, null, 4));
+				fs.writeFileSync(path.join(collectionsDirectory, `${activeName}.json`), JSON.stringify({ mods: ['local:torn'] }, null, 4));
 				const other = m.names.find((name) => lower(name) === 'default');
-				if (other && lower(other) !== lower(m.active)) fs.unlinkSync(path.join(directory, `${other}.json`));
+				if (other && lower(other) !== lower(m.active)) fs.unlinkSync(path.join(collectionsDirectory, `${other}.json`));
 				fs.writeFileSync(path.join(r.root, 'config.json'), JSON.stringify({ activeCollection: 'torn-missing' }));
 				const spy = armFault(this.fault);
 				try {
@@ -376,11 +405,18 @@ describe('collection lifecycle journal', () => {
 			}
 		}
 
-		const modsArb = fc.uniqueArray(fc.constantFrom('local:a', 'local:b', 'local:c'), { maxLength: 3 });
+		const modsArb = fc.uniqueArray(fc.constantFrom('local:a', 'local:b', 'local:c'), {
+			maxLength: 3
+		});
 		const dirtyArb = fc.option(modsArb, { nil: undefined });
 		const nameArb = fc.constantFrom('default', 'alpha', 'Beta', 'beta', 'gamma');
 		const lifecycleSpecArb = fc.oneof(
-			fc.record({ kind: fc.constant('create' as const), name: nameArb, mods: modsArb, dirtyMods: dirtyArb }),
+			fc.record({
+				kind: fc.constant('create' as const),
+				name: nameArb,
+				mods: modsArb,
+				dirtyMods: dirtyArb
+			}),
 			fc.record({ kind: fc.constant('duplicate' as const), name: nameArb, dirtyMods: dirtyArb }),
 			fc.record({ kind: fc.constant('rename' as const), name: nameArb, dirtyMods: dirtyArb }),
 			fc.record({ kind: fc.constant('delete' as const), dirtyMods: dirtyArb }),
@@ -393,8 +429,16 @@ describe('collection lifecycle journal', () => {
 			when: whenArb
 		});
 		const recoveryFaultArb = fc.oneof(
-			fc.record({ kind: fc.constant('renameSync' as const), after: fc.integer({ min: 1, max: 2 }), when: whenArb }),
-			fc.record({ kind: fc.constant('unlinkSync' as const), after: fc.constant(1 as const), when: whenArb })
+			fc.record({
+				kind: fc.constant('renameSync' as const),
+				after: fc.integer({ min: 1, max: 2 }),
+				when: whenArb
+			}),
+			fc.record({
+				kind: fc.constant('unlinkSync' as const),
+				after: fc.constant(1 as const),
+				when: whenArb
+			})
 		);
 		const commandsArb = fc.commands<JournalModel, RealSystem>(
 			[
@@ -411,18 +455,18 @@ describe('collection lifecycle journal', () => {
 				const roots: string[] = [];
 				try {
 					fc.modelRun(() => {
-						const root = fs.mkdtempSync(path.join(os.tmpdir(), 'collection-lifecycle-model-'));
-						roots.push(root);
-						writeTestCollection(root, { name: 'default', mods: ['local:a'] });
-						writeTestCollection(root, { name: 'alpha', mods: ['local:b'] });
-						writeConfigFile(path.join(root, 'config.json'), createTestAppConfig({ activeCollection: 'default' }));
+						const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'collection-lifecycle-model-'));
+						roots.push(rootPath);
+						writeTestCollection(rootPath, { name: 'default', mods: ['local:a'] });
+						writeTestCollection(rootPath, { name: 'alpha', mods: ['local:b'] });
+						writeConfigFile(path.join(rootPath, 'config.json'), createTestAppConfig({ activeCollection: 'default' }));
 						const model: JournalModel = { names: [], active: '', pending: null };
-						const real: RealSystem = { root };
+						const real: RealSystem = { root: rootPath };
 						syncTracker(model, real);
 						return { model, real };
 					}, cmds);
 				} finally {
-					for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+					for (const rootPath of roots) fs.rmSync(rootPath, { recursive: true, force: true });
 				}
 			}),
 			{ seed: 20261209, numRuns: 25 }

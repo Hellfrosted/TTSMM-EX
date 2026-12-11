@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import type { AppConfig, ModCollection } from '../../model';
+import type { AppStateUpdate } from '../../model/AppState';
 import {
 	type AuthoritativeCollectionState,
 	applyAuthoritativeCollectionState,
@@ -33,8 +34,8 @@ describe('authoritative Collection state application', () => {
 		const alpha = { name: 'alpha', mods: ['local:a'] };
 		const zeta = { name: 'zeta', mods: [] };
 		const result = state(alpha, [alpha, zeta]);
-		const updateState = vi.fn();
-		const syncCache = vi.fn();
+		const updateState = vi.fn<(update: AppStateUpdate) => void>();
+		const syncCache = vi.fn<(state: AuthoritativeCollectionState) => void>();
 
 		applyAuthoritativeCollectionState(result, { syncCache, updateState });
 
@@ -100,12 +101,12 @@ describe('authoritative Collection state application', () => {
 	});
 
 	it('rejects failed authoritative results', () => {
-		expect(() =>
-			getAuthoritativeCollectionStateUpdate({
-				ok: false,
-				code: 'collection-read-failed',
-				message: 'Failed to load collection "broken"'
-			} as never)
-		).toThrow('Cannot apply failed authoritative Collection state result');
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- feeds a failed result to the runtime guard the success type cannot express.
+		const failedResult = {
+			ok: false,
+			code: 'collection-read-failed',
+			message: 'Failed to load collection "broken"'
+		} as never;
+		expect(() => getAuthoritativeCollectionStateUpdate(failedResult)).toThrow('Cannot apply failed authoritative Collection state result');
 	});
 });

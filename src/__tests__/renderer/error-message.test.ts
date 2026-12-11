@@ -1,5 +1,5 @@
 import { formatErrorMessage } from 'renderer/util/error-message';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 describe('formatErrorMessage', () => {
 	it('uses plain Error messages', () => {
