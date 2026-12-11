@@ -85,6 +85,14 @@ function inspector() {
 	return within(screen.getByRole('complementary', { name: 'Mods Browser inspector' }));
 }
 
+function visibleRowTitles(): string[] {
+	return screen
+		.getAllByRole('row')
+		.map((row) => row.getAttribute('aria-label') ?? '')
+		.filter((label) => label.startsWith('Workshop item '))
+		.map((label) => label.replace(/^Workshop item /, '').replace(/\. Press Enter.*$/, ''));
+}
+
 describe('ModsBrowserView', () => {
 	it('loads the catalogue, shows state counts, and selects the first catalogue item', async () => {
 		window.electron.getModsBrowserCatalogue = vi
@@ -109,22 +117,23 @@ describe('ModsBrowserView', () => {
 
 		renderView();
 		await screen.findByRole('row', { name: /Outrun/ });
+		expect(visibleRowTitles()).toEqual(['Outrun', 'CrossCorp GSO', 'Future Tech']);
 
 		fireEvent.click(screen.getByRole('button', { name: /Installed \(1\)/ }));
-		await waitFor(() => expect(screen.queryByRole('row', { name: /Future Tech/ })).not.toBeInTheDocument());
-		expect(screen.getByRole('row', { name: /CrossCorp GSO/ })).toBeInTheDocument();
+		await waitFor(() => expect(visibleRowTitles()).toEqual(['CrossCorp GSO']));
 
 		fireEvent.click(screen.getByRole('button', { name: /^All \(3\)/ }));
 		fireEvent.change(screen.getByRole('searchbox', { name: /Search Mods Browser/ }), { target: { value: 'future' } });
-		await waitFor(() => expect(screen.queryByRole('row', { name: /Outrun/ })).not.toBeInTheDocument());
-		expect(screen.getByRole('row', { name: /Future Tech/ })).toBeInTheDocument();
+		await waitFor(() => expect(visibleRowTitles()).toEqual(['Future Tech']));
 	});
 
 	it('subscribes through the existing handler, requests an inventory reload, and refreshes the catalogue', async () => {
 		const updateState = vi.fn<AppState['updateState']>();
+		const subscribedOutrun = makeItem({ ...outrun, installed: true, subscribed: true });
 		const getCatalogue = vi
 			.fn<typeof window.electron.getModsBrowserCatalogue>()
-			.mockResolvedValue(makeCatalogue([outrun, crossCorp, futureTech]));
+			.mockResolvedValueOnce(makeCatalogue([outrun, crossCorp, futureTech]))
+			.mockResolvedValueOnce(makeCatalogue([subscribedOutrun, crossCorp, futureTech]));
 		window.electron.getModsBrowserCatalogue = getCatalogue;
 		const subscribeMod = vi.fn<typeof window.electron.subscribeMod>().mockResolvedValue(true);
 		window.electron.subscribeMod = subscribeMod;
@@ -137,6 +146,10 @@ describe('ModsBrowserView', () => {
 		await waitFor(() => expect(updateState).toHaveBeenCalledWith(expect.objectContaining({ forceReloadMods: true, loadingMods: true })));
 		expect(await inspector().findByText('Subscribed to Outrun.')).toBeInTheDocument();
 		expect(getCatalogue).toHaveBeenCalledTimes(2);
+		// The refreshed catalogue (not just the call) is what the view shows.
+		expect(inspector().getByText(/Installed/)).toBeInTheDocument();
+		expect(inspector().getByRole('button', { name: 'Unsubscribe' })).toBeInTheDocument();
+		expect(inspector().queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
 	});
 
 	it('reports a failed subscribe without requesting an inventory reload', async () => {
@@ -173,6 +186,41 @@ describe('ModsBrowserView', () => {
 		await waitFor(() => expect(refreshCatalogue).toHaveBeenCalledWith({ mode: 'web-api' }));
 		expect(await screen.findByText(/Re-checked 2 known Workshop items/)).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: /All \(3\)/ })).toBeInTheDocument();
+	});
+
+	it('ignores a stale refresh response that arrives after a newer catalogue load', async () => {
+		const renamed = makeItem({ ...outrun, title: 'Outrun Reloaded' });
+		const stale = makeItem({ ...outrun, title: 'Outrun Stale' });
+		let finishReload!: (catalogue: ModsBrowserCatalogue) => void;
+		let finishRefresh!: (result: Awaited<ReturnType<typeof window.electron.refreshModsBrowserCatalogue>>) => void;
+		window.electron.getModsBrowserCatalogue = vi
+			.fn<typeof window.electron.getModsBrowserCatalogue>()
+			.mockResolvedValueOnce(makeCatalogue([outrun, crossCorp]))
+			.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						finishReload = resolve;
+					})
+			);
+		window.electron.refreshModsBrowserCatalogue = vi.fn<typeof window.electron.refreshModsBrowserCatalogue>().mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					finishRefresh = resolve;
+				})
+		);
+
+		renderView();
+		await screen.findByRole('row', { name: /Outrun/ });
+
+		fireEvent.click(screen.getByRole('button', { name: 'Re-check via Web API' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Reload Mods Browser catalogue' }));
+
+		finishReload(makeCatalogue([renamed, crossCorp]));
+		await screen.findByRole('row', { name: /Outrun Reloaded/ });
+
+		finishRefresh({ catalogue: makeCatalogue([stale, crossCorp]), message: 'stale refresh', mode: 'web-api', status: 'updated' });
+		await waitFor(() => expect(screen.queryByRole('row', { name: /Outrun Stale/ })).not.toBeInTheDocument());
+		expect(screen.getByRole('row', { name: /Outrun Reloaded/ })).toBeInTheDocument();
 	});
 
 	it('selects a dependency from the inspector', async () => {

@@ -101,6 +101,54 @@ describe('buildModsBrowserCatalogue', () => {
 		expect(catalogue.items[0]?.authorName).toBeUndefined();
 	});
 
+	it('includes cached Mods-tagged entries but excludes cached non-Mod entries from the catalogue', async () => {
+		const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ttsmm-mods-browser-'));
+		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, cacheDir);
+		vi.resetModules();
+		try {
+			const cachedEntries = [
+				makeEntry({ tagsDisplayNames: ['Mods', 'Blocks'], title: 'Cached Mods Item', workshopID: '4000000001' }),
+				makeEntry({ tagsDisplayNames: ['Artwork'], title: 'Cached Non-Mod Item', workshopID: '4000000002' })
+			];
+			await fs.promises.writeFile(
+				path.join(cacheDir, 'workshop-metadata-cache.json'),
+				JSON.stringify({ entries: cachedEntries, version: 1 }),
+				'utf8'
+			);
+
+			const metadataModule = await import('../../main/mod-workshop-metadata');
+			const catalogueIds = metadataModule.getWorkshopCatalogueEntries().map((entry) => entry.workshopID);
+
+			expect(catalogueIds).toContain('4000000001');
+			expect(catalogueIds).not.toContain('4000000002');
+			expect(catalogueIds).toContain(workshopSnapshotData.items[0].workshopID);
+		} finally {
+			vi.unstubAllEnvs();
+			await fs.promises.rm(cacheDir, { recursive: true, force: true });
+		}
+	});
+
+	it('fails the catalogue upsert when the metadata cache cannot be written', async () => {
+		const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ttsmm-mods-browser-'));
+		const cacheBlocker = path.join(cacheDir, 'not-a-directory');
+		await fs.promises.writeFile(cacheBlocker, 'blocker', 'utf8');
+		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, cacheBlocker);
+		vi.resetModules();
+		try {
+			const metadataModule = await import('../../main/mod-workshop-metadata');
+			const attempt = Effect.runPromise(
+				metadataModule.upsertWorkshopCatalogueEntries([
+					makeEntry({ fetchedAt: Date.now() + 1000, tagsDisplayNames: ['Mods'], workshopID: '4000000003' })
+				])
+			);
+
+			await expect(attempt).rejects.toThrow(expect.anything());
+		} finally {
+			vi.unstubAllEnvs();
+			await fs.promises.rm(cacheDir, { recursive: true, force: true });
+		}
+	});
+
 	it('builds the full bundled snapshot catalogue when no entries are injected', async () => {
 		const cacheDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ttsmm-mods-browser-'));
 		vi.stubEnv(USER_DATA_DIR_OVERRIDE_ENV, cacheDir);
@@ -168,6 +216,32 @@ describe('parseWorkshopEntriesFromPublishedFileDetails', () => {
 
 	it('throws a typed refresh failure for a malformed payload', () => {
 		expect(() => parseWorkshopEntriesFromPublishedFileDetails({ response: {} }, new Map(), 0)).toThrow(ModsBrowserRefreshFailure);
+	});
+
+	it('accepts numeric file sizes and treats a present empty tag list as authoritative', () => {
+		const previous = makeEntry({ fileSize: 111, tagsDisplayNames: ['Mods', 'Skins'], workshopID: '2052075480' });
+		const entries = parseWorkshopEntriesFromPublishedFileDetails(
+			{
+				response: {
+					publishedfiledetails: [{ file_size: 8192, publishedfileid: '2052075480', result: 1, tags: [], title: 'Resized mod' }]
+				}
+			},
+			new Map([[previous.workshopID, previous]]),
+			5000
+		);
+
+		expect(entries[0]).toMatchObject({ fileSize: 8192, tagsDisplayNames: [], title: 'Resized mod' });
+	});
+
+	it('keeps previous tags when the response has no tags field', () => {
+		const previous = makeEntry({ tagsDisplayNames: ['Mods'], workshopID: '2052075480' });
+		const entries = parseWorkshopEntriesFromPublishedFileDetails(
+			{ response: { publishedfiledetails: [{ publishedfileid: '2052075480', result: 1, title: 'Untagged field mod' }] } },
+			new Map([[previous.workshopID, previous]]),
+			5000
+		);
+
+		expect(entries[0]?.tagsDisplayNames).toEqual(['Mods']);
 	});
 });
 
@@ -242,6 +316,25 @@ describe('refreshModsBrowserCatalogueFromSteamworks', () => {
 		await expect(attempt).rejects.toBeInstanceOf(ModsBrowserRefreshFailure);
 		await expect(attempt).rejects.toMatchObject({ cause: expect.any(WorkshopPagingStalled) });
 	});
+
+	it('fails instead of reporting a partial discovery when a page comes back empty before the reported total', async () => {
+		const fetchDetails = vi.fn<(ids: bigint[]) => Effect.Effect<unknown, unknown>>(() => Effect.succeed([]));
+		const attempt = Effect.runPromise(
+			refreshModsBrowserCatalogueFromSteamworks({
+				fetchDetails,
+				fetchPage: (pageNum) =>
+					Effect.succeed({
+						items: pageNum === 1 ? [createWorkshopDetails({ publishedFileId: 2052075480n })] : [],
+						numReturned: pageNum === 1 ? 1 : 0,
+						totalItems: 10
+					})
+			})
+		);
+
+		await expect(attempt).rejects.toBeInstanceOf(ModsBrowserRefreshFailure);
+		await expect(attempt).rejects.toMatchObject({ cause: expect.any(WorkshopPagingStalled) });
+		expect(fetchDetails).not.toHaveBeenCalled();
+	});
 });
 
 describe('refreshModsBrowserCatalogueProgram', () => {
@@ -255,6 +348,7 @@ describe('refreshModsBrowserCatalogueProgram', () => {
 		expect(result.status).toBe('steamworks-unavailable');
 		expect(result.message).toContain('Steamworks is not ready');
 		expect(result.catalogue.items).toHaveLength(1);
+		expect(result.catalogue.items[0]).toMatchObject({ title: 'A mod', workshopId: '2052075480' });
 	});
 
 	it('reports a failed refresh with the existing catalogue when the refresh effect fails', async () => {
@@ -268,6 +362,7 @@ describe('refreshModsBrowserCatalogueProgram', () => {
 		expect(result.status).toBe('failed');
 		expect(result.message).toContain('HTTP 500');
 		expect(result.catalogue.items).toHaveLength(1);
+		expect(result.catalogue.items[0]).toMatchObject({ title: 'A mod', workshopId: '2052075480' });
 	});
 
 	it('reports the discovered count after a successful Steamworks refresh', async () => {
