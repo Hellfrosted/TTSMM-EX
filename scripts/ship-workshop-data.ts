@@ -1,33 +1,16 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import electronPath from 'electron';
-import { releaseAppNodeModulesPath, repoRoot } from './lib/paths';
+import { createElectronWorker } from './lib/electron-worker';
+import { repoRoot } from './lib/paths';
 import { fenceMessage } from './lib/terminal-style';
 
-if (typeof electronPath !== 'string') {
-	throw new Error('Electron binary path is not a string.');
-}
-const electronBinary = electronPath;
-const outputPath = path.join(os.tmpdir(), 'ttsmm-workshop-snapshot-output.json');
-const workerDir = path.join(repoRoot, 'scripts', '.tmp');
-const workerPath = path.join(workerDir, 'ttsmm-workshop-snapshot-worker.ts');
+const { cleanup, outputPath, run } = createElectronWorker({
+	outputFileName: 'ttsmm-workshop-snapshot-output.json',
+	workerFileName: 'ttsmm-workshop-snapshot-worker.ts'
+});
 const steamworksModulePath = path.join(repoRoot, 'src', 'main', 'steamworks', 'index.ts').replace(/\\/g, '/');
 const snapshotPath = path.join(repoRoot, 'src', 'main', 'workshop-snapshot.json');
 const expectedAppId = 285920;
-
-function cleanup() {
-	if (fs.existsSync(outputPath)) {
-		fs.rmSync(outputPath, { force: true });
-	}
-	if (fs.existsSync(workerPath)) {
-		fs.rmSync(workerPath, { force: true });
-	}
-	if (fs.existsSync(workerDir) && fs.readdirSync(workerDir).length === 0) {
-		fs.rmSync(workerDir, { recursive: true, force: true });
-	}
-}
 
 const workerScript = `
 import fs from 'fs';
@@ -167,28 +150,9 @@ function usablePersonaName(name) {
 })();
 `;
 
-fs.mkdirSync(workerDir, { recursive: true });
-fs.writeFileSync(workerPath, workerScript);
-if (fs.existsSync(outputPath)) {
-	fs.rmSync(outputPath, { force: true });
-}
-
 try {
-	const result = spawnSync(electronBinary, [workerPath], {
-		cwd: repoRoot,
-		env: {
-			...process.env,
-			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
-			NODE_OPTIONS: '--import=vite-plus/register'
-		},
-		stdio: 'pipe',
-		encoding: 'utf8',
-		timeout: 600_000
-	});
+	const result = run(workerScript, 600_000);
 
-	if (result.error) {
-		throw result.error;
-	}
 	if (!fs.existsSync(outputPath)) {
 		throw new Error(
 			fenceMessage(

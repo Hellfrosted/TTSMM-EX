@@ -3,7 +3,7 @@ import type { AppConfig } from 'model';
 import { LogLevel, type ValidChannel } from 'shared/ipc';
 import { parseEffectIpcPayload } from './ipc-validation';
 
-export const appConfigPayloadSchema = Schema.StructWithRest(
+const appConfigPayloadStruct = Schema.StructWithRest(
 	Schema.Struct({
 		closeOnLaunch: Schema.Boolean,
 		language: Schema.String,
@@ -26,9 +26,11 @@ export const appConfigPayloadSchema = Schema.StructWithRest(
 	[Schema.Record(Schema.String, Schema.Unknown)]
 );
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every scalar field is validated at runtime; viewConfigs/Map/logLevel stay coarse, so the schema type is aligned with AppConfig once here instead of at each IPC parse.
+export const appConfigPayloadSchema = appConfigPayloadStruct as unknown as Schema.Decoder<AppConfig>;
+
 export function parseAppConfigPayload(channel: ValidChannel, payload: unknown): AppConfig {
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unsafe-enum-assignment -- Effect Schema decode validates the payload at runtime; the assertion only bridges the schema-inferred type (logLevel: string) to AppConfig (LogLevel), which normalizeAppConfig downstream re-validates.
-	return parseEffectIpcPayload(channel, appConfigPayloadSchema, payload) as AppConfig;
+	return parseEffectIpcPayload(channel, appConfigPayloadSchema, payload);
 }
 
 const logLevelPayloadSchema = Schema.Literals([

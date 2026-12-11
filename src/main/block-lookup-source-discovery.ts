@@ -184,12 +184,11 @@ function autoDetectBlockLookupWorkshopRoot(
 	return null;
 }
 
-export const autoDetectBlockLookupWorkshopRootEffect = Effect.fnUntraced(
-	// oxlint-disable-next-line eslint/require-yield -- Effect.fnUntraced requires a generator function; this wrapper delegates to the synchronous implementation.
-	function* (request: Pick<BlockLookupBuildRequest, 'gameExec' | 'modSources' | 'workshopRoot'> = {}): Effect.fn.Return<string | null> {
-		return autoDetectBlockLookupWorkshopRoot(request);
-	}
-);
+export const autoDetectBlockLookupWorkshopRootEffect = Effect.fnUntraced(function* (
+	request: Pick<BlockLookupBuildRequest, 'gameExec' | 'modSources' | 'workshopRoot'> = {}
+): Effect.fn.Return<string | null> {
+	return yield* Effect.sync(() => autoDetectBlockLookupWorkshopRoot(request));
+});
 
 function isBundleCandidate(filepath: string): boolean {
 	const filename = path.basename(filepath);
@@ -365,10 +364,9 @@ export function collectBlockLookupSources(request: BlockLookupBuildRequest): {
 	};
 }
 
-// oxlint-disable-next-line eslint/require-yield -- Effect.fnUntraced requires a generator function; this wrapper delegates to the synchronous implementation.
 export const collectBlockLookupSourcesEffect = Effect.fnUntraced(function* (request: BlockLookupBuildRequest): Effect.fn.Return<{
 	sources: BlockLookupSourceRecord[];
 	workshopRoot: string;
 }> {
-	return collectBlockLookupSources(request);
+	return yield* Effect.sync(() => collectBlockLookupSources(request));
 });

@@ -1,32 +1,15 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import electronPath from 'electron';
-import { releaseAppNodeModulesPath, repoRoot } from './lib/paths';
+import { createElectronWorker } from './lib/electron-worker';
+import { repoRoot } from './lib/paths';
 import { printAndAssertSmokeOutput } from './lib/terminal-style';
 
-if (typeof electronPath !== 'string') {
-	throw new Error('Electron binary path is not a string.');
-}
-const electronBinary = electronPath;
-const outputPath = path.join(os.tmpdir(), 'ttsmm-steamworks-smoke-output.json');
-const workerDir = path.join(repoRoot, 'scripts', '.tmp');
-const workerPath = path.join(workerDir, 'ttsmm-steamworks-smoke-worker.ts');
+const { cleanup, outputPath, run } = createElectronWorker({
+	outputFileName: 'ttsmm-steamworks-smoke-output.json',
+	workerFileName: 'ttsmm-steamworks-smoke-worker.ts'
+});
 const steamworksModulePath = path.join(repoRoot, 'src', 'main', 'steamworks', 'index.ts').replace(/\\/g, '/');
 const expectedAppId = 285920;
-
-function cleanup() {
-	if (fs.existsSync(outputPath)) {
-		fs.rmSync(outputPath, { force: true });
-	}
-	if (fs.existsSync(workerPath)) {
-		fs.rmSync(workerPath, { force: true });
-	}
-	if (fs.existsSync(workerDir) && fs.readdirSync(workerDir).length === 0) {
-		fs.rmSync(workerDir, { recursive: true, force: true });
-	}
-}
 
 const workerScript = `
 import fs from 'fs';
@@ -103,28 +86,8 @@ import Steamworks, { UGCMatchingType, UserUGCList, UserUGCListSortOrder } from '
 })();
 `;
 
-fs.mkdirSync(workerDir, { recursive: true });
-fs.writeFileSync(workerPath, workerScript);
-if (fs.existsSync(outputPath)) {
-	fs.rmSync(outputPath, { force: true });
-}
-
 try {
-	const result = spawnSync(electronBinary, [workerPath], {
-		cwd: repoRoot,
-		env: {
-			...process.env,
-			NODE_PATH: [releaseAppNodeModulesPath, process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
-			NODE_OPTIONS: '--import=vite-plus/register'
-		},
-		stdio: 'pipe',
-		encoding: 'utf8',
-		timeout: 60000
-	});
-
-	if (result.error) {
-		throw result.error;
-	}
+	const result = run(workerScript, 60_000);
 
 	if (!fs.existsSync(outputPath)) {
 		throw new Error(`Steamworks smoke test did not produce output (exit code ${result.status}). stderr: ${result.stderr || '<empty>'}`);
