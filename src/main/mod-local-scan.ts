@@ -22,13 +22,16 @@ function toOptionalStringArray(value: unknown): string[] | undefined {
 	return filtered.length > 0 ? filtered : undefined;
 }
 
+function isMetadataRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
 function applyTtsmmMetadata(potentialMod: ModData, metadata: unknown) {
-	if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+	if (!isMetadataRecord(metadata)) {
 		return;
 	}
 
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- metadata is a checked non-array object above, and every field read below is type-checked before use.
-	const parsedMetadata = metadata as Record<string, unknown>;
+	const parsedMetadata = metadata;
 	if (
 		typeof parsedMetadata.name === 'string' &&
 		parsedMetadata.name.trim().length > 0 &&

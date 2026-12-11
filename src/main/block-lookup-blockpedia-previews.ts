@@ -150,7 +150,7 @@ function readCachedManifest(previewCacheDir: string): BlockpediaPreviewManifest 
 		return undefined;
 	}
 	try {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assignment -- intentional: JSON cache boundary; version/sourceUrl/entries are validated below and any failure falls back to undefined via the catch.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assignment -- intentional: JSON cache boundary; version/sourceUrl are compared and entries is an array-checked list whose cache files must exist, so malformed cache files fall back to undefined via the catch.
 		const manifest: BlockpediaPreviewManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 		if (
 			manifest.version !== BLOCKPEDIA_MANIFEST_VERSION ||

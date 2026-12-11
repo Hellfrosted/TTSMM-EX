@@ -31,6 +31,10 @@ function isDirectory(targetPath: string) {
 	}
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
 function isReadableTacCompatibleRawTech(filePath: string) {
 	if (path.extname(filePath).toLowerCase() !== RAWTECH_EXTENSION) {
 		return false;
@@ -215,20 +219,18 @@ export function readWorkshopPopulationRequests(userDataPath: string): WorkshopPo
 			throw new Error('Invalid Workshop population requests');
 		}
 		return raw.flatMap((request) => {
-			if (!request || typeof request !== 'object') {
+			if (!isRecord(request)) {
 				throw new Error('Invalid Workshop population request');
 			}
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- request is a checked object above, and each field read below is type-checked before use.
-			const record = request as Record<string, unknown>;
-			if (typeof record.workshopId !== 'string' || typeof record.title !== 'string' || typeof record.requestedAt !== 'string') {
+			if (typeof request.workshopId !== 'string' || typeof request.title !== 'string' || typeof request.requestedAt !== 'string') {
 				throw new Error('Invalid Workshop population request');
 			}
 			return [
 				{
-					workshopId: record.workshopId,
-					title: record.title,
-					requestedAt: record.requestedAt,
-					tags: Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === 'string') : undefined
+					workshopId: request.workshopId,
+					title: request.title,
+					requestedAt: request.requestedAt,
+					tags: Array.isArray(request.tags) ? request.tags.filter((tag): tag is string => typeof tag === 'string') : undefined
 				}
 			];
 		});
