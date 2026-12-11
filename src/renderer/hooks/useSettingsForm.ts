@@ -251,6 +251,10 @@ export function useSettingsForm(appState: Pick<AppState, 'config' | 'updateState
 			updateState({
 				...nextState
 			});
+			// Clean reset: the republish effect above preserves dirty fields
+			// (keepDirty), which would otherwise leave the form dirty against
+			// the just-saved values and re-lock navigation with nothing to save.
+			form.reset(createEditingConfig(persistedConfig));
 			return {
 				ok: true,
 				reloadRequired: shouldReloadMods

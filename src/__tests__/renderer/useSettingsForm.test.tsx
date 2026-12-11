@@ -127,6 +127,39 @@ describe('useSettingsForm', () => {
 		expect(appState.configErrors).toEqual({});
 	});
 
+	it('clears dirty state after a successful save so a later edit is tracked cleanly', async () => {
+		const appState = createAppState({
+			config: {
+				...DEFAULT_CONFIG,
+				gameExec: 'C:\\Games\\TerraTech\\TerraTechWin64.exe',
+				viewConfigs: {},
+				ignoredValidationErrors: new Map(),
+				userOverrides: new Map()
+			}
+		});
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
+
+		act(() => {
+			result.current.setField(AppConfigKeys.GAME_EXEC, 'D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
+		});
+		expect(appState.madeConfigEdits).toBe(true);
+
+		await act(async () => {
+			await result.current.saveChanges();
+		});
+		expect(appState.madeConfigEdits).toBe(false);
+		expect(result.current.editingConfig.gameExec).toBe('D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
+
+		act(() => {
+			result.current.setField(AppConfigKeys.LOCAL_DIR, 'C:\\Mods');
+		});
+		expect(appState.madeConfigEdits).toBe(true);
+		expect(result.current.editingConfig.gameExec).toBe('D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
+		expect(result.current.editingConfig.localDir).toBe('C:\\Mods');
+	});
+
 	it('marks mod data for reload when NuterraSteam compatibility changes', async () => {
 		const appState = createAppState({
 			loadingMods: false,
