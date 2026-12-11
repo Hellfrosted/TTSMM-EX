@@ -107,6 +107,8 @@ describe('main-collection-table-layout', () => {
 	it('measures the collection table content width without root padding', () => {
 		const tableRoot = document.createElement('div');
 		tableRoot.style.cssText = 'padding-left: 8px; padding-right: 8px;';
+		// jsdom 31 resolves getComputedStyle only for elements in the document tree.
+		document.body.appendChild(tableRoot);
 		Object.defineProperty(tableRoot, 'clientWidth', { configurable: true, value: 916 });
 
 		expect(getMainCollectionAvailableTableWidth(tableRoot)).toBe(900);

@@ -134,7 +134,7 @@ export interface VirtualTableHeaderMenuItem {
 	disabled?: boolean;
 }
 
-export interface VirtualTableHeaderMenu {
+interface VirtualTableHeaderMenu {
 	items: VirtualTableHeaderMenuItem[];
 	onClick: (info: { key: Key }) => void;
 }

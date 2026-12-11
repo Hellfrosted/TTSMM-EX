@@ -6,7 +6,7 @@ export type { BlockLookupColumnKey } from 'model';
 export type BlockLookupSortKey = 'relevance' | BlockLookupColumnKey;
 export type BlockLookupSortDirection = 'ascend' | 'descend';
 
-export interface BlockLookupTableWorkspaceState {
+interface BlockLookupTableWorkspaceState {
 	availableTableWidth: number;
 	draftColumnConfig: BlockLookupColumnConfig[];
 	draftSmallRows: boolean;

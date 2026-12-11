@@ -24,7 +24,7 @@ interface ModMetadataScanRequestInput {
 	userOverrides: Map<string, ModDataOverride>;
 }
 
-export interface ModMetadataScanRequest {
+interface ModMetadataScanRequest {
 	knownModIds: readonly string[];
 	userOverridesKey: readonly unknown[];
 	metadataScanKey: string;

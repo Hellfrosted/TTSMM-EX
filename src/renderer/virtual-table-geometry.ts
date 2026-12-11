@@ -1,4 +1,4 @@
-export interface VirtualTableColumnWidthLike {
+interface VirtualTableColumnWidthLike {
 	resizeWidth?: number;
 	width?: number | string;
 }

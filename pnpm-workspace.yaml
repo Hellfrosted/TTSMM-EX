@@ -11,7 +11,11 @@ allowBuilds:
   msgpackr-extract: true
 
 minimumReleaseAgeExclude:
-  - '@types/react@19.2.17'
+  - '@tanstack/react-virtual@3.14.34'
+  - '@tanstack/virtual-core@3.20.0'
+  - '@types/node@26.6.12'
+  - jsdom@31.2.0
+  - lucide-react@1.90.0
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   vitest: 5.1.2
