@@ -174,7 +174,10 @@ export const refreshModsBrowserCatalogueFromSteamworks = Effect.fnUntraced(funct
 				break;
 			}
 			if (page.items.length === 0) {
-				break;
+				// An empty page before the reported total means discovery is
+				// incomplete; reporting the partial set as success would hide
+				// the missing items.
+				return yield* Effect.fail(new WorkshopPagingStalled(pageNum, 'no-progress'));
 			}
 			if (addedOnPage === 0) {
 				return yield* Effect.fail(new WorkshopPagingStalled(pageNum, 'no-progress'));
@@ -211,10 +214,10 @@ function readNumberField(entry: Record<string, unknown>, key: string): number | 
 	return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-function readTagNames(entry: Record<string, unknown>): string[] {
+function readTagNames(entry: Record<string, unknown>): string[] | undefined {
 	const tags = Reflect.get(entry, 'tags');
 	if (!Array.isArray(tags)) {
-		return [];
+		return undefined;
 	}
 	return tags.flatMap((tag) => {
 		if (!isRecordValue(tag)) {
@@ -242,7 +245,8 @@ function readVisibilityField(
 }
 
 function readFileSizeField(entry: Record<string, unknown>, fallback: number): number {
-	const fileSize = Number.parseInt(readStringField(entry, 'file_size') ?? '', 10);
+	const rawFileSize = Reflect.get(entry, 'file_size');
+	const fileSize = typeof rawFileSize === 'number' ? rawFileSize : Number.parseInt(readStringField(entry, 'file_size') ?? '', 10);
 	return Number.isFinite(fileSize) ? fileSize : fallback;
 }
 
@@ -262,7 +266,9 @@ function toRefreshedCatalogueEntry(
 		previewURL: readStringField(detail, 'preview_url') ?? previous.previewURL,
 		result: 1,
 		steamIDOwner: readStringField(detail, 'creator') ?? previous.steamIDOwner,
-		tagsDisplayNames: tags.length > 0 ? tags : [...previous.tagsDisplayNames],
+		// A present-but-empty tag list is authoritative (the item was
+		// untagged); only a missing/non-array tags field keeps the old tags.
+		tagsDisplayNames: tags ?? [...previous.tagsDisplayNames],
 		timeAddedToUserList: previous.timeAddedToUserList,
 		timeCreated: readNumberField(detail, 'time_created') ?? previous.timeCreated,
 		timeUpdated: readNumberField(detail, 'time_updated') ?? previous.timeUpdated,

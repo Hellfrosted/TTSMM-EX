@@ -8,7 +8,7 @@ import type { ModData } from '../model';
 import { createWorkshopPlaceholderMod } from '../model';
 import { SteamPersonaCache } from './steam-persona-cache';
 import Steamworks, { type SteamUGCDetails, type UGCItemVisibility, UGCItemState } from './steamworks';
-import { writeUtf8FileAtomicEffect } from './storage';
+import { type MainStorageError, writeUtf8FileAtomicEffect } from './storage';
 import { getDefaultAppDataDir, resolveUserDataPath } from './user-data';
 import { WorkshopMetadataLookupFailure } from './workshop-errors';
 import workshopSnapshotData from './workshop-snapshot.json';
@@ -130,14 +130,25 @@ function resolveFetchedManifest(
 	return manifests.get(workshopID) ?? previousEntry?.manifest ?? null;
 }
 
-const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEntry>) =>
-	writeUtf8FileAtomicEffect(
+function writeWorkshopMetadataCache(cache: Map<string, WorkshopMetadataCacheEntry>) {
+	return writeUtf8FileAtomicEffect(
 		getWorkshopMetadataCachePath(),
 		JSON.stringify({
 			version: 1,
 			entries: [...cache.values()].toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1))
 		})
-	).pipe(Effect.catch((error) => Effect.sync(() => log.warn('Failed to persist workshop metadata cache', error))));
+	);
+}
+
+// The inventory scan keeps its historical swallow-and-warn behavior.
+const persistWorkshopMetadataCache = (cache: Map<string, WorkshopMetadataCacheEntry>) =>
+	writeWorkshopMetadataCache(cache).pipe(
+		Effect.catch((error) => Effect.sync(() => log.warn('Failed to persist workshop metadata cache', error)))
+	);
+
+// The catalogue upsert fails instead, so a lost write is reported rather than
+// silently reverting to stale metadata on the next launch.
+const persistWorkshopMetadataCacheStrict = (cache: Map<string, WorkshopMetadataCacheEntry>) => writeWorkshopMetadataCache(cache);
 
 export function getWorkshopSnapshotGeneratedAt(): string {
 	return workshopSnapshotData.generatedAt;
@@ -146,6 +157,8 @@ export function getWorkshopSnapshotGeneratedAt(): string {
 /**
  * Every catalogue entry this app knows about: the bundled snapshot unioned
  * with the persistent local metadata cache, freshest copy per Workshop id.
+ * The catalogue is scoped to Mods-tagged Workshop items (like the snapshot),
+ * so cache-only entries without the Mods tag are excluded.
  */
 export function getWorkshopCatalogueEntries(): WorkshopMetadataCacheEntry[] {
 	const localCache = loadWorkshopMetadataCache();
@@ -153,14 +166,17 @@ export function getWorkshopCatalogueEntries(): WorkshopMetadataCacheEntry[] {
 	return [...ids]
 		.flatMap((workshopID) => {
 			const entry = getFreshestWorkshopEntry(workshopID, localCache);
-			return entry ? [entry] : [];
+			if (!entry) {
+				return [];
+			}
+			return workshopSnapshotById.has(workshopID) || hasWorkshopModTag(entry.tagsDisplayNames) ? [entry] : [];
 		})
 		.toSorted((left, right) => (BigInt(left.workshopID) < BigInt(right.workshopID) ? -1 : 1));
 }
 
 export const upsertWorkshopCatalogueEntries = Effect.fnUntraced(function* (
 	entries: readonly WorkshopMetadataCacheEntry[]
-): Effect.fn.Return<void> {
+): Effect.fn.Return<void, MainStorageError> {
 	if (entries.length === 0) {
 		return;
 	}
@@ -174,7 +190,7 @@ export const upsertWorkshopCatalogueEntries = Effect.fnUntraced(function* (
 		}
 	}
 	if (changed) {
-		yield* persistWorkshopMetadataCache(localCache);
+		yield* persistWorkshopMetadataCacheStrict(localCache);
 	}
 });
 
