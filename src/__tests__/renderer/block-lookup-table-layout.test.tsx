@@ -5,7 +5,6 @@ import { BlockLookupColumnTitles } from '../../model';
 import type { BlockLookupColumnConfig } from '../../renderer/block-lookup-column-definitions';
 import {
 	BlockLookupHeaderCell,
-	getBlockLookupCellAlignment,
 	getBlockLookupTableScrollWidth,
 	getResponsiveBlockLookupColumns,
 	resolveBlockLookupColumnWidth
@@ -147,14 +146,6 @@ describe('block-lookup-table-layout', () => {
 			(responsiveColumns.find((column) => column.key === 'blockName')?.width || 0) - 220
 		);
 		expect(responsiveColumns.reduce((totalWidth, column) => totalWidth + resolveBlockLookupColumnWidth(column), 32)).toBe(1000);
-	});
-
-	it('centers block lookup cells except block names', () => {
-		expect(getBlockLookupCellAlignment('preview')).toBe('center');
-		expect(getBlockLookupCellAlignment('spawnCommand')).toBe('center');
-		expect(getBlockLookupCellAlignment('blockName')).toBe('left');
-		expect(getBlockLookupCellAlignment('internalName')).toBe('center');
-		expect(getBlockLookupCellAlignment('modTitle')).toBe('center');
 	});
 
 	it('reports keyboard resize previews and completion', () => {

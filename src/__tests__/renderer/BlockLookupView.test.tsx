@@ -791,6 +791,11 @@ describe('BlockLookupView', () => {
 		expect((await screen.findAllByText('Block 001')).length).toBeGreaterThan(0);
 		expect(screen.getByText('125 blocks')).toBeInTheDocument();
 		expect(screen.getByText('1 source')).toBeInTheDocument();
+
+		// All rows live in the one virtual table (jsdom cannot scroll the
+		// virtualizer): the table advertises every row plus the header row,
+		// which a paginated table slicing to a page size would not.
+		expect(screen.getByRole('table')).toHaveAttribute('aria-rowcount', '126');
 	});
 
 	it('loads all indexed rows for the blank lookup instead of applying the search result cap', async () => {
@@ -813,18 +818,11 @@ describe('BlockLookupView', () => {
 
 		await screen.findByText('1005 blocks');
 		expect(screen.getByText('1 source')).toBeInTheDocument();
-	});
 
-	it('renders virtualized block rows for the indexed record', async () => {
-		mockBlockLookupRecords([TEST_RECORD], { stats: TEST_STATS });
-
-		renderBlockLookupView();
-
-		expect(
-			await screen.findByRole('row', {
-				name: /Block lookup row for SpawnBlock Alpha_Cannon/
-			})
-		).toBeInTheDocument();
+		// The blank lookup must not apply the search result cap to its request.
+		const searchRequests = vi.mocked(window.electron.searchBlockLookup).mock.calls.map(([request]) => request);
+		expect(searchRequests.length).toBeGreaterThan(0);
+		expect(searchRequests.every((request) => request.limit === undefined)).toBe(true);
 	});
 
 	it('matches compact virtual row geometry to coarse pointer touch sizing', async () => {

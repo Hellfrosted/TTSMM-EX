@@ -30,7 +30,7 @@ type HeaderMenuItem = VirtualTableHeaderMenuItem;
 
 export type ResizableHeaderCellProps = Omit<VirtualTableHeaderCellProps, 'resizePerfPrefix' | 'menuOpenEvent' | 'menuEstimatedHeight'>;
 
-export function ResizableHeaderCell(props: ResizableHeaderCellProps) {
+function ResizableHeaderCell(props: ResizableHeaderCellProps) {
 	return (
 		<VirtualTableHeaderCell
 			{...props}

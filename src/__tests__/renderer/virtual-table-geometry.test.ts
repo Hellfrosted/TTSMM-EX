@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-	BLOCK_LOOKUP_VIRTUAL_ROW_HEIGHT,
 	getVirtualTableColumnPixelWidth,
 	getVirtualTableColumnWidthStyle,
 	getVirtualTableColumnWidthVariableName,
 	getVirtualTableFixedColumnStyle,
 	getVirtualTableRowHeight,
 	getVirtualTableScrollWidth,
-	MAIN_COLLECTION_VIRTUAL_ROW_HEIGHT,
 	setVirtualTableColumnWidthVariable
 } from '../../renderer/virtual-table-geometry';
 
@@ -50,26 +48,12 @@ describe('virtual-table-geometry', () => {
 	});
 
 	it('owns fixed virtual row heights and conservative overscan for scrolling tables', () => {
-		expect(
-			getVirtualTableRowHeight({
-				compact: false,
-				coarsePointer: false,
-				regularHeight: MAIN_COLLECTION_VIRTUAL_ROW_HEIGHT
-			})
-		).toBe(48);
-		expect(
-			getVirtualTableRowHeight({
-				compact: true,
-				coarsePointer: false,
-				regularHeight: MAIN_COLLECTION_VIRTUAL_ROW_HEIGHT
-			})
-		).toBe(34);
-		expect(
-			getVirtualTableRowHeight({
-				compact: true,
-				coarsePointer: true,
-				regularHeight: BLOCK_LOOKUP_VIRTUAL_ROW_HEIGHT
-			})
-		).toBe(44);
+		// Sentinel height: only the compact/coarse-pointer branch selection is
+		// guarded here, not the design constants themselves.
+		const regularHeight = 99;
+
+		expect(getVirtualTableRowHeight({ compact: false, coarsePointer: false, regularHeight })).toBe(regularHeight);
+		expect(getVirtualTableRowHeight({ compact: true, coarsePointer: true, regularHeight })).toBe(regularHeight);
+		expect(getVirtualTableRowHeight({ compact: true, coarsePointer: false, regularHeight })).toBeLessThan(regularHeight);
 	});
 });

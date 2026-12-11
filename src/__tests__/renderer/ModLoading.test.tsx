@@ -229,7 +229,8 @@ describe('ModLoading', () => {
 	it('reads metadata again when a force reload remounts with the same scan inputs', async () => {
 		const activeCollection = { name: 'default', mods: ['local:kept'] };
 		const refreshedMods = new SessionMods('', [{ uid: 'local:fresh', id: 'Fresh', name: 'Fresh', type: ModType.LOCAL }]);
-		vi.mocked(window.electron.readModMetadata).mockResolvedValue(refreshedMods);
+		const reloadedMods = new SessionMods('', [{ uid: 'local:reloaded', id: 'Reloaded', name: 'Reloaded', type: ModType.LOCAL }]);
+		vi.mocked(window.electron.readModMetadata).mockResolvedValueOnce(refreshedMods).mockResolvedValueOnce(reloadedMods);
 		const sharedState = createAppState({
 			activeCollection,
 			allCollectionNames: new Set(['default']),
@@ -260,6 +261,8 @@ describe('ModLoading', () => {
 			expect(modLoadCompleteCallback).toHaveBeenCalledTimes(2);
 		});
 		expect(window.electron.readModMetadata).toHaveBeenCalledTimes(2);
+		// The forced remount's distinct scan result is the one committed.
+		expect(sharedState.mods).toBe(reloadedMods);
 	});
 
 	it('refreshes mod metadata without changing the active collection', async () => {

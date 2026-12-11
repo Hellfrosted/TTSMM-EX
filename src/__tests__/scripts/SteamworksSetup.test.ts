@@ -7,9 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const pathsModulePath = '../../../scripts/lib/paths';
 
+// Dispatch by command family, not exact spelling: flag additions or
+// reordering of the install command are not regressions.
+function isReleaseAppInstall(command: string) {
+	return command.startsWith('pnpm --dir release/app install');
+}
+
 const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
 const originalArch = Object.getOwnPropertyDescriptor(process, 'arch');
-const releaseAppInstallCommand = 'pnpm --dir release/app install --force --ignore-scripts --config.virtual-store-dir=.pnpm';
 
 type MockedPaths = {
 	repoRoot: string;
@@ -196,17 +201,17 @@ describe('steamworks setup scripts', () => {
 
 		const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
 		const execSync = vi.fn<ExecSyncMockFn>((command: string) => {
-			if (command === releaseAppInstallCommand) {
+			if (isReleaseAppInstall(command)) {
 				createGreenworksSkeleton(greenworksPath, 'char *PreviewTypeToString(EItemPreviewType type) {');
 				createNanSkeleton(paths.releaseAppNodeModulesPath);
 				return Buffer.from('');
 			}
 
-			if (command === 'ps -ax -o pid= -o command=') {
+			if (command.startsWith('ps -ax')) {
 				return ` 42 electron ${path.join(paths.repoRoot, 'scripts', '.tmp', 'ttsmm-steamworks-smoke-worker.ts').replace(/\\/g, '/')}\n`;
 			}
 
-			if (command === 'pnpm run rebuild:electron') {
+			if (command.includes('rebuild:electron')) {
 				return Buffer.from('');
 			}
 
@@ -216,12 +221,20 @@ describe('steamworks setup scripts', () => {
 		const { setupSteamworksNativeDeps } = await importSteamworksSetup(paths, execSync);
 		setupSteamworksNativeDeps(sdkPath);
 
-		expect(execSync.mock.calls.map(([command]) => command)).toContain(releaseAppInstallCommand);
-		expect(execSync.mock.calls.map(([command]) => command)).toContain('ps -ax -o pid= -o command=');
-		expect(execSync.mock.calls.map(([command]) => command)).toContain('pnpm run rebuild:electron');
+		const commands = execSync.mock.calls.map(([command]) => command);
+		const installCommand = commands.find(isReleaseAppInstall);
+		expect(installCommand).toBeDefined();
+		// The load-bearing install flags: scripts must not run during install,
+		// and the virtual store must land inside release/app.
+		expect(installCommand).toContain('--ignore-scripts');
+		expect(installCommand).toContain('virtual-store-dir=.pnpm');
+		expect(commands.some((command) => command.startsWith('ps -ax'))).toBe(true);
+		expect(commands.some((command) => command.includes('rebuild:electron'))).toBe(true);
+		// Greenworks is staged by the install before the rebuild compiles it.
+		expect(commands.findIndex(isReleaseAppInstall)).toBeLessThan(commands.findIndex((command) => command.includes('rebuild:electron')));
 		expect(
 			execSync.mock.calls
-				.filter(([command]) => command === 'pnpm run rebuild:electron')
+				.filter(([command]) => command.includes('rebuild:electron'))
 				.every(([, options]) => options?.cwd === paths.releaseAppPath && options?.env?.STEAMWORKS_SDK_PATH === stagedSdkPath)
 		).toBe(true);
 		expect(execSync.mock.calls.some(([command]) => command.includes('powershell'))).toBe(false);
@@ -318,13 +331,13 @@ describe('steamworks setup scripts', () => {
 				return Buffer.from('');
 			}
 
-			if (command === releaseAppInstallCommand) {
+			if (command.startsWith('pnpm --dir release/app install')) {
 				fs.mkdirSync(paths.releaseAppNodeModulesPath, { recursive: true });
 				createShallowPnpmGreenworksSkeleton(paths, 'const char *PreviewTypeToString(EItemPreviewType type) {');
 				return Buffer.from('');
 			}
 
-			if (command === 'pnpm run rebuild:electron') {
+			if (command.includes('rebuild:electron')) {
 				return Buffer.from('');
 			}
 
@@ -334,7 +347,7 @@ describe('steamworks setup scripts', () => {
 		const { setupSteamworksNativeDeps } = await importSteamworksSetup(paths, execSync);
 		setupSteamworksNativeDeps(sdkPath);
 
-		expect(execSync.mock.calls.map(([command]) => command)).toContain(releaseAppInstallCommand);
+		expect(execSync.mock.calls.some(([command]) => command.startsWith('pnpm --dir release/app install'))).toBe(true);
 		expect(path.normalize(fs.realpathSync.native(greenworksPath))).toContain(path.normalize(path.join(paths.releaseAppPath, '.pnpm')));
 		expect(path.normalize(fs.realpathSync.native(greenworksPath))).not.toContain(
 			path.normalize(path.join(paths.releaseAppNodeModulesPath, '.pnpm'))

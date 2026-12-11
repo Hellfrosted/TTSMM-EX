@@ -328,8 +328,10 @@ describe('block lookup indexer facade', () => {
 			),
 			'utf8'
 		);
+		let indexReadCount = 0;
 		const indexer = createBlockLookupIndexModule(userDataPath, {
 			readBlockLookupIndex: (pathToRead) => {
+				indexReadCount++;
 				return JSON.parse(fs.readFileSync(path.join(pathToRead, 'block-lookup-index.json'), 'utf8'));
 			},
 			buildBlockLookupIndex: () => {
@@ -367,6 +369,8 @@ describe('block lookup indexer facade', () => {
 
 		expect(indexer.search({ query: 'alpha', limit: 10 }).rows).toHaveLength(1);
 		expect(indexer.search({ query: 'cannon', limit: 10 }).rows).toHaveLength(1);
+		// The warm parsed index is reused across queries instead of re-reading the file.
+		expect(indexReadCount).toBe(1);
 
 		await Effect.runPromise(
 			indexer.buildIndex({
@@ -380,6 +384,7 @@ describe('block lookup indexer facade', () => {
 			rows: [],
 			stats: expect.objectContaining({ blocks: 0 })
 		});
+		expect(indexReadCount).toBe(2);
 	});
 
 	it('serializes concurrent builds before touching the persisted index cache', async () => {

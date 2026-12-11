@@ -1852,8 +1852,16 @@ describe('block lookup index', () => {
 	it('batches native sidecar extraction so preview metadata cannot overflow one stdout buffer', async () => {
 		const tempDir = createTempDir('ttsmm-block-lookup-sidecar-batches-');
 		const bundlePaths = Array.from({ length: 17 }, (_, index) => path.join(tempDir, `Bundle${index}_bundle`));
+		const invocationPaths: string[] = [];
 		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, args, _options, callback) => {
 			const sourcePaths = Array.isArray(args) ? args : [];
+			invocationPaths.push(...sourcePaths);
+			// Simulate the stdout overflow the batching exists to prevent: more
+			// than one bundle's preview metadata in a single invocation fails.
+			if (sourcePaths.length > 1 && typeof callback === 'function') {
+				callback(new Error('stdout maxBuffer exceeded'), '', '');
+				return new childProcess.ChildProcess();
+			}
 			const stdout = JSON.stringify({
 				version: 2,
 				files: sourcePaths.map((sourcePath) => ({
@@ -1881,6 +1889,7 @@ describe('block lookup index', () => {
 		);
 
 		expect(outcomes).toHaveLength(17);
+		expect(invocationPaths).toEqual(bundlePaths);
 	});
 
 	it('requires the sidecar for bundle text extraction', async () => {

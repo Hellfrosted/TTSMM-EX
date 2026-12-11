@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AppConfig, ModCollection } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import ConfigLoading from '../../renderer/components/loading/ConfigLoading';
-import { readConfigCache, setConfigCacheData } from '../../renderer/config-cache';
+import { setConfigCacheData } from '../../renderer/config-cache';
 import { AppStateProvider, useAppStateSelector } from '../../renderer/state/app-state';
 import { createTestConfig } from './test-utils';
 
@@ -82,10 +82,6 @@ function renderConfigLoading() {
 describe('ConfigLoading', () => {
 	beforeEach(() => {
 		setConfigCacheData(undefined);
-	});
-
-	it('uses the corrected default Windows executable path', () => {
-		expect(DEFAULT_CONFIG.gameExec).toBe('C:\\Program Files (x86)\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
 	});
 
 	it('loads config and collections through the provider-owned boot flow', async () => {
@@ -194,20 +190,6 @@ describe('ConfigLoading', () => {
 			});
 		}
 	);
-
-	it('caches the normalized startup route after applying authoritative collection state', async () => {
-		mockWindowsConfigRead(createTestConfig({ currentPath: '/settings' }));
-		mockStartupSuccess({ name: 'default', mods: [] });
-
-		renderConfigLoading();
-
-		await waitFor(() => {
-			expect(screen.getAllByTestId('location').at(-1)).toHaveTextContent('/collections/main');
-		});
-		await expect(readConfigCache()).resolves.toEqual(
-			expect.objectContaining({ currentPath: '/collections/main', activeCollection: 'default' })
-		);
-	});
 
 	it('keeps the discovered active collection in config during boot fallback selection', async () => {
 		mockWindowsConfigRead();

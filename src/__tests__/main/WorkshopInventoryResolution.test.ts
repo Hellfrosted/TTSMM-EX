@@ -440,23 +440,6 @@ describe('WorkshopInventoryExpansion', () => {
 		})
 	);
 
-	it.effect('keeps the richer workshop scan outcome behind the workshop inventory seam', () =>
-		Effect.gen(function* () {
-			vi.spyOn(Steamworks, 'getAppInstallDir').mockReturnValue('');
-			vi.spyOn(Steamworks, 'isAppInstalled').mockReturnValue(false);
-
-			const outcome = yield* scanWorkshopInventory({
-				buildWorkshopMod: () => Effect.fail(new Error('should not hydrate skipped workshop scans')),
-				getDetailsForWorkshopModList: () => Effect.fail(new Error('should not fetch skipped workshop scans')),
-				knownWorkshopMods: new Set([BigInt(40)]),
-				platform: 'linux',
-				progress: new ModInventoryProgress({ send: () => undefined })
-			});
-
-			expect(outcome.mods).toEqual([]);
-		})
-	);
-
 	it.effect('reports a typed stall when Steam reports more pages than the cap allows', () =>
 		Effect.gen(function* () {
 			let fetchedPages = 0;

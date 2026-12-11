@@ -202,8 +202,21 @@ describe('package scripts', () => {
 			encoding: 'utf8'
 		});
 
-		expect(output).toContain('package.json (terratech-steam-mod-manager-ex)');
-		expect(output).toContain('release/app/package.json (terratech-steam-mod-manager-ex)');
+		// Section headings are the non-indented manifest paths, in order; the
+		// parenthesized package name is presentation, not the contract.
+		const headings = output
+			.split(/\r?\n/)
+			.filter((line) => line.length > 0 && !line.startsWith(' ') && line !== 'Available pnpm scripts:')
+			.map((line) => line.replace(/ \(.*\)$/, ''));
+		expect(headings).toEqual(['package.json', 'release/app/package.json']);
+
+		// Every script from both source-owned manifests is listed for its section.
+		for (const scriptName of Object.keys(readPackageManifest().scripts ?? {})) {
+			expect(output).toContain(`pnpm run ${scriptName}`);
+		}
+		for (const scriptName of Object.keys(readPackageManifest('release', 'app', 'package.json').scripts ?? {})) {
+			expect(output).toContain(`pnpm --dir release/app run ${scriptName}`);
+		}
 	});
 
 	it('projects block-lookup search and stats as JSON without rendered preview image urls', () => {

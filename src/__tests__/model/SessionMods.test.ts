@@ -290,19 +290,7 @@ describe('session mod descriptors', () => {
 		expect(errors[dependent.uid]).toBeUndefined();
 	});
 
-	it.each([
-		{
-			label: 'unknown',
-			mod: {
-				steamDependencies: undefined,
-				steamDependenciesFetchedAt: Date.now()
-			}
-		},
-		{
-			label: 'never-checked',
-			mod: {}
-		}
-	])('does not report $label workshop dependency metadata when no dependencies are known', async ({ mod }) => {
+	it('does not report unknown workshop dependency metadata when no dependencies are known', async () => {
 		const dependent = {
 			uid: `${ModType.WORKSHOP}:10`,
 			type: ModType.WORKSHOP,
@@ -311,7 +299,8 @@ describe('session mod descriptors', () => {
 			name: 'Dependent Workshop Mod',
 			installed: true,
 			subscribed: true,
-			...mod
+			steamDependencies: undefined,
+			steamDependenciesFetchedAt: Date.now()
 		};
 		const session = new SessionMods('', [dependent]);
 

@@ -23,15 +23,15 @@ describe('CollectionView', () => {
 
 		await vi.dynamicImportSettled();
 		const table = await screen.findByRole('table', { hidden: true });
-		let contentStage: HTMLElement | null = table;
-		while (contentStage && !contentStage.style.pointerEvents) {
-			contentStage = contentStage.parentElement;
-		}
 
+		// The stage wrapping the table is the visible content stage, and the
+		// visible stage must accept mouse input.
+		const contentStage = table.closest('.CollectionContentStage');
 		expect(contentStage).not.toBeNull();
 		if (!contentStage) {
 			throw new Error('Collection content stage not found');
 		}
+		expect(contentStage).toHaveClass('visible');
 		expect(window.getComputedStyle(contentStage).pointerEvents).toBe('auto');
 	});
 

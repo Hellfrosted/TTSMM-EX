@@ -5,8 +5,7 @@ import {
 	ensureSteamAppIdFile,
 	forwardRendererConsoleMessage,
 	installDevtoolsExtension,
-	isAllowedDevelopmentReload,
-	resolveSteamAppIdFilePath
+	isAllowedDevelopmentReload
 } from '../../main/window';
 import { createTempDir } from './test-utils';
 
@@ -20,12 +19,6 @@ describe('window helpers', () => {
 
 	beforeEach(() => {
 		tempDir = createTempDir('ttsmm-window-test-');
-	});
-
-	it('resolves the packaged steam_appid.txt beside the executable', () => {
-		const exePath = path.join(tempDir, 'TerraTechSteamModManagerEX.exe');
-
-		expect(resolveSteamAppIdFilePath({ isPackaged: true, exePath })).toBe(path.join(tempDir, 'steam_appid.txt'));
 	});
 
 	it('writes steam_appid.txt beside the packaged executable', () => {

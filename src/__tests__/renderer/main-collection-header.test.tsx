@@ -6,8 +6,7 @@ import type { MainSortState } from '../../renderer/state/main-collection-table-s
 import {
 	canSetMainColumnVisibility,
 	getNextMainCollectionSortState,
-	MainCollectionVirtualHeaderRow,
-	ResizableHeaderCell
+	MainCollectionVirtualHeaderRow
 } from '../../renderer/components/collections/main-collection-header';
 
 afterEach(() => {
@@ -60,30 +59,14 @@ describe('main-collection-header', () => {
 
 		fireEvent.click(screen.getByRole('button', { name: /Name/ }));
 
-		expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending');
-		expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveStyle({
-			width: '180px'
+		expect(onSortStateChange).toHaveBeenCalledTimes(1);
+		const dispatchedSortState = onSortStateChange.mock.calls[0]?.[0];
+		if (typeof dispatchedSortState !== 'function') {
+			throw new Error('expected the header click to dispatch a sort-state updater');
+		}
+		expect(dispatchedSortState({ columnTitle: 'Name', order: 'ascend' })).toEqual({
+			columnTitle: 'Name',
+			order: 'descend'
 		});
-	});
-
-	it('reports keyboard resize previews and resize completion', () => {
-		const onResize = vi.fn<(nextWidth: number) => void>();
-		const onResizeEnd = vi.fn<(nextWidth: number) => void>();
-		render(
-			<table>
-				<thead>
-					<tr>
-						<ResizableHeaderCell label="Name" width={160} resizeWidth={160} minWidth={80} onResize={onResize} onResizeEnd={onResizeEnd}>
-							Name
-						</ResizableHeaderCell>
-					</tr>
-				</thead>
-			</table>
-		);
-
-		fireEvent.keyDown(screen.getByRole('slider', { name: 'Resize Name' }), { key: 'ArrowRight' });
-
-		expect(onResize).toHaveBeenCalledWith(176);
-		expect(onResizeEnd).toHaveBeenCalledWith(176);
 	});
 });

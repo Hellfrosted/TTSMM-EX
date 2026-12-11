@@ -29,21 +29,12 @@ type AppAction =
 			payload: AppStateUpdate;
 	  }
 	| {
-			type: 'set-active-collection';
-			payload?: ModCollection;
-	  }
-	| {
 			type: 'set-mods';
 			payload: SessionMods;
 	  };
 
-export const mergeAppState = (payload: AppStateUpdate): AppAction => ({
+const mergeAppState = (payload: AppStateUpdate): AppAction => ({
 	type: 'merge',
-	payload
-});
-
-export const setActiveCollection = (payload?: ModCollection): AppAction => ({
-	type: 'set-active-collection',
 	payload
 });
 
@@ -110,18 +101,10 @@ function mergeStateIfChanged(state: AppStateData, payload: Partial<AppStateData>
 	};
 }
 
-export function appReducer(state: AppStateData, action: AppAction): AppStateData {
+function appReducer(state: AppStateData, action: AppAction): AppStateData {
 	switch (action.type) {
 		case 'merge':
 			return mergeStateIfChanged(state, action.payload);
-		case 'set-active-collection':
-			if (state.activeCollection === action.payload) {
-				return state;
-			}
-			return {
-				...state,
-				activeCollection: action.payload
-			};
 		case 'set-mods':
 			if (state.mods === action.payload) {
 				return state;

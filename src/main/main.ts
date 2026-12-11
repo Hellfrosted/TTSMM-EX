@@ -1,13 +1,8 @@
 import { app, BrowserWindow, ipcMain, protocol } from 'electron';
 import log from 'electron-log';
 
-import { registerBlockLookupHandlers } from './ipc/block-lookup-handlers';
-import { registerCollectionHandlers } from './ipc/collection-handlers';
-import { registerConfigHandlers } from './ipc/config-handlers';
-import { registerGameHandlers } from './ipc/game-handlers';
 import { configureIpcCallRecorder } from './ipc/ipc-handler';
-import { registerModHandlers } from './ipc/mod-handlers';
-import { registerPopulationPoolHandlers } from './ipc/population-pool-handlers';
+import { registerAllIpcHandlers } from './ipc/register-handlers';
 import { registerPreviewProtocol } from './preview-protocol';
 import { SteamworksRuntime } from './steamworks-runtime';
 import { isUiSmokeRun, runUiSmoke } from './ui-smoke-runner';
@@ -105,23 +100,17 @@ app.on('window-all-closed', () => {
 });
 
 configureIpcCallRecorder(isDevelopment || isUiSmokeRun());
-registerConfigHandlers(ipcMain, isDevelopment);
-registerBlockLookupHandlers(ipcMain, {
-	getUserDataPath: () => app.getPath('userData')
-});
-registerPopulationPoolHandlers(ipcMain, {
-	getUserDataPath: () => app.getPath('userData')
-});
-registerCollectionHandlers(ipcMain);
-registerGameHandlers(ipcMain);
-registerModHandlers(
-	ipcMain,
-	{
+registerAllIpcHandlers(ipcMain, {
+	getSteamStatus,
+	isDevelopment,
+	mainWindowProvider: {
 		getWebContents: () => mainWindow?.webContents || null
 	},
-	getSteamStatus,
-	tryInitSteamworks
-);
+	tryInitSteamworks,
+	userDataPathProvider: {
+		getUserDataPath: () => app.getPath('userData')
+	}
+});
 
 if (hasInstanceLock)
 	app

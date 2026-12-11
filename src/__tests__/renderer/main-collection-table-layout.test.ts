@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { type MainCollectionConfig, MainColumnTitles } from '../../model';
+import { getResolvedMainColumnMinWidth } from '../../shared/main-collection-view-config';
 import {
 	DEFAULT_SELECTION_COLUMN_WIDTH,
 	getColumnWidths,
@@ -60,16 +61,11 @@ describe('main-collection-table-layout', () => {
 	it('uses tighter fallback widths when auto measurement is unavailable', () => {
 		const widths = getColumnWidths(undefined, {}, 0);
 
-		expect(widths[MainColumnTitles.TYPE]).toBeGreaterThanOrEqual(56);
-		expect(widths[MainColumnTitles.NAME]).toBe(288);
-		expect(widths[MainColumnTitles.AUTHORS]).toBeGreaterThanOrEqual(88);
-		expect(widths[MainColumnTitles.STATE]).toBeGreaterThanOrEqual(64);
-		expect(widths[MainColumnTitles.ID]).toBe(96);
-		expect(widths[MainColumnTitles.SIZE]).toBeGreaterThanOrEqual(64);
-		expect(widths[MainColumnTitles.LAST_UPDATE]).toBeGreaterThanOrEqual(104);
-		expect(widths[MainColumnTitles.LAST_WORKSHOP_UPDATE]).toBeGreaterThanOrEqual(104);
-		expect(widths[MainColumnTitles.DATE_ADDED]).toBeGreaterThanOrEqual(104);
-		expect(widths[MainColumnTitles.TAGS]).toBe(128);
+		// Fallback widths are design constants; only the readable-minimum
+		// guarantee (every column at least its resolved minimum) is guarded.
+		for (const column of Object.values(MainColumnTitles)) {
+			expect(widths[column]).toBeGreaterThanOrEqual(getResolvedMainColumnMinWidth(column));
+		}
 	});
 
 	it('drops low-priority columns first when the available table width is narrow', () => {

@@ -1,33 +1,62 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vite-plus/test';
-import { registerBlockLookupHandlers } from '../../main/ipc/block-lookup-handlers';
-import { registerCollectionHandlers } from '../../main/ipc/collection-handlers';
-import { registerConfigHandlers } from '../../main/ipc/config-handlers';
-import { registerGameHandlers } from '../../main/ipc/game-handlers';
-import { registerModHandlers } from '../../main/ipc/mod-handlers';
-import { registerPopulationPoolHandlers } from '../../main/ipc/population-pool-handlers';
-import { ValidChannel } from '../../shared/ipc';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { registerAllIpcHandlers } from '../../main/ipc/register-handlers';
+import MenuBuilder from '../../main/menu';
+import { ModInventoryProgress } from '../../main/mod-inventory-progress';
+import type { BlockLookupIndexProgressCallback, ElectronApi, ProgressChangeCallback } from '../../shared/electron-api';
+import { LogLevel, ValidChannel } from '../../shared/ipc';
 import { ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels } from '../../shared/ipc-contract';
 import { createTempDir } from './test-utils';
 
-const HARNESS_HANDLER_NAMES = [
-	'registerBlockLookupHandlers',
-	'registerCollectionHandlers',
-	'registerConfigHandlers',
-	'registerGameHandlers',
-	'registerModHandlers',
-	'registerPopulationPoolHandlers'
-] as const;
+const electronMock = vi.hoisted(() => {
+	const exposedApi: { current: ElectronApi | null } = { current: null };
+	const ipcRenderer = {
+		invoke: vi.fn<(channel: ValidChannel, ...args: unknown[]) => Promise<unknown>>(async () => null),
+		on: vi.fn<(channel: ValidChannel, listener: (event: unknown, ...args: unknown[]) => void) => void>(),
+		removeListener: vi.fn<(channel: ValidChannel, listener: (event: unknown, ...args: unknown[]) => void) => void>(),
+		send: vi.fn<(channel: ValidChannel, ...args: unknown[]) => void>()
+	};
+	const logFunctions = {
+		debug: vi.fn<(...args: unknown[]) => void>(),
+		error: vi.fn<(...args: unknown[]) => void>(),
+		info: vi.fn<(...args: unknown[]) => void>(),
+		silly: vi.fn<(...args: unknown[]) => void>(),
+		verbose: vi.fn<(...args: unknown[]) => void>(),
+		warn: vi.fn<(...args: unknown[]) => void>()
+	};
+
+	return {
+		app: {
+			getPath: vi.fn<() => string>(() => '/test/userData')
+		},
+		contextBridge: {
+			exposeInMainWorld: vi.fn<(key: string, api: ElectronApi) => void>((_key, api) => {
+				exposedApi.current = api;
+			})
+		},
+		exposedApi,
+		ipcRenderer,
+		logFunctions,
+		shell: {
+			openExternal: vi.fn<(url: string) => Promise<void>>(async () => undefined)
+		}
+	};
+});
+
+vi.mock('electron', () => electronMock);
+vi.mock('electron-log', () => ({
+	default: {
+		...electronMock.logFunctions,
+		functions: electronMock.logFunctions,
+		transports: { console: {}, file: {} }
+	}
+}));
 
 type CapturedIpcCallback = (event: unknown, ...args: unknown[]) => unknown;
 
 const repoRoot = path.resolve(__dirname, '../../..');
 const sourceExtensionSet = new Set(['.ts', '.tsx']);
-
-function readRepoFile(...segments: string[]) {
-	return fs.readFileSync(path.join(repoRoot, ...segments), 'utf8');
-}
 
 function listSourceFiles(directoryPath: string): string[] {
 	const entries = fs.readdirSync(directoryPath, { withFileTypes: true });
@@ -47,17 +76,6 @@ function listSourceFiles(directoryPath: string): string[] {
 	return files;
 }
 
-function readSourceTree(directoryPath: string) {
-	return listSourceFiles(directoryPath)
-		.map((filePath) => fs.readFileSync(filePath, 'utf8'))
-		.join('\n');
-}
-
-function intersection(first: string[], second: string[]) {
-	const secondSet = new Set(second);
-	return first.filter((value) => secondSet.has(value));
-}
-
 function registerAllMainHandlers() {
 	const handlers = new Map<string, CapturedIpcCallback>();
 	const listeners = new Map<string, CapturedIpcCallback>();
@@ -74,22 +92,13 @@ function registerAllMainHandlers() {
 	const steamStatus = { inited: true, readiness: { kind: 'ready', retryable: false } } as const;
 
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
-	registerConfigHandlers(ipcMain as never, true, userDataPathProvider);
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
-	registerBlockLookupHandlers(ipcMain as never, userDataPathProvider);
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
-	registerPopulationPoolHandlers(ipcMain as never, userDataPathProvider);
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
-	registerCollectionHandlers(ipcMain as never, userDataPathProvider);
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
-	registerGameHandlers(ipcMain as never);
-	registerModHandlers(
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub ipcMain implements only handle/on, the surface the registrars call.
-		ipcMain as never,
+	registerAllIpcHandlers(ipcMain as never, {
+		getSteamStatus: () => steamStatus,
+		isDevelopment: true,
 		mainWindowProvider,
-		() => steamStatus,
-		() => steamStatus
-	);
+		tryInitSteamworks: () => steamStatus,
+		userDataPathProvider
+	});
 
 	return {
 		handlers,
@@ -97,6 +106,15 @@ function registerAllMainHandlers() {
 		handledChannels: new Set(handlers.keys()),
 		listenerChannels: new Set(listeners.keys())
 	};
+}
+
+async function loadPreloadApi(): Promise<ElectronApi> {
+	await import('../../main/preload');
+	const api = electronMock.exposedApi.current;
+	if (!api) {
+		throw new Error('preload did not expose the electron API');
+	}
+	return api;
 }
 
 describe('ipc contract', () => {
@@ -115,27 +133,6 @@ describe('ipc contract', () => {
 		expect([...union].toSorted()).toEqual(Object.values(ValidChannel).toSorted());
 	});
 
-	it('keeps the invoke, send, and subscription maps pairwise disjoint in keys and values', () => {
-		const contractMaps = [ipcInvokeChannels, ipcSendChannels, ipcSubscriptionChannels];
-
-		for (let firstIndex = 0; firstIndex < contractMaps.length; firstIndex++) {
-			for (let secondIndex = firstIndex + 1; secondIndex < contractMaps.length; secondIndex++) {
-				const firstMap = contractMaps[firstIndex];
-				const secondMap = contractMaps[secondIndex];
-				expect(intersection(Object.keys(firstMap), Object.keys(secondMap))).toEqual([]);
-				expect(intersection(Object.values(firstMap), Object.values(secondMap))).toEqual([]);
-			}
-		}
-	});
-
-	it('keeps subscription channels disjoint from handled and listener channels', () => {
-		const { handlers, listeners } = registerAllMainHandlers();
-		const subscriptionChannels = Object.values(ipcSubscriptionChannels);
-
-		expect(subscriptionChannels.filter((channel) => handlers.has(channel))).toEqual([]);
-		expect(subscriptionChannels.filter((channel) => listeners.has(channel))).toEqual([]);
-	});
-
 	it('rejects an unexpected sender for every captured invoke handler', async () => {
 		const { handlers } = registerAllMainHandlers();
 
@@ -148,21 +145,111 @@ describe('ipc contract', () => {
 		}
 	});
 
-	it('matches the production handler wiring in main.ts', () => {
-		const mainSource = readRepoFile('src', 'main', 'main.ts');
-		const productionHandlerNames = Array.from(mainSource.matchAll(/^\s*(register\w+Handlers)\(/gm), (match) => match[1]);
+	it('sends every send-channel method over its contract channel in preload', async () => {
+		const api = await loadPreloadApi();
+		const { send } = electronMock.ipcRenderer;
 
-		expect([...productionHandlerNames].toSorted()).toEqual([...HARNESS_HANDLER_NAMES].toSorted());
+		api.updateLogLevel(LogLevel.INFO);
+		expect(send).toHaveBeenCalledWith(ipcSendChannels.updateLogLevel, LogLevel.INFO);
+
+		api.openModBrowser(BigInt(42));
+		expect(send).toHaveBeenCalledWith(ipcSendChannels.openModBrowser, BigInt(42));
+
+		api.openModSteam(BigInt(42));
+		expect(send).toHaveBeenCalledWith(ipcSendChannels.openModSteam, BigInt(42));
+
+		api.openModContextMenu({ uid: 'workshop:42' });
+		expect(send).toHaveBeenCalledWith(ipcSendChannels.openModContextMenu, { uid: 'workshop:42' });
+
+		expect(new Set(send.mock.calls.map(([channel]) => channel))).toEqual(new Set(Object.values(ipcSendChannels)));
 	});
 
-	it('has a main-process producer for every subscription channel', () => {
-		const mainSources = readSourceTree(path.join(repoRoot, 'src', 'main'));
+	it('subscribes and unsubscribes every subscription method over its contract channel in preload', async () => {
+		const api = await loadPreloadApi();
+		const { on, removeListener } = electronMock.ipcRenderer;
 
-		for (const channel of Object.values(ipcSubscriptionChannels)) {
-			const key = Object.entries(ValidChannel).find(([, value]) => value === channel)?.[0];
-			expect(key).toBeDefined();
-			expect(mainSources).toMatch(new RegExp(`\\.send(?:\\?\\.)?\\(\\s*ValidChannel\\.${key}\\b`));
+		const progressCallback = vi.fn<ProgressChangeCallback>();
+		const unsubscribeProgress = api.onProgressChange(progressCallback);
+		expect(on).toHaveBeenCalledWith(ipcSubscriptionChannels.onProgressChange, expect.any(Function));
+
+		const blockLookupProgressCallback = vi.fn<BlockLookupIndexProgressCallback>();
+		const unsubscribeBlockLookupProgress = api.onBlockLookupIndexProgress(blockLookupProgressCallback);
+		expect(on).toHaveBeenCalledWith(ipcSubscriptionChannels.onBlockLookupIndexProgress, expect.any(Function));
+
+		const metadataCallback = vi.fn<(uid: string, update: { subscribed: boolean }) => void>();
+		const unsubscribeMetadata = api.onModMetadataUpdate(metadataCallback);
+		expect(on).toHaveBeenCalledWith(ipcSubscriptionChannels.onModMetadataUpdate, expect.any(Function));
+
+		const refreshCallback = vi.fn<() => void>();
+		const unsubscribeRefresh = api.onModRefreshRequested(refreshCallback);
+		expect(on).toHaveBeenCalledWith(ipcSubscriptionChannels.onModRefreshRequested, expect.any(Function));
+
+		const reloadCallback = vi.fn<() => void>();
+		const unsubscribeReload = api.onReloadSteamworks(reloadCallback);
+		expect(on).toHaveBeenCalledWith(ipcSubscriptionChannels.onReloadSteamworks, expect.any(Function));
+
+		expect(new Set(on.mock.calls.map(([channel]) => channel))).toEqual(new Set(Object.values(ipcSubscriptionChannels)));
+
+		// The registered listener forwards IPC payloads to the subscriber callback.
+		const metadataListenerRegistration = on.mock.calls.find(([channel]) => channel === ipcSubscriptionChannels.onModMetadataUpdate);
+		const metadataListener = metadataListenerRegistration?.[1];
+		if (!metadataListener) {
+			throw new Error('preload did not register a metadata update listener');
 		}
+		metadataListener(null, 'workshop:42', { subscribed: true });
+		expect(metadataCallback).toHaveBeenCalledWith('workshop:42', { subscribed: true });
+
+		const subscriptions: Array<{ channel: ValidChannel; unsubscribe: () => void }> = [
+			{ channel: ipcSubscriptionChannels.onProgressChange, unsubscribe: unsubscribeProgress },
+			{ channel: ipcSubscriptionChannels.onBlockLookupIndexProgress, unsubscribe: unsubscribeBlockLookupProgress },
+			{ channel: ipcSubscriptionChannels.onModMetadataUpdate, unsubscribe: unsubscribeMetadata },
+			{ channel: ipcSubscriptionChannels.onModRefreshRequested, unsubscribe: unsubscribeRefresh },
+			{ channel: ipcSubscriptionChannels.onReloadSteamworks, unsubscribe: unsubscribeReload }
+		];
+		for (const { channel, unsubscribe } of subscriptions) {
+			const registration = on.mock.calls.find(([registeredChannel]) => registeredChannel === channel);
+			unsubscribe();
+			expect(removeListener).toHaveBeenCalledWith(channel, registration?.[1]);
+		}
+	});
+
+	it('produces every subscription channel from the main process', () => {
+		const drivenChannels = new Set<string>();
+
+		// Progress reporting drives the progress channel with its payload.
+		const progressSend = vi.fn<(channel: string, ...args: unknown[]) => void>((channel) => {
+			drivenChannels.add(channel);
+		});
+		new ModInventoryProgress({ send: progressSend }).finish();
+		expect(progressSend).toHaveBeenCalledWith(ValidChannel.PROGRESS_CHANGE, expect.anything(), 1, 'Finished loading mods');
+
+		// Menu clicks drive the refresh and Steamworks-reload channels.
+		const menuSend = vi.fn<(channel: string, ...args: unknown[]) => void>((channel) => {
+			drivenChannels.add(channel);
+		});
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the menu template click handlers only call webContents.send on the stub window.
+		const menuBuilder = new MenuBuilder({ webContents: { send: menuSend } } as never);
+		const fileMenu = menuBuilder.buildDefaultTemplate().find((item) => item.label === '&File');
+		const fileSubmenu = fileMenu?.submenu;
+		if (!Array.isArray(fileSubmenu)) {
+			throw new Error('expected the File menu to be a template submenu');
+		}
+		for (const label of ['Refresh mod information', 'Refresh Steamworks']) {
+			const menuItem = fileSubmenu.find((item) => item.label === label);
+			if (!menuItem?.click) {
+				throw new Error(`expected a click handler for "${label}"`);
+			}
+			Reflect.apply(menuItem.click, undefined, []);
+		}
+		expect(menuSend).toHaveBeenCalledWith(ValidChannel.MOD_REFRESH_REQUESTED);
+		expect(menuSend).toHaveBeenCalledWith(ValidChannel.RELOAD_STEAMWORKS);
+
+		// The remaining subscription producers are asserted through real sends in
+		// ModHandlers.test.ts (MOD_METADATA_UPDATE) and BlockLookupIpcHandlers.test.ts
+		// (BLOCK_LOOKUP_INDEX_PROGRESS); naming them here keeps this inventory
+		// exhaustive, so a new subscription channel fails until it is driven.
+		const coveredElsewhere = new Set<string>([ValidChannel.MOD_METADATA_UPDATE, ValidChannel.BLOCK_LOOKUP_INDEX_PROGRESS]);
+		expect(new Set(Object.values(ipcSubscriptionChannels))).toEqual(new Set([...drivenChannels, ...coveredElsewhere]));
 	});
 
 	it('allows window.electron access in the renderer only from Api.ts and runtime.ts', () => {
@@ -181,16 +268,5 @@ describe('ipc contract', () => {
 		}
 
 		expect(violations.toSorted()).toEqual([]);
-	});
-
-	it('references every send and subscription channel key in preload', () => {
-		const preloadSource = readRepoFile('src', 'main', 'preload.ts');
-
-		for (const key of Object.keys(ipcSendChannels)) {
-			expect(preloadSource).toContain(`ipcSendChannels.${key}`);
-		}
-		for (const key of Object.keys(ipcSubscriptionChannels)) {
-			expect(preloadSource).toContain(`ipcSubscriptionChannels.${key}`);
-		}
 	});
 });

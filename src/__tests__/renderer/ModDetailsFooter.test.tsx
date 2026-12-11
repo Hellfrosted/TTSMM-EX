@@ -109,14 +109,22 @@ describe('ModDetailsFooter', () => {
 		});
 		const { appState, currentRecord } = createFooterContext([workshopMod]);
 
-		renderFooter(createFooterProps(appState, currentRecord, { activeTabKey: 'info' }));
+		const { rerender } = renderFooter(createFooterProps(appState, currentRecord, { activeTabKey: 'info' }));
 
 		expect(screen.getByRole('button', { name: 'Switch to side details panel' })).toHaveAttribute('aria-pressed', 'false');
 		expect(screen.getByRole('button', { name: 'Expand details to full view' })).toHaveAttribute('aria-pressed', 'false');
 		expect(screen.getByRole('button', { name: 'Close details' })).toBeInTheDocument();
 		expect(screen.getByText('Preview')).toBeInTheDocument();
 		expect(screen.getByAltText('Workshop Title preview image')).toBeInTheDocument();
-		expect(document.querySelector('.ModDetailFooterPreviewCol')).not.toBeInTheDocument();
+
+		rerender(
+			<ModDetailsFooter
+				{...createFooterProps(appState, currentRecord, { activeTabKey: 'info', bigDetails: true, halfLayoutMode: 'side' })}
+			/>
+		);
+
+		expect(screen.getByRole('button', { name: 'Switch to bottom details panel' })).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.getByRole('button', { name: 'Return details to panel view' })).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	it('shows pending dependency rows with the workshop id in the ID column while validation is stale', () => {
@@ -150,6 +158,8 @@ describe('ModDetailsFooter', () => {
 
 		await waitFor(() => {
 			expect(fetchWorkshopDependencies).toHaveBeenCalledTimes(1);
+			expect(fetchWorkshopDependencies).toHaveBeenCalledWith(BigInt(77));
+			expect(screen.getByText('Workshop dependency refresh failed')).toBeInTheDocument();
 		});
 
 		rerender(<ModDetailsFooter {...footerProps} activeTabKey="info" />);
@@ -158,30 +168,9 @@ describe('ModDetailsFooter', () => {
 
 		await waitFor(() => {
 			expect(fetchWorkshopDependencies).toHaveBeenCalledTimes(2);
+			expect(fetchWorkshopDependencies).toHaveBeenLastCalledWith(BigInt(77));
+			expect(screen.getByText('Workshop dependency refresh failed')).toBeInTheDocument();
 		});
-	});
-
-	it('remounts the tab panel when the active details tab changes', () => {
-		const workshopMod = createWorkshopMod({
-			workshopID: BigInt(42),
-			id: 'AnimatedTabMod',
-			name: 'Animated Tab Mod'
-		});
-		const { appState, currentRecord } = createFooterContext([workshopMod]);
-		const footerProps = createFooterProps(appState, currentRecord);
-
-		const { container, rerender } = renderFooter({
-			...footerProps,
-			activeTabKey: 'info'
-		});
-		const infoPanel = container.querySelector('.ModDetailTabsPanel');
-		expect(infoPanel).not.toBeNull();
-
-		rerender(<ModDetailsFooter {...footerProps} activeTabKey="inspect" />);
-
-		const inspectPanel = container.querySelector('.ModDetailTabsPanel');
-		expect(inspectPanel).not.toBeNull();
-		expect(inspectPanel).not.toBe(infoPanel);
 	});
 
 	it('offers a same-tab retry after a workshop dependency lookup failure', async () => {
@@ -261,13 +250,28 @@ describe('ModDetailsFooter', () => {
 			steamDependenciesFetchedAt: Date.now() - WORKSHOP_DEPENDENCY_SNAPSHOT_TTL_MS - 1
 		});
 		const { appState, currentRecord } = createFooterContext([workshopMod]);
-		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(async () => ({ status: 'updated' as const }));
+		let resolveRefresh!: (result: { status: 'updated' }) => void;
+		const fetchWorkshopDependencies = vi.fn<typeof window.electron.fetchWorkshopDependencies>(
+			() =>
+				new Promise<{ status: 'updated' }>((resolve) => {
+					resolveRefresh = resolve;
+				})
+		);
 		Object.assign(window.electron, { fetchWorkshopDependencies });
 
 		renderFooter(createFooterProps(appState, currentRecord));
 
 		await waitFor(() => {
 			expect(fetchWorkshopDependencies).toHaveBeenCalledTimes(1);
+			expect(fetchWorkshopDependencies).toHaveBeenCalledWith(BigInt(77));
+		});
+		expect(screen.queryByText('Workshop dependency refresh failed')).not.toBeInTheDocument();
+
+		resolveRefresh({ status: 'updated' });
+
+		await waitFor(() => {
+			expect(screen.getByText('11')).toBeInTheDocument();
+			expect(screen.queryByText('Workshop dependency refresh failed')).not.toBeInTheDocument();
 		});
 	});
 

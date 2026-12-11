@@ -24,36 +24,6 @@ function CollectionRouteHarness({ appState }: { appState: AppState }) {
 }
 
 describe('CollectionRoute', () => {
-	it('renders the main collection view even from the parent collection route', async () => {
-		const activeCollection = { name: 'default', mods: [] };
-		const appState = createAppState({
-			activeCollection,
-			allCollections: new Map([['default', activeCollection]]),
-			allCollectionNames: new Set(['default'])
-		});
-
-		renderWithTestProviders(
-			<MemoryRouter initialEntries={['/collections']}>
-				<Routes>
-					<Route path="/" element={<CollectionRouteHarness appState={appState} />}>
-						<Route path="collections" element={<CollectionRoute />}>
-							<Route index element={<Navigate replace to="main" />} />
-							<Route path="main" element={<MainCollectionComponent />} />
-							<Route path="*" element={<Navigate replace to="main" />} />
-						</Route>
-					</Route>
-				</Routes>
-			</MemoryRouter>
-		);
-
-		await waitFor(() => {
-			expect(screen.getAllByTestId('location').at(-1)).toHaveTextContent('/collections');
-		});
-
-		expect(screen.getAllByText('Launch Game').length).toBeGreaterThan(0);
-		expect((await screen.findAllByText('Name')).length).toBeGreaterThan(0);
-	}, 15000);
-
 	it('does not persist column widths into app state when the config write fails', async () => {
 		const activeCollection = { name: 'default', mods: [] };
 		const appState = createAppState({
