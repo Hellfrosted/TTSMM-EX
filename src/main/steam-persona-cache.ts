@@ -13,6 +13,10 @@ interface PersonaLookup {
 	isNew: boolean;
 }
 
+function toRawSteamID(steamID: string | { getRawSteamID: () => string }): string {
+	return typeof steamID === 'string' ? steamID : steamID.getRawSteamID();
+}
+
 function tryGetPersonaName(steamworks: SteamPersonaApi, steamID: string): string | null {
 	try {
 		const personaName = steamworks.getFriendPersonaName(steamID);
@@ -63,10 +67,12 @@ export class SteamPersonaCache extends Context.Service<
 				Effect.flatMap((shouldListen) =>
 					shouldListen
 						? Effect.sync(() => {
-								steamworks.on(ValidGreenworksChannels.PERSONA_STATE_CHANGE, (steamID: string) => {
-									const resolvedName = tryGetPersonaName(steamworks, steamID);
+								// greenworks emits a SteamID object here, not a raw string id.
+								steamworks.on(ValidGreenworksChannels.PERSONA_STATE_CHANGE, (steamID: string | { getRawSteamID: () => string }) => {
+									const rawSteamID = toRawSteamID(steamID);
+									const resolvedName = tryGetPersonaName(steamworks, rawSteamID);
 									if (resolvedName) {
-										runFork(recordPersonaName(steamID, resolvedName));
+										runFork(recordPersonaName(rawSteamID, resolvedName));
 									}
 								});
 							})
