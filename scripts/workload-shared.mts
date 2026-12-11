@@ -13,14 +13,10 @@ export function seededRandom(seed: number): () => number {
 }
 
 export function createPick(rand: () => number) {
-	return <T,>(items: readonly T[]): T =>
-		items[Math.floor(rand() * items.length)];
+	return <T,>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
 }
 
-export function runTimedLoop(
-	durationMs: number,
-	iterate: (iteration: number) => void,
-): { elapsedSeconds: number; iterations: number } {
+export function runTimedLoop(durationMs: number, iterate: (iteration: number) => void): { elapsedSeconds: number; iterations: number } {
 	const startedAt = performance.now();
 	let iterations = 0;
 	while (performance.now() - startedAt < durationMs) {
@@ -31,9 +27,7 @@ export function runTimedLoop(
 }
 
 export function buildWorkshopIds(modCount: number): bigint[] {
-	return Array.from({ length: modCount }, (_, i) =>
-		BigInt(2_600_000_000 + i * 7919),
-	);
+	return Array.from({ length: modCount }, (_, i) => BigInt(2_600_000_000 + i * 7919));
 }
 
 export function buildSteamDependencies(
@@ -41,7 +35,7 @@ export function buildSteamDependencies(
 	pick: <T>(items: readonly T[]) => T,
 	dependencyIds: readonly bigint[],
 	nameChance: number,
-	pickName: () => string,
+	pickName: () => string
 ): {
 	steamDependencies: bigint[];
 	steamDependencyNames: Record<string, string>;
@@ -63,11 +57,7 @@ export function addToMap(map: Map<string, number>, key: string, delta: number) {
 	map.set(key, (map.get(key) ?? 0) + delta);
 }
 
-export function averageMs(
-	values: Map<string, number>,
-	counts: Map<string, number>,
-	key: string,
-): string {
+export function averageMs(values: Map<string, number>, counts: Map<string, number>, key: string): string {
 	const total = values.get(key) ?? 0;
 	const count = Math.max(1, counts.get(key) ?? 1);
 	return (total / count).toFixed(3);
