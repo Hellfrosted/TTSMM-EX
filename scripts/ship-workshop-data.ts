@@ -24,8 +24,9 @@ function writeOutput(value) {
 	fs.writeFileSync(${JSON.stringify(outputPath)}, JSON.stringify(value, null, 2));
 }
 
-function usablePersonaName(name) {
-	return typeof name === 'string' && name.length > 0 && name !== '[unknown]';
+function usablePersonaName(name, steamIDOwner) {
+	// Steam echoes the raw id back when no persona is known; that is not a name.
+	return typeof name === 'string' && name.length > 0 && name !== '[unknown]' && name !== steamIDOwner;
 }
 
 (async () => {
@@ -80,7 +81,7 @@ function usablePersonaName(name) {
 		const personaNames = new Map();
 		for (const ownerId of ownerIds) {
 			const name = Steamworks.getFriendPersonaName(ownerId);
-			if (usablePersonaName(name)) {
+			if (usablePersonaName(name, ownerId)) {
 				personaNames.set(ownerId, name);
 			}
 		}
@@ -95,9 +96,11 @@ function usablePersonaName(name) {
 					}
 				};
 				Steamworks.on(PERSONA_STATE_CHANGE, (steamID) => {
-					const name = Steamworks.getFriendPersonaName(steamID);
-					if (usablePersonaName(name)) {
-						personaNames.set(steamID.toString(), name);
+					// greenworks emits a SteamID object here, not a raw string id.
+					const rawSteamID = typeof steamID === 'string' ? steamID : steamID.getRawSteamID();
+					const name = Steamworks.getFriendPersonaName(rawSteamID);
+					if (usablePersonaName(name, rawSteamID)) {
+						personaNames.set(rawSteamID, name);
 					}
 					if (ownerIds.every((ownerId) => personaNames.has(ownerId))) {
 						done();
@@ -115,7 +118,7 @@ function usablePersonaName(name) {
 			for (const ownerId of unknownOwnerIds) {
 				if (!personaNames.has(ownerId)) {
 					const name = Steamworks.getFriendPersonaName(ownerId);
-					if (usablePersonaName(name)) {
+					if (usablePersonaName(name, ownerId)) {
 						personaNames.set(ownerId, name);
 					}
 				}
