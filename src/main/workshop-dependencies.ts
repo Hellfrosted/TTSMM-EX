@@ -167,6 +167,9 @@ export const fetchWorkshopDependencySnapshot = Effect.fnUntraced(function* (
 		return { status: 'failed' };
 	}
 
-	const snapshots = yield* ingestWorkshopDependencySnapshotBatch([steamUGCDetails], { getDetailsForWorkshopModList, now });
+	const snapshots = yield* ingestWorkshopDependencySnapshotBatch([steamUGCDetails], {
+		getDetailsForWorkshopModList,
+		now
+	});
 	return snapshots.get(workshopID) ?? { status: 'failed' };
 });

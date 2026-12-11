@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { NotificationViewport } from '../../renderer/components/NotificationViewport';
 import { createNotificationEvent } from '../../renderer/notification-channel';
 
@@ -10,30 +10,48 @@ afterEach(() => {
 });
 
 describe('NotificationViewport', () => {
-	it('restarts the dismissal timer when a notification is replaced', () => {
+	it('restarts the dismissal timer when a notification is replaced', async () => {
 		vi.useFakeTimers();
 		render(<NotificationViewport />);
-		act(() =>
-			window.dispatchEvent(createNotificationEvent({ id: 'timed', type: 'info', props: { key: 'same', message: 'First', duration: 1 } }))
+		await act(() =>
+			window.dispatchEvent(
+				createNotificationEvent({
+					id: 'timed',
+					type: 'info',
+					props: { key: 'same', message: 'First', duration: 1 }
+				})
+			)
 		);
-		act(() => vi.advanceTimersByTime(500));
-		act(() =>
-			window.dispatchEvent(createNotificationEvent({ id: 'timed', type: 'info', props: { key: 'same', message: 'Updated', duration: 2 } }))
+		await act(() => vi.advanceTimersByTime(500));
+		await act(() =>
+			window.dispatchEvent(
+				createNotificationEvent({
+					id: 'timed',
+					type: 'info',
+					props: { key: 'same', message: 'Updated', duration: 2 }
+				})
+			)
 		);
-		act(() => vi.advanceTimersByTime(600));
+		await act(() => vi.advanceTimersByTime(600));
 		expect(screen.getByText('Updated')).toBeInTheDocument();
-		act(() => vi.advanceTimersByTime(1600));
+		await act(() => vi.advanceTimersByTime(1600));
 		expect(screen.queryByText('Updated')).not.toBeInTheDocument();
 	});
-	it('clears notification timers on unmount', () => {
+	it('clears notification timers on unmount', async () => {
 		vi.useFakeTimers();
-		const onClose = vi.fn();
+		const onClose = vi.fn<() => void>();
 		const { unmount } = render(<NotificationViewport />);
 		act(() => {
-			window.dispatchEvent(createNotificationEvent({ id: 'timed', type: 'info', props: { message: 'Timed', duration: 1, onClose } }));
+			window.dispatchEvent(
+				createNotificationEvent({
+					id: 'timed',
+					type: 'info',
+					props: { message: 'Timed', duration: 1, onClose }
+				})
+			);
 		});
 		unmount();
-		act(() => vi.runAllTimers());
+		await act(() => vi.runAllTimers());
 		expect(onClose).not.toHaveBeenCalled();
 	});
 	it('announces passive notifications with status and alert roles', async () => {

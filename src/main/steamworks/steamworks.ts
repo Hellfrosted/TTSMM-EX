@@ -1,4 +1,5 @@
 // A wrapper interface around Greenworks written in ts
+import { createRequire } from 'node:module';
 import log from 'electron-log';
 import {
 	// Steam API
@@ -26,6 +27,11 @@ import {
 let greenworksModule: unknown;
 let greenworksLoadError: Error | undefined;
 
+// The bundled main process is CJS and has a global require; ESM contexts
+// (e.g. the vite-plus/register Electron worker scripts) do not, so fall
+// back to createRequire anchored at this module.
+const nativeRequire = typeof require === 'function' ? require : createRequire(import.meta.url);
+
 const getGreenworksModule = () => {
 	if (greenworksModule) {
 		return greenworksModule;
@@ -34,10 +40,10 @@ const getGreenworksModule = () => {
 		return undefined;
 	}
 	try {
-		greenworksModule = require('greenworks');
+		greenworksModule = nativeRequire('greenworks');
 		return greenworksModule;
 	} catch (error) {
-		greenworksLoadError = error as Error;
+		greenworksLoadError = error instanceof Error ? error : new Error(String(error));
 		return undefined;
 	}
 };
@@ -207,8 +213,7 @@ function normalizeWorkshopTag(tag: unknown): string | null {
 		return null;
 	}
 
-	const tagRecord = tag as Record<string, unknown>;
-	const value = tagRecord.tag ?? tagRecord.displayName ?? tagRecord.display_name ?? tagRecord.name;
+	const value = Reflect.get(tag, 'tag') ?? Reflect.get(tag, 'displayName') ?? Reflect.get(tag, 'display_name') ?? Reflect.get(tag, 'name');
 	if (typeof value !== 'string') {
 		return null;
 	}
@@ -259,24 +264,26 @@ export function normalizeWorkshopItem<T extends RawWorkshopItem>(result: T): Nor
 		children: normalizeWorkshopChildren(result.children),
 		tags: normalizedTags,
 		tagsDisplayNames: normalizedTags
-	} as NormalizedWorkshopItem<T>;
+	};
 }
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy target is never read; the get trap forwards to the loaded greenworks module, typed as GreenworksNative.
 const greenworks = new Proxy({} as GreenworksNative, {
 	get: (_target, property) => {
 		const loaded = getGreenworksModule();
 		if (!loaded) {
 			throw new Error(getGreenworksUnavailableMessage());
 		}
-		const value = Reflect.get(loaded as object, property);
+		const value = Reflect.get(loaded, property);
 		return typeof value === 'function' ? value.bind(loaded) : value;
 	}
-}) as GreenworksNative;
+});
 
 function wrapCallbackForWorkshopIDConversion(callback: (results: SteamPageResults) => void) {
 	return (apiResults: Partial<SteamPageResults> | RawWorkshopItem[]) => {
 		const { items, totalItems, numReturned } = normalizeSteamPageResults(apiResults);
-		const normalizedItems = items.map((result) => normalizeWorkshopItem(result as RawWorkshopItem)) as SteamUGCDetails[];
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- vendor boundary: greenworks returns partial items; normalizeWorkshopItem fills the SteamUGCDetails shape, and the remaining fields are populated by the native payload passthrough in normalizeWorkshopItem.
+		const normalizedItems = items.map((result) => normalizeWorkshopItem(result)) as SteamUGCDetails[];
 		callback({
 			items: normalizedItems,
 			totalItems,
@@ -285,12 +292,23 @@ function wrapCallbackForWorkshopIDConversion(callback: (results: SteamPageResult
 	};
 }
 
+function resolvePageQueryOptions(options: { app_id: number; page_num: number; required_tag?: string } | undefined) {
+	const actualOptions: { app_id: number; page_num: number; required_tag?: string } =
+		options && Object.keys(options).length > 0 ? options : { app_id: greenworks.getAppId(), page_num: 1 };
+	if (!actualOptions.required_tag) {
+		actualOptions.required_tag = '';
+	}
+	return actualOptions;
+}
+
 class SteamworksAPI {
 	init(): boolean {
 		return greenworks.init();
 	}
 
+	// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- Args is inferred from the callback argument at each call site; it appears once in the signature by design.
 	on<Args extends unknown[]>(channel: ValidGreenworksChannels, callback: (...props: Args) => void) {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- greenworks.on accepts an untyped (...props: unknown[]) callback; Args is constrained to unknown[] above.
 		greenworks.on(channel, callback as SteamworksEventCallback);
 	}
 
@@ -452,7 +470,10 @@ class SteamworksAPI {
 			workshop_ids,
 			(results: Partial<SteamPageResults> | RawWorkshopItem[]) => {
 				const { items } = normalizeSteamPageResults(results);
-				return success_callback(items.map((result) => normalizeWorkshopItem(result as RawWorkshopItem)) as SteamUGCDetails[]);
+				return success_callback(
+					// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- vendor boundary: greenworks returns partial items; normalizeWorkshopItem spreads the native payload and fills the SteamUGCDetails shape.
+					items.map((result) => normalizeWorkshopItem(result)) as SteamUGCDetails[]
+				);
 			},
 			error_callback
 		);
@@ -460,16 +481,8 @@ class SteamworksAPI {
 
 	ugcGetItems(props: GetItemsProps) {
 		const { options, ugc_matching_type, ugc_query_type, success_callback, error_callback } = props;
-		const actualOptions: GreenworksItemQueryOptions =
-			options && Object.keys(options).length > 0
-				? options
-				: {
-						app_id: greenworks.getAppId(),
-						page_num: 1
-					};
-		if (!actualOptions.required_tag) {
-			actualOptions.required_tag = '';
-		}
+		const actualOptions = resolvePageQueryOptions(options);
+		// oxlint-disable-next-line eslint/no-underscore-dangle -- property name mirrors the greenworks native module API.
 		greenworks._ugcGetItems(
 			actualOptions,
 			ugc_matching_type,
@@ -481,16 +494,8 @@ class SteamworksAPI {
 
 	ugcGetUserItems(props: GetUserItemsProps) {
 		const { options, ugc_matching_type, ugc_list_sort_order, ugc_list, success_callback, error_callback } = props;
-		const actualOptions: GreenworksUserItemQueryOptions =
-			options && Object.keys(options).length > 0
-				? options
-				: {
-						app_id: greenworks.getAppId(),
-						page_num: 1
-					};
-		if (!actualOptions.required_tag) {
-			actualOptions.required_tag = '';
-		}
+		const actualOptions = resolvePageQueryOptions(options);
+		// oxlint-disable-next-line eslint/no-underscore-dangle -- property name mirrors the greenworks native module API.
 		greenworks._ugcGetUserItems(
 			actualOptions,
 			ugc_matching_type,
@@ -510,11 +515,15 @@ class SteamworksAPI {
 						app_id: greenworks.getAppId(),
 						page_num: 1
 					};
+		// oxlint-disable-next-line eslint/no-underscore-dangle -- property name mirrors the greenworks native module API.
 		greenworks._ugcSynchronizeItems(
 			actualOptions,
 			sync_dir,
 			(results: unknown) => {
-				const normalizedResults = Array.isArray(results) ? (results as ExtendedSteamUGCDetails[]) : [];
+				const normalizedResults = Array.isArray(results)
+					? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- vendor boundary: greenworks synchronize callback delivers untyped native items; normalizeWorkshopItem below spreads the native payload into the extended shape.
+						(results as ExtendedSteamUGCDetails[])
+					: [];
 				if (!Array.isArray(results)) {
 					log.warn('Steamworks returned synchronize items without an array payload. Treating the response as empty.');
 				}
@@ -533,6 +542,7 @@ class SteamworksAPI {
 						tags: [], // No tags are set,
 						app_id: greenworks.getAppId()
 					};
+		// oxlint-disable-next-line eslint/no-underscore-dangle -- property name mirrors the greenworks native module API.
 		greenworks._publishWorkshopFile(actualOptions, file_path, image_path, title, description, success_callback, error_callback);
 	}
 
@@ -546,6 +556,7 @@ class SteamworksAPI {
 						tags: [] // No tags are set
 					};
 		actualOptions.app_id = greenworks.getAppId();
+		// oxlint-disable-next-line eslint/no-underscore-dangle -- property name mirrors the greenworks native module API.
 		greenworks._updatePublishedWorkshopFile(
 			actualOptions,
 			published_file_handle,

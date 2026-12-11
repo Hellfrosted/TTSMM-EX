@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { buildWorkshopMod, createModInventoryContext, fetchWorkshopMods, processSteamModResults } from '../../main/mod-fetcher';
 import { ModInventoryProgress } from '../../main/mod-inventory-progress';
 import { scanModInventory } from '../../main/mod-inventory-scan';
@@ -13,9 +13,9 @@ import { createWorkshopPotentialMod, getRawWorkshopDetailsForList, hasWorkshopMo
 import { getSteamSubscribedPage } from '../../main/mod-workshop-paging';
 import { type SteamPersonaCache, SteamPersonaCacheLive } from '../../main/steam-persona-cache';
 import Steamworks from '../../main/steamworks';
-import { UGCItemState } from '../../main/steamworks/types';
+import { EResult, UGCItemState, UGCItemVisibility } from '../../main/steamworks/types';
 import { WorkshopMetadataLookupFailure, WorkshopPagingFailure } from '../../main/workshop-errors';
-import { ModType } from '../../model/Mod';
+import { type ModData, ModType } from '../../model/Mod';
 import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
 import { createTempDir, createWorkshopDetails } from './test-utils';
 
@@ -45,7 +45,7 @@ describe('ModFetcher', () => {
 			fs.writeFileSync(path.join(modDir, 'AdapterBundle_bundle'), 'bundle');
 			fs.writeFileSync(path.join(modDir, 'AdapterBundle_bundle preview.png'), 'preview');
 			fs.writeFileSync(path.join(modDir, 'Plugin.DLL'), 'code');
-			const progress = new ModInventoryProgress({ send: vi.fn() });
+			const progress = new ModInventoryProgress({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() });
 
 			await expect(Effect.runPromise(scanLocalMods(tempDir, progress))).resolves.toEqual([
 				expect.objectContaining({
@@ -75,7 +75,7 @@ describe('ModFetcher', () => {
 			fs.mkdirSync(modDir, { recursive: true });
 			fs.writeFileSync(path.join(modDir, 'OversizedBundle_bundle'), 'bundle');
 			fs.writeFileSync(path.join(modDir, 'ttsmm.json'), Buffer.alloc(MAX_TTSMM_METADATA_BYTES + 1, 'x'));
-			const progress = new ModInventoryProgress({ send: vi.fn() });
+			const progress = new ModInventoryProgress({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() });
 
 			await expect(Effect.runPromise(scanLocalMods(tempDir, progress))).resolves.toEqual([
 				expect.objectContaining({
@@ -95,7 +95,7 @@ describe('ModFetcher', () => {
 		const modDir = path.join(tempDir, 'FacadePack');
 		fs.mkdirSync(modDir);
 		fs.writeFileSync(path.join(modDir, 'FacadeBundle_bundle'), '');
-		const progressSender = { send: vi.fn() };
+		const progressSender = { send: vi.fn<(channel: string, ...args: unknown[]) => void>() };
 		vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation((props) => {
 			props.success_callback({ items: [], totalItems: 0, numReturned: 0 });
 			return true;
@@ -122,7 +122,7 @@ describe('ModFetcher', () => {
 			props.error_callback(new Error('Steam unavailable'));
 			return true;
 		});
-		const progressSender = { send: vi.fn() };
+		const progressSender = { send: vi.fn<(channel: string, ...args: unknown[]) => void>() };
 		await expect(Effect.runPromise(scanModInventory({ knownWorkshopMods: [], platform: 'win32', progressSender }))).rejects.toMatchObject({
 			_tag: 'WorkshopPagingFailure'
 		});
@@ -130,14 +130,14 @@ describe('ModFetcher', () => {
 	});
 
 	it('keeps progress finite when item counts arrive after loading starts', () => {
-		const sender = { send: vi.fn() };
+		const sender = { send: vi.fn<(channel: string, ...args: unknown[]) => void>() };
 		const progress = new ModInventoryProgress(sender);
 		progress.addLoaded(1);
 		expect(sender.send).toHaveBeenCalledWith(expect.any(String), expect.any(String), 0, 'Loading mod details');
 	});
 
 	it('does not regress as scan totals grow or report progress after finishing', () => {
-		const sender = { send: vi.fn() };
+		const sender = { send: vi.fn<(channel: string, ...args: unknown[]) => void>() };
 		const progress = new ModInventoryProgress(sender);
 		progress.localMods = 1;
 		progress.addLoaded(1);
@@ -196,7 +196,7 @@ describe('ModFetcher', () => {
 		vi.spyOn(Steamworks, 'on').mockImplementation(() => undefined);
 		vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Steam Author');
 		vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
-		const onProgress = vi.fn();
+		const onProgress = vi.fn<(size: number) => void>();
 
 		await expect(
 			runWithSteamPersonaCache(
@@ -231,7 +231,7 @@ describe('ModFetcher', () => {
 		vi.spyOn(Steamworks, 'on').mockImplementation(() => undefined);
 		vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Steam Author');
 		vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'win32');
+		const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'win32');
 
 		await expect(
 			runWithSteamPersonaCache(
@@ -294,7 +294,7 @@ describe('ModFetcher', () => {
 		vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Steam Author');
 		vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
 		vi.spyOn(Steamworks, 'getSubscribedItems').mockReturnValue([]);
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'win32');
+		const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'win32');
 
 		await expect(runWithSteamPersonaCache(fetchWorkshopMods(context))).resolves.toEqual([
 			expect.objectContaining({
@@ -316,7 +316,7 @@ describe('ModFetcher', () => {
 		const loadedDependency = BigInt(2);
 		const invalidDependency = BigInt(3);
 		const missingDependency = BigInt(4);
-		const workshopMap = new Map<bigint, { uid: string }>([[loadedDependency, { uid: 'workshop:2' }]]);
+		const workshopMap = new Map<bigint, ModData>([[loadedDependency, { uid: 'workshop:2', id: null, type: ModType.WORKSHOP }]]);
 		const knownInvalidMods = new Set([invalidDependency]);
 
 		expect(
@@ -330,7 +330,7 @@ describe('ModFetcher', () => {
 						steamDependencies: [loadedDependency, invalidDependency, missingDependency]
 					}
 				],
-				workshopMap as never,
+				workshopMap,
 				knownInvalidMods
 			)
 		).toEqual(new Set([missingDependency]));
@@ -339,13 +339,14 @@ describe('ModFetcher', () => {
 	it('does not re-add NuterraSteam Beta as a missing workshop dependency when compatibility is enabled', () => {
 		const stableNuterraWorkshopID = BigInt(2484820102);
 		const betaNuterraWorkshopID = BigInt(2790966966);
-		const workshopMap = new Map<bigint, { uid: string; id: string; name: string }>([
+		const workshopMap = new Map<bigint, ModData>([
 			[
 				stableNuterraWorkshopID,
 				{
 					uid: `workshop:${stableNuterraWorkshopID}`,
 					id: 'NuterraSteam',
-					name: 'NuterraSteam'
+					name: 'NuterraSteam',
+					type: ModType.WORKSHOP
 				}
 			]
 		]);
@@ -361,7 +362,7 @@ describe('ModFetcher', () => {
 						steamDependencies: [betaNuterraWorkshopID]
 					}
 				],
-				workshopMap as never,
+				workshopMap,
 				new Set(),
 				{ treatNuterraSteamBetaAsEquivalent: true }
 			)
@@ -371,13 +372,14 @@ describe('ModFetcher', () => {
 	it('uses the shared NuterraSteam variant policy when loaded workshop metadata only has a beta name', () => {
 		const loadedWorkshopID = BigInt(123);
 		const betaNuterraWorkshopID = BigInt(2790966966);
-		const workshopMap = new Map<bigint, { uid: string; id: string | null; name: string }>([
+		const workshopMap = new Map<bigint, ModData>([
 			[
 				loadedWorkshopID,
 				{
 					uid: `workshop:${loadedWorkshopID}`,
 					id: null,
-					name: 'NuterraSteam (Beta)'
+					name: 'NuterraSteam (Beta)',
+					type: ModType.WORKSHOP
 				}
 			]
 		]);
@@ -393,7 +395,7 @@ describe('ModFetcher', () => {
 						steamDependencies: [betaNuterraWorkshopID]
 					}
 				],
-				workshopMap as never,
+				workshopMap,
 				new Set(),
 				{ treatNuterraSteamBetaAsEquivalent: true }
 			)
@@ -403,13 +405,14 @@ describe('ModFetcher', () => {
 	it('uses Workshop dependency names for NuterraSteam expansion when the raw Workshop id is unknown', () => {
 		const stableNuterraWorkshopID = BigInt(2484820102);
 		const renamedBetaDependencyID = BigInt(999999999);
-		const workshopMap = new Map<bigint, { uid: string; id: string; name: string }>([
+		const workshopMap = new Map<bigint, ModData>([
 			[
 				stableNuterraWorkshopID,
 				{
 					uid: `workshop:${stableNuterraWorkshopID}`,
 					id: 'NuterraSteam',
-					name: 'NuterraSteam'
+					name: 'NuterraSteam',
+					type: ModType.WORKSHOP
 				}
 			]
 		]);
@@ -425,12 +428,12 @@ describe('ModFetcher', () => {
 		};
 
 		expect(
-			collectMissingWorkshopDependencies([parentMod], workshopMap as never, new Set(), {
+			collectMissingWorkshopDependencies([parentMod], workshopMap, new Set(), {
 				treatNuterraSteamBetaAsEquivalent: true
 			})
 		).toEqual(new Set());
 		expect(
-			collectMissingWorkshopDependencies([parentMod], workshopMap as never, new Set(), {
+			collectMissingWorkshopDependencies([parentMod], workshopMap, new Set(), {
 				treatNuterraSteamBetaAsEquivalent: false
 			})
 		).toEqual(new Set([renamedBetaDependencyID]));
@@ -439,13 +442,14 @@ describe('ModFetcher', () => {
 	it('re-adds NuterraSteam Beta as a missing workshop dependency when compatibility is disabled', () => {
 		const stableNuterraWorkshopID = BigInt(2484820102);
 		const betaNuterraWorkshopID = BigInt(2790966966);
-		const workshopMap = new Map<bigint, { uid: string; id: string; name: string }>([
+		const workshopMap = new Map<bigint, ModData>([
 			[
 				stableNuterraWorkshopID,
 				{
 					uid: `workshop:${stableNuterraWorkshopID}`,
 					id: 'NuterraSteam',
-					name: 'NuterraSteam'
+					name: 'NuterraSteam',
+					type: ModType.WORKSHOP
 				}
 			]
 		]);
@@ -461,7 +465,7 @@ describe('ModFetcher', () => {
 						steamDependencies: [betaNuterraWorkshopID]
 					}
 				],
-				workshopMap as never,
+				workshopMap,
 				new Set(),
 				{ treatNuterraSteamBetaAsEquivalent: false }
 			)
@@ -475,7 +479,7 @@ describe('ModFetcher', () => {
 		const ugcGetUserItems = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation(() => {
 			throw new Error('workshop scan should have been skipped');
 		});
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'linux');
+		const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'linux');
 
 		await expect(runWithSteamPersonaCache(fetchWorkshopMods(context))).resolves.toEqual([]);
 
@@ -495,7 +499,7 @@ describe('ModFetcher', () => {
 		const ugcGetUserItems = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation(() => {
 			throw new Error('linux workshop scans should not query user items');
 		});
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'linux');
+		const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'linux');
 
 		await expect(runWithSteamPersonaCache(fetchWorkshopMods(context))).resolves.toEqual([]);
 
@@ -575,7 +579,7 @@ describe('ModFetcher', () => {
 			vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Test Author');
 			vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
 
-			const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'linux');
+			const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'linux');
 
 			await expect(runWithSteamPersonaCache(fetchWorkshopMods(context))).resolves.toEqual([
 				expect.objectContaining({
@@ -619,7 +623,12 @@ describe('ModFetcher', () => {
 		vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.None);
 		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
 
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [explicitWorkshopID], 'linux');
+		const context = createModInventoryContext(
+			{ send: vi.fn<(channel: string, ...args: unknown[]) => void>() },
+			undefined,
+			[explicitWorkshopID],
+			'linux'
+		);
 
 		await expect(runWithSteamPersonaCache(fetchWorkshopMods(context))).resolves.toEqual([
 			expect.objectContaining({
@@ -643,8 +652,8 @@ describe('ModFetcher', () => {
 					banned: false,
 					tagsTruncated: false,
 					fileType: 0,
-					result: 1,
-					visibility: 0,
+					result: EResult.k_EResultOK,
+					visibility: UGCItemVisibility.Public,
 					score: 0,
 					file: '',
 					fileName: '',
@@ -674,12 +683,12 @@ describe('ModFetcher', () => {
 		const ugcGetUserItems = vi.spyOn(Steamworks, 'ugcGetUserItems').mockImplementation(() => {
 			throw new Error('linux workshop scans should not query user items');
 		});
-		const ugcGetItemState = vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(0);
+		const ugcGetItemState = vi.spyOn(Steamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.None);
 		const ugcGetItemInstallInfo = vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
 		vi.spyOn(Steamworks, 'on').mockImplementation(() => undefined);
 		const getFriendPersonaName = vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Author One');
 		const requestUserInformation = vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
-		const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'linux');
+		const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'linux');
 
 		await expect(runWithSteamPersonaCache(fetchWorkshopMods(context))).resolves.toMatchObject([
 			{
@@ -735,7 +744,7 @@ describe('ModFetcher', () => {
 			vi.spyOn(Steamworks, 'getFriendPersonaName').mockReturnValue('Steam Author');
 			vi.spyOn(Steamworks, 'requestUserInformation').mockReturnValue(false);
 
-			const context = createModInventoryContext({ send: vi.fn() }, undefined, [], 'win32');
+			const context = createModInventoryContext({ send: vi.fn<(channel: string, ...args: unknown[]) => void>() }, undefined, [], 'win32');
 			const mod = await runWithSteamPersonaCache(
 				buildWorkshopMod(
 					context,

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { type AppConfig, cloneCollection, type ModCollection } from '../../model';
 import type { AppStateUpdate } from '../../model/AppState';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
@@ -24,13 +24,17 @@ function lifecycleSuccess(config: AppConfig, activeCollection: ModCollection, co
 	} as const;
 }
 
+async function runQueuedCollectionWriteImpl<T>(operation: () => Promise<T>): Promise<T> {
+	return operation();
+}
+
 function createClient(): CollectionLifecycleClient {
 	return {
-		createCollectionLifecycle: vi.fn(),
-		deleteCollectionLifecycle: vi.fn(),
-		duplicateCollectionLifecycle: vi.fn(),
-		renameCollectionLifecycle: vi.fn(),
-		switchCollectionLifecycle: vi.fn()
+		createCollectionLifecycle: vi.fn<CollectionLifecycleClient['createCollectionLifecycle']>(),
+		deleteCollectionLifecycle: vi.fn<CollectionLifecycleClient['deleteCollectionLifecycle']>(),
+		duplicateCollectionLifecycle: vi.fn<CollectionLifecycleClient['duplicateCollectionLifecycle']>(),
+		renameCollectionLifecycle: vi.fn<CollectionLifecycleClient['renameCollectionLifecycle']>(),
+		switchCollectionLifecycle: vi.fn<CollectionLifecycleClient['switchCollectionLifecycle']>()
 	};
 }
 
@@ -50,7 +54,7 @@ function createRunnerHarness(input: {
 		hasUnsavedDraft: false
 	};
 	const client = input.client ?? createClient();
-	const updateState = vi.fn((nextState: AppStateUpdate) => {
+	const updateState = vi.fn<(nextState: AppStateUpdate) => void>((nextState: AppStateUpdate) => {
 		state = {
 			...state,
 			activeCollection: nextState.activeCollection ?? state.activeCollection,
@@ -58,19 +62,21 @@ function createRunnerHarness(input: {
 		};
 		input.updateState?.(nextState);
 	});
-	const runQueuedCollectionWriteImpl = async <T>(operation: () => Promise<T>): Promise<T> => operation();
-	const runQueuedCollectionWrite = vi.fn(runQueuedCollectionWriteImpl) as typeof runQueuedCollectionWriteImpl;
-	const setMadeEdits = vi.fn((madeEdits: boolean) => {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Vitest Mock<F> drops F's generic signature (Promise<unknown>); the impl is typed by the same runner option this is passed to.
+	const runQueuedCollectionWrite = vi.fn<Parameters<typeof createCollectionLifecycleCommandRunner>[0]['runQueuedCollectionWrite']>(
+		runQueuedCollectionWriteImpl
+	) as Parameters<typeof createCollectionLifecycleCommandRunner>[0]['runQueuedCollectionWrite'];
+	const setMadeEdits = vi.fn<(madeEdits: boolean) => void>((madeEdits: boolean) => {
 		state = {
 			...state,
 			hasUnsavedDraft: madeEdits
 		};
 	});
-	const setSavingCollection = vi.fn();
-	const resetValidationState = vi.fn();
-	const openNotification = vi.fn();
+	const setSavingCollection = vi.fn<(savingCollection: boolean) => void>();
+	const resetValidationState = vi.fn<() => void>();
+	const openNotification = vi.fn<Parameters<typeof createCollectionLifecycleCommandRunner>[0]['openNotification']>();
 	const logger = {
-		error: vi.fn()
+		error: vi.fn<Parameters<typeof createCollectionLifecycleCommandRunner>[0]['logger']['error']>()
 	};
 	const runner = createCollectionLifecycleCommandRunner({
 		applyLifecycleResult: input.applyLifecycleResult,
@@ -105,7 +111,7 @@ describe('collection-lifecycle-command-runner', () => {
 		const defaultCollection = { name: 'default', mods: ['local:dirty'] };
 		const altCollection = { name: 'alt', mods: ['local:a'] };
 		const client = createClient();
-		const applyLifecycleResult = vi.fn();
+		const applyLifecycleResult = vi.fn<NonNullable<Parameters<typeof createCollectionLifecycleCommandRunner>[0]['applyLifecycleResult']>>();
 		vi.mocked(client.switchCollectionLifecycle).mockResolvedValueOnce(
 			lifecycleSuccess(DEFAULT_CONFIG, altCollection, [defaultCollection, altCollection])
 		);
@@ -160,7 +166,8 @@ describe('collection-lifecycle-command-runner', () => {
 		const defaultCollection = { name: 'default', mods: ['local:dirty'] };
 		const altCollection = { name: 'alt', mods: ['local:a'] };
 		const client = createClient();
-		const onLifecycleResultApplied = vi.fn();
+		const onLifecycleResultApplied =
+			vi.fn<NonNullable<Parameters<typeof createCollectionLifecycleCommandRunner>[0]['onLifecycleResultApplied']>>();
 		vi.mocked(client.switchCollectionLifecycle).mockResolvedValueOnce(
 			lifecycleSuccess(DEFAULT_CONFIG, altCollection, [defaultCollection, altCollection])
 		);

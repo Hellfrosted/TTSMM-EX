@@ -1,24 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const electronMock = vi.hoisted(() => {
 	const instances: MockBrowserWindow[] = [];
 
 	class MockBrowserWindow {
 		options: Record<string, unknown>;
-		loadURL = vi.fn();
-		show = vi.fn();
-		focus = vi.fn();
-		minimize = vi.fn();
-		setMenuBarVisibility = vi.fn();
-		setTitle = vi.fn();
+		loadURL = vi.fn<() => Promise<void>>(() => Promise.resolve());
+		show = vi.fn<() => void>();
+		focus = vi.fn<() => void>();
+		minimize = vi.fn<() => void>();
+		setMenuBarVisibility = vi.fn<(visible: boolean) => void>();
+		setTitle = vi.fn<(title: string) => void>();
 		onceHandlers = new Map<string, () => void>();
-		once = vi.fn((eventName: string, handler: () => void) => {
+		once = vi.fn<(eventName: string, handler: () => void) => void>((eventName, handler) => {
 			this.onceHandlers.set(eventName, handler);
 		});
 		webContents = {
-			on: vi.fn(),
-			getURL: vi.fn(() => 'app://renderer/index.html'),
-			setWindowOpenHandler: vi.fn()
+			on: vi.fn<(event: string, handler: (event: { preventDefault: () => void }) => void) => void>(),
+			getURL: vi.fn<() => string>(() => 'app://renderer/index.html'),
+			setWindowOpenHandler: vi.fn<(handler: (details: { url: string }) => { action: string }) => void>()
 		};
 
 		constructor(options: Record<string, unknown>) {
@@ -28,22 +28,22 @@ const electronMock = vi.hoisted(() => {
 	}
 
 	return {
-		BrowserWindow: vi.fn(MockBrowserWindow),
+		BrowserWindow: vi.fn<typeof MockBrowserWindow>(MockBrowserWindow),
 		instances,
 		app: {
 			isPackaged: false,
-			getName: vi.fn(() => 'TTSMM-EX'),
-			getPath: vi.fn(() => '/app/exe'),
-			getVersion: vi.fn(() => '1.2.3')
+			getName: vi.fn<() => string>(() => 'TTSMM-EX'),
+			getPath: vi.fn<(name: string) => string>(() => '/app/exe'),
+			getVersion: vi.fn<() => string>(() => '1.2.3')
 		},
 		session: {
 			defaultSession: {
 				extensions: {
-					getAllExtensions: vi.fn(() => []),
-					loadExtension: vi.fn(),
-					on: vi.fn(),
-					removeExtension: vi.fn(),
-					removeListener: vi.fn()
+					getAllExtensions: vi.fn<() => { id: string; name: string }[]>(() => []),
+					loadExtension: vi.fn<(path: string, options?: unknown) => Promise<{ id: string; name: string }>>(),
+					on: vi.fn<(...args: never[]) => void>(),
+					removeExtension: vi.fn<(id: string) => Promise<{ id: string; name: string }>>(),
+					removeListener: vi.fn<(event: string, listener: (...args: never[]) => void) => void>()
 				}
 			}
 		}
@@ -51,20 +51,20 @@ const electronMock = vi.hoisted(() => {
 });
 
 const menuMock = vi.hoisted(() => ({
-	buildMenu: vi.fn(),
+	buildMenu: vi.fn<() => void>(),
 	constructors: [] as unknown[]
 }));
 
 const externalLinksMock = vi.hoisted(() => ({
-	openExternalUrl: vi.fn()
+	openExternalUrl: vi.fn<(url: string) => void>()
 }));
 
 vi.mock('electron', () => electronMock);
 vi.mock('electron-log', () => ({
 	default: {
-		error: vi.fn(),
-		info: vi.fn(),
-		processMessage: vi.fn(),
+		error: vi.fn<(...args: unknown[]) => void>(),
+		info: vi.fn<(...args: unknown[]) => void>(),
+		processMessage: vi.fn<(message: unknown, options?: unknown) => void>(),
 		transports: { file: {} }
 	}
 }));
@@ -81,8 +81,8 @@ vi.mock('../../main/menu', () => ({
 }));
 vi.mock('../../main/external-links', () => externalLinksMock);
 vi.mock('../../main/util', () => ({
-	resolveHtmlPath: vi.fn((fileName: string) => `app://renderer/${fileName}`),
-	resolvePreloadPath: vi.fn(() => '/dist/preload/preload.js')
+	resolveHtmlPath: vi.fn<(fileName: string) => string>((fileName) => `app://renderer/${fileName}`),
+	resolvePreloadPath: vi.fn<() => string>(() => '/dist/preload/preload.js')
 }));
 
 describe('main window wiring', () => {
@@ -95,9 +95,12 @@ describe('main window wiring', () => {
 
 	it('creates the BrowserWindow with hardened renderer settings and app shell wiring', async () => {
 		const { createMainWindow } = await import('../../main/window');
-		const onDidFinishLoad = vi.fn();
+		const onDidFinishLoad = vi.fn<() => void>();
 
-		const mainWindow = await createMainWindow({ isDevelopment: false, onDidFinishLoad });
+		const mainWindow = await createMainWindow({
+			isDevelopment: false,
+			onDidFinishLoad
+		});
 
 		expect(electronMock.BrowserWindow).toHaveBeenCalledTimes(1);
 		expect(mainWindow).toBe(electronMock.instances[0]);
@@ -120,8 +123,10 @@ describe('main window wiring', () => {
 		expect(menuMock.constructors).toEqual([mainWindow]);
 		expect(menuMock.buildMenu).toHaveBeenCalledTimes(1);
 		if (process.platform === 'darwin') {
+			// oxlint-disable-next-line vitest/no-conditional-expect -- platform-dependent behavior: menu bar stays visible only on macOS.
 			expect(electronMock.instances[0].setMenuBarVisibility).not.toHaveBeenCalled();
 		} else {
+			// oxlint-disable-next-line vitest/no-conditional-expect -- platform-dependent behavior: menu bar stays visible only on macOS.
 			expect(electronMock.instances[0].setMenuBarVisibility).toHaveBeenCalledWith(false);
 		}
 
@@ -132,12 +137,14 @@ describe('main window wiring', () => {
 		expect(electronMock.instances[0].focus).toHaveBeenCalledTimes(1);
 
 		const windowOpenHandler = vi.mocked(electronMock.instances[0].webContents.setWindowOpenHandler).mock.calls[0]?.[0];
-		expect(windowOpenHandler?.({ url: 'https://example.com' })).toEqual({ action: 'deny' });
+		expect(windowOpenHandler?.({ url: 'https://example.com' })).toEqual({
+			action: 'deny'
+		});
 		expect(externalLinksMock.openExternalUrl).toHaveBeenCalledWith('https://example.com');
 		const navigateHandler = vi
 			.mocked(electronMock.instances[0].webContents.on)
 			.mock.calls.find(([event]) => event === 'will-navigate')?.[1];
-		const preventDefault = vi.fn();
+		const preventDefault = vi.fn<() => void>();
 		expect(navigateHandler).toBeDefined();
 		navigateHandler?.({ preventDefault });
 		expect(preventDefault).toHaveBeenCalledOnce();

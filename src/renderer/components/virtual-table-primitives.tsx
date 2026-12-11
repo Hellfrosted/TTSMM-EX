@@ -8,6 +8,7 @@ import {
 	type ThHTMLAttributes,
 	useCallback,
 	useEffect,
+	useId,
 	useRef,
 	useState
 } from 'react';
@@ -193,7 +194,7 @@ function VirtualTableHeaderMenuPortal({ items, menuRef, position, resizeLabel, o
 					const nextItemKey = items.slice(index + 1).find((nextItem) => nextItem.key !== undefined)?.key;
 					const previousItemKey = items
 						.slice(0, index)
-						.reverse()
+						.toReversed()
 						.find((previousItem) => previousItem.key !== undefined)?.key;
 					return (
 						<hr
@@ -203,18 +204,19 @@ function VirtualTableHeaderMenuPortal({ items, menuRef, position, resizeLabel, o
 					);
 				}
 
-				if (item.key === undefined) {
+				const itemKey = item.key;
+				if (itemKey === undefined) {
 					return null;
 				}
 
 				return (
 					<button
-						key={item.key.toString()}
+						key={itemKey.toString()}
 						type="button"
 						className="MainCollectionHeaderMenuItem"
 						role="menuitem"
 						disabled={item.disabled}
-						onClick={() => onClick(item.key as Key)}
+						onClick={() => onClick(itemKey)}
 					>
 						{item.label}
 					</button>
@@ -234,16 +236,19 @@ interface VirtualTableHeaderMenuOptions {
 function useVirtualTableHeaderMenu({ headerMenu, menuEstimatedHeight, menuOpenEvent }: VirtualTableHeaderMenuOptions) {
 	const menuRef = useRef<HTMLDivElement | null>(null);
 	const menuOpenerRef = useRef<HTMLElement | null>(null);
-	const menuInstanceIdRef = useRef(`virtual-table-header-menu-${Math.random().toString(36).slice(2)}`);
-	const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+	const menuInstanceId = `virtual-table-header-menu-${useId().replaceAll(':', '')}`;
+	const [menuPosition, setMenuPosition] = useState<{
+		x: number;
+		y: number;
+	} | null>(null);
 
 	const openMenu = useCallback(
 		(opener: HTMLElement, x: number, y: number) => {
-			window.dispatchEvent(new CustomEvent(menuOpenEvent, { detail: menuInstanceIdRef.current }));
+			window.dispatchEvent(new CustomEvent(menuOpenEvent, { detail: menuInstanceId }));
 			menuOpenerRef.current = opener;
 			setMenuPosition(getVirtualTableHeaderMenuPosition(x, y, menuEstimatedHeight));
 		},
-		[menuEstimatedHeight, menuOpenEvent]
+		[menuEstimatedHeight, menuInstanceId, menuOpenEvent]
 	);
 
 	useEffect(() => {
@@ -261,7 +266,7 @@ function useVirtualTableHeaderMenu({ headerMenu, menuEstimatedHeight, menuOpenEv
 			menuOpenerRef.current = null;
 		};
 		const closeSiblingMenu = (event: Event) => {
-			if (!(event instanceof CustomEvent) || event.detail === menuInstanceIdRef.current) {
+			if (!(event instanceof CustomEvent) || event.detail === menuInstanceId) {
 				return;
 			}
 			closeMenu(false);
@@ -289,7 +294,7 @@ function useVirtualTableHeaderMenu({ headerMenu, menuEstimatedHeight, menuOpenEv
 			window.removeEventListener(menuOpenEvent, closeSiblingMenu);
 			window.removeEventListener('keydown', closeMenuOnEscape);
 		};
-	}, [menuOpenEvent, menuPosition]);
+	}, [menuInstanceId, menuOpenEvent, menuPosition]);
 
 	const handleContextMenu = useCallback(
 		(event: ReactMouseEvent<HTMLTableCellElement>) => {
@@ -326,7 +331,13 @@ function useVirtualTableHeaderMenu({ headerMenu, menuEstimatedHeight, menuOpenEv
 		[headerMenu]
 	);
 
-	return { handleContextMenu, handleHeaderKeyDownCapture, handleHeaderMenuClick, menuPosition, menuRef };
+	return {
+		handleContextMenu,
+		handleHeaderKeyDownCapture,
+		handleHeaderMenuClick,
+		menuPosition,
+		menuRef
+	};
 }
 
 interface VirtualTableHeaderResizeOptions {
@@ -596,4 +607,21 @@ export function VirtualTableHeaderCell({
 			/>
 		</th>
 	);
+}
+
+interface VirtualTableRowSource {
+	getTotalSize: () => number;
+	getVirtualItems: () => readonly { index: number; start: number }[];
+}
+
+export function getRenderedVirtualRows(rowVirtualizer: VirtualTableRowSource, sortedRowCount: number, estimatedRowHeight: number) {
+	const virtualRows = rowVirtualizer.getVirtualItems();
+	const renderedVirtualRows =
+		virtualRows.length > 0
+			? virtualRows
+			: Array.from({ length: Math.min(sortedRowCount, 50) }, (_, index) => ({ index, start: index * estimatedRowHeight }));
+	return {
+		renderedVirtualRows,
+		virtualBodyHeight: Math.max(rowVirtualizer.getTotalSize(), sortedRowCount * estimatedRowHeight)
+	};
 }

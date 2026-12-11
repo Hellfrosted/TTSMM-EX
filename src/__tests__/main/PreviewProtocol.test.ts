@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
 	clearPreviewAllowlist,
 	createBlockLookupPreviewImageUrl,
@@ -79,12 +79,17 @@ describe('preview protocol', () => {
 
 	it('returns Electron not-found responses for unregistered preview requests', () => {
 		const protocol = {
-			registerFileProtocol: vi.fn()
+			registerFileProtocol:
+				vi.fn<
+					(scheme: string, handler: (request: { url: string }, callback: (response: string | { error: number }) => void) => void) => void
+				>()
 		};
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub implements only registerFileProtocol; a full Electron Protocol cannot be constructed in tests.
 		registerPreviewProtocol(protocol as unknown as Parameters<typeof registerPreviewProtocol>[0]);
 		const handler = protocol.registerFileProtocol.mock.calls[0]?.[1];
-		const callback = vi.fn();
+		const callback = vi.fn<(response: string | { error: number }) => void>();
 
+		if (!handler) throw new Error('missing registered preview handler');
 		handler({ url: 'image://preview/not-registered' }, callback);
 
 		expect(callback).toHaveBeenCalledWith({ error: -6 });
@@ -116,12 +121,19 @@ describe('preview protocol', () => {
 		fs.mkdirSync(path.dirname(previewPath), { recursive: true });
 		fs.writeFileSync(previewPath, 'preview');
 		const protocol = {
-			registerFileProtocol: vi.fn()
+			registerFileProtocol:
+				vi.fn<
+					(scheme: string, handler: (request: { url: string }, callback: (response: string | { error: number }) => void) => void) => void
+				>()
 		};
-		registerPreviewProtocol(protocol as unknown as Parameters<typeof registerPreviewProtocol>[0], { getUserDataPath: () => tempDir });
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub implements only registerFileProtocol; a full Electron Protocol cannot be constructed in tests.
+		registerPreviewProtocol(protocol as unknown as Parameters<typeof registerPreviewProtocol>[0], {
+			getUserDataPath: () => tempDir
+		});
 		const handler = protocol.registerFileProtocol.mock.calls[0]?.[1];
-		const callback = vi.fn();
+		const callback = vi.fn<(response: string | { error: number }) => void>();
 
+		if (!handler) throw new Error('missing registered preview handler');
 		handler({ url: createBlockLookupPreviewImageUrl('json/wheel.webp')! }, callback);
 
 		expect(callback).toHaveBeenCalledWith(path.resolve(previewPath));

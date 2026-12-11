@@ -66,15 +66,12 @@ export function listDirectoryEffect(filepath: string): Effect.Effect<fs.Dirent[]
 	});
 }
 
-function parseJsonFileContents<T>(fileContents: string): T {
-	return JSON.parse(fileContents) as T;
-}
-
 export function readJsonFileEffect<T>(filepath: string): Effect.Effect<T, MainStorageError> {
 	return Effect.try({
 		try: () => {
 			const fileContents = fs.readFileSync(filepath, 'utf8');
-			return parseJsonFileContents<T>(fileContents);
+			const parsed: T = JSON.parse(fileContents);
+			return parsed;
 		},
 		catch: (error) => new MainStorageError('read-json-file', filepath, error)
 	});
@@ -110,19 +107,22 @@ function sweepStaleAtomicTempFiles(filepath: string) {
 }
 
 function fsyncParentDirectory(filepath: string) {
+	let fd: number;
 	try {
-		const fd = fs.openSync(path.dirname(filepath), 'r');
-		try {
-			fs.fsyncSync(fd);
-		} finally {
-			try {
-				fs.closeSync(fd);
-			} catch {
-				return;
-			}
-		}
+		fd = fs.openSync(path.dirname(filepath), 'r');
 	} catch {
 		return;
+	}
+	try {
+		fs.fsyncSync(fd);
+	} catch {
+		// Best-effort parent-directory fsync; failures are intentionally ignored.
+	} finally {
+		try {
+			fs.closeSync(fd);
+		} catch {
+			// Best-effort close; ignore failures.
+		}
 	}
 }
 

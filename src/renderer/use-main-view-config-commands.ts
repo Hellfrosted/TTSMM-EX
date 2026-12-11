@@ -22,5 +22,10 @@ export function useMainViewConfigCommands({ config, ...persistence }: ViewConfig
 		(layout: 'side' | 'bottom', size: number | undefined) => persist(setMainCollectionDetailsOverlaySize(config, layout, size), config),
 		[config, persist]
 	);
-	return { setMainColumnWidth, setMainColumnVisibility, setMainColumnOrder, setMainDetailsOverlaySize };
+	return {
+		setMainColumnWidth,
+		setMainColumnVisibility,
+		setMainColumnOrder,
+		setMainDetailsOverlaySize
+	};
 }

@@ -2,12 +2,16 @@ export function isFiniteNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function compactRecord<T>(
 	record: unknown,
 	validKeys: Set<string>,
 	isValidValue: (value: unknown) => value is T
 ): Record<string, T> | undefined {
-	if (!record || typeof record !== 'object' || Array.isArray(record)) {
+	if (!isRecord(record)) {
 		return undefined;
 	}
 
@@ -27,12 +31,13 @@ export function compactConfiguredOrder<T extends string>(configuredOrder: unknow
 	}
 
 	const defaultColumnSet = new Set<string>(defaultOrder);
+	const isDefaultColumn = (column: unknown): column is T => typeof column === 'string' && defaultColumnSet.has(column);
 	const configuredColumnSet = new Set<T>();
 	const compactedOrder = configuredOrder.filter((column): column is T => {
-		if (typeof column !== 'string' || !defaultColumnSet.has(column) || configuredColumnSet.has(column as T)) {
+		if (!isDefaultColumn(column) || configuredColumnSet.has(column)) {
 			return false;
 		}
-		configuredColumnSet.add(column as T);
+		configuredColumnSet.add(column);
 		return true;
 	});
 
@@ -57,16 +62,23 @@ export function normalizeTableViewConfig<T extends string>(
 		defaultWidth?: (column: T) => number;
 		preserveFalseSmallRows?: boolean;
 	}
-): { columnOrder?: T[]; columnActiveConfig?: Record<string, boolean>; columnWidthConfig?: Record<string, number>; smallRows?: boolean } {
-	if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
-	const config = input as Record<string, unknown>;
+): {
+	columnOrder?: T[];
+	columnActiveConfig?: Record<string, boolean>;
+	columnWidthConfig?: Record<string, number>;
+	smallRows?: boolean;
+} {
+	if (!isRecord(input)) return {};
+	const config = input;
 	const knownColumns = new Set<string>(columns);
+	const isKnownColumn = (key: string): key is T => knownColumns.has(key);
 	const order = compactConfiguredOrder(config.columnOrder, columns);
 	const active = compactRecord(config.columnActiveConfig, knownColumns, (value): value is boolean => typeof value === 'boolean');
 	const widths = compactRecord(config.columnWidthConfig, knownColumns, isFiniteNumber);
 	const normalizedWidths: Record<string, number> = {};
 	for (const [key, width] of Object.entries(widths ?? {})) {
-		const column = key as T;
+		if (!isKnownColumn(key)) continue;
+		const column = key;
 		const normalized = options.normalizeWidth(column, width);
 		if (!options.defaultWidth || normalized !== options.defaultWidth(column)) normalizedWidths[key] = normalized;
 	}

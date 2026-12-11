@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import fs from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createBlockLookupIndexModule } from '../../main/block-lookup-indexer';
 import { collectBlockLookupSources } from '../../main/block-lookup-source-discovery';
 import Steamworks from '../../main/steamworks';
@@ -67,7 +67,10 @@ describe('block lookup indexer facade', () => {
 			})
 		);
 
-		expect(indexModule.readSettings()).toEqual({ workshopRoot: '', renderedPreviewsEnabled: false });
+		expect(indexModule.readSettings()).toEqual({
+			workshopRoot: '',
+			renderedPreviewsEnabled: false
+		});
 
 		const persistedIndex = JSON.parse(fs.readFileSync(path.join(userDataPath, 'block-lookup-index.json'), 'utf8'));
 		expect(persistedIndex).toEqual({
@@ -125,7 +128,7 @@ describe('block lookup indexer facade', () => {
 		fs.mkdirSync(modDir, { recursive: true });
 
 		const indexModule = createBlockLookupIndexModule(userDataPath);
-		vi.mocked(Steamworks.ugcGetItemInstallInfo).mockReturnValue({
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
 			folder: modDir,
 			sizeOnDisk: '1',
 			timestamp: 0
@@ -149,8 +152,8 @@ describe('block lookup indexer facade', () => {
 		const workshopRoot = path.join(tempDir, 'SteamLibrary', 'steamapps', 'workshop', 'content', '285920');
 		const modDir = path.join(workshopRoot, '222');
 		fs.mkdirSync(modDir, { recursive: true });
-		vi.mocked(Steamworks.getSubscribedItems).mockReturnValue([BigInt(222)]);
-		vi.mocked(Steamworks.ugcGetItemInstallInfo).mockReturnValue({
+		vi.spyOn(Steamworks, 'getSubscribedItems').mockReturnValue([BigInt(222)]);
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
 			folder: modDir,
 			sizeOnDisk: '1',
 			timestamp: 0
@@ -168,8 +171,8 @@ describe('block lookup indexer facade', () => {
 		const detectedRoot = path.join(tempDir, 'DetectedLibrary', 'steamapps', 'workshop', 'content', '285920');
 		fs.mkdirSync(path.join(configuredRoot, '111'), { recursive: true });
 		fs.mkdirSync(path.join(detectedRoot, '222'), { recursive: true });
-		vi.mocked(Steamworks.getSubscribedItems).mockReturnValue([BigInt(222)]);
-		vi.mocked(Steamworks.ugcGetItemInstallInfo).mockReturnValue({
+		vi.spyOn(Steamworks, 'getSubscribedItems').mockReturnValue([BigInt(222)]);
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue({
 			folder: path.join(detectedRoot, '222'),
 			sizeOnDisk: '1',
 			timestamp: 0
@@ -178,9 +181,13 @@ describe('block lookup indexer facade', () => {
 		const indexModule = createBlockLookupIndexModule(userDataPath);
 
 		expect(indexModule.autoDetectWorkshopRoot({ workshopRoot: configuredRoot })).toBe(path.normalize(configuredRoot));
-		expect(collectBlockLookupSources({ workshopRoot: configuredRoot, modSources: [], forceRebuild: true }).workshopRoot).toBe(
-			path.normalize(configuredRoot)
-		);
+		expect(
+			collectBlockLookupSources({
+				workshopRoot: configuredRoot,
+				modSources: [],
+				forceRebuild: true
+			}).workshopRoot
+		).toBe(path.normalize(configuredRoot));
 	});
 
 	it('falls back to configured workshop roots when Steamworks autodetection throws', () => {
@@ -188,18 +195,22 @@ describe('block lookup indexer facade', () => {
 		const userDataPath = path.join(tempDir, 'user-data');
 		const workshopRoot = path.join(tempDir, 'SteamLibrary', 'steamapps', 'workshop', 'content', '285920');
 		fs.mkdirSync(path.join(workshopRoot, '12345'), { recursive: true });
-		vi.mocked(Steamworks.ugcGetItemInstallInfo).mockImplementation(() => {
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockImplementation(() => {
 			throw new Error('Steamworks unavailable');
 		});
-		vi.mocked(Steamworks.getSubscribedItems).mockImplementation(() => {
+		vi.spyOn(Steamworks, 'getSubscribedItems').mockImplementation(() => {
 			throw new Error('Steamworks unavailable');
 		});
-		vi.mocked(Steamworks.getAppInstallDir).mockImplementation(() => {
+		vi.spyOn(Steamworks, 'getAppInstallDir').mockImplementation(() => {
 			throw new Error('Steamworks unavailable');
 		});
 
 		const indexModule = createBlockLookupIndexModule(userDataPath);
-		expect(indexModule.autoDetectWorkshopRoot({ modSources: [{ uid: 'workshop:12345', workshopID: '12345' }] })).toBeNull();
+		expect(
+			indexModule.autoDetectWorkshopRoot({
+				modSources: [{ uid: 'workshop:12345', workshopID: '12345' }]
+			})
+		).toBeNull();
 		expect(
 			collectBlockLookupSources({
 				workshopRoot,
@@ -215,7 +226,7 @@ describe('block lookup indexer facade', () => {
 		const workshopRoot = path.join(tempDir, 'SteamLibrary', 'steamapps', 'workshop', 'content', '285920');
 		const modDir = path.join(workshopRoot, '12345');
 		fs.mkdirSync(modDir, { recursive: true });
-		vi.mocked(Steamworks.ugcGetItemInstallInfo).mockReturnValue(undefined);
+		vi.spyOn(Steamworks, 'ugcGetItemInstallInfo').mockReturnValue(undefined);
 
 		const indexModule = createBlockLookupIndexModule(userDataPath);
 
@@ -258,8 +269,8 @@ describe('block lookup indexer facade', () => {
 		fs.writeFileSync(path.join(gameRoot, 'TerraTechWin64_Data', 'Managed', 'Assembly-CSharp.dll'), '');
 		fs.writeFileSync(gameExec, '');
 		fs.mkdirSync(path.join(workshopRoot, '12345'), { recursive: true });
-		vi.mocked(Steamworks.getSubscribedItems).mockReturnValue([]);
-		vi.mocked(Steamworks.getAppInstallDir).mockReturnValue('');
+		vi.spyOn(Steamworks, 'getSubscribedItems').mockReturnValue([]);
+		vi.spyOn(Steamworks, 'getAppInstallDir').mockReturnValue('');
 
 		const indexModule = createBlockLookupIndexModule(userDataPath);
 
@@ -272,7 +283,12 @@ describe('block lookup indexer facade', () => {
 		const workshopRoot = path.normalize('C:/Steam/workshop/content/285920');
 
 		expect(indexer.readSettings()).toEqual({ workshopRoot: '', renderedPreviewsEnabled: false });
-		expect(indexer.saveSettings({ workshopRoot: '  C:/Steam/workshop/content/285920  ', renderedPreviewsEnabled: true })).toEqual({
+		expect(
+			indexer.saveSettings({
+				workshopRoot: '  C:/Steam/workshop/content/285920  ',
+				renderedPreviewsEnabled: true
+			})
+		).toEqual({
 			workshopRoot,
 			renderedPreviewsEnabled: true
 		});
@@ -353,7 +369,11 @@ describe('block lookup indexer facade', () => {
 		expect(indexer.search({ query: 'cannon', limit: 10 }).rows).toHaveLength(1);
 
 		await Effect.runPromise(
-			indexer.buildIndex({ workshopRoot: path.join(userDataPath, 'missing-workshop-root'), modSources: [], forceRebuild: true })
+			indexer.buildIndex({
+				workshopRoot: path.join(userDataPath, 'missing-workshop-root'),
+				modSources: [],
+				forceRebuild: true
+			})
 		);
 
 		expect(indexer.search({ query: 'alpha', limit: 10 })).toMatchObject({

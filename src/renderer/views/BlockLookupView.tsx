@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import type { AppState } from 'model';
 import {
-	type CSSProperties,
 	type Key,
 	type KeyboardEvent,
 	type MouseEvent,
@@ -44,7 +43,7 @@ import {
 	DesktopInput,
 	DesktopSwitch
 } from 'renderer/components/DesktopControls';
-import { VirtualTableBody, VirtualTableRow } from 'renderer/components/virtual-table-primitives';
+import { VirtualTableBody, VirtualTableRow, getRenderedVirtualRows } from 'renderer/components/virtual-table-primitives';
 import { useColumnFilterMenu } from 'renderer/hooks/use-column-filter-menu';
 import { markPerfInteraction, measurePerf, PerfProfiler } from 'renderer/perf';
 import { useBlockLookupStore } from 'renderer/state/block-lookup-store';
@@ -416,7 +415,9 @@ function BlockLookupIndexRunStatusMessage({ status }: { status: BlockLookupIndex
 					>
 						<div
 							className="BlockLookupIndexProgressFill"
-							style={{ '--block-lookup-index-progress-scale': status.progress.percent / 100 } as CSSProperties}
+							style={{
+								'--block-lookup-index-progress-scale': status.progress.percent / 100
+							}}
 						/>
 					</div>
 					<span className="BlockLookupIndexProgressValue">{status.progress.percent}%</span>
@@ -431,7 +432,7 @@ function useCoarsePointer() {
 
 	useEffect(() => {
 		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-			return;
+			return undefined;
 		}
 
 		const query = window.matchMedia('(pointer: coarse)');
@@ -676,6 +677,7 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 		coarsePointer,
 		regularHeight: BLOCK_LOOKUP_VIRTUAL_ROW_HEIGHT
 	});
+	// oxlint-disable-next-line react/incompatible-library -- TanStack Virtualizer returns unmemoizable controller functions by design; React Compiler skips memoizing this hook.
 	const rowVirtualizer = useVirtualizer({
 		count: sortedRows.length,
 		getScrollElement: () => tableScrollRef.current,
@@ -688,17 +690,18 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 			width: availableTableWidth || 1024
 		}
 	});
-	const virtualRows = rowVirtualizer.getVirtualItems();
-	const renderedVirtualRows =
-		virtualRows.length > 0
-			? virtualRows
-			: sortedRows.slice(0, Math.min(sortedRows.length, 50)).map((_, index) => ({
-					index,
-					start: index * estimatedRowHeight
-				}));
-	const virtualBodyHeight = Math.max(rowVirtualizer.getTotalSize(), sortedRows.length * estimatedRowHeight);
+	const { renderedVirtualRows, virtualBodyHeight } = getRenderedVirtualRows(rowVirtualizer, sortedRows.length, estimatedRowHeight);
 	const handleBlockLookupRowKeyDown = useCallback(
-		(event: KeyboardEvent<HTMLElement>) => {
+		(event: {
+			altKey: boolean;
+			ctrlKey: boolean;
+			currentTarget: EventTarget | null;
+			key: string;
+			metaKey: boolean;
+			preventDefault: () => void;
+			shiftKey: boolean;
+			target: EventTarget | null;
+		}) => {
 			if (event.target !== event.currentTarget) {
 				return;
 			}
@@ -744,14 +747,14 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 	useEffect(() => {
 		const tableScroll = tableScrollRef.current;
 		if (!tableScroll) {
-			return;
+			return undefined;
 		}
 
 		const handleTableScrollKeyDown = (event: globalThis.KeyboardEvent) => {
 			if (event.target !== tableScroll) {
 				return;
 			}
-			handleBlockLookupRowKeyDown(event as unknown as KeyboardEvent<HTMLElement>);
+			handleBlockLookupRowKeyDown(event);
 		};
 
 		tableScroll.addEventListener('keydown', handleTableScrollKeyDown);
@@ -943,7 +946,9 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 										{visibleColumns.map((column) => (
 											<col
 												key={column.key}
-												style={{ width: getBlockLookupColumnWidthStyle(column.key, resolveBlockLookupColumnWidth(column)) }}
+												style={{
+													width: getBlockLookupColumnWidthStyle(column.key, resolveBlockLookupColumnWidth(column))
+												}}
 											/>
 										))}
 										<col />
@@ -1044,7 +1049,7 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 														}}
 														onDrop={(event) => {
 															event.preventDefault();
-															const sourceKey = event.dataTransfer.getData('text/plain') as BlockLookupColumnKey;
+															const sourceKey = event.dataTransfer.getData('text/plain');
 															setDraggingHeaderColumnKey(undefined);
 															if (isBlockLookupColumnKey(sourceKey)) {
 																void persistColumnOrder(sourceKey, blockColumnKey);
@@ -1321,8 +1326,7 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 							<div className="grid w-full grid-cols-[repeat(2,minmax(360px,1fr))] gap-x-5 gap-y-2 max-[900px]:grid-cols-1">
 								{getBlockLookupDraftColumnStates(draftColumnConfig).map(({ cannotHide, column }, index, draftColumns) => {
 									return (
-										// biome-ignore lint/a11y/noNoninteractiveElementInteractions: this settings row is a drag-and-drop target controlled by pointer drag events.
-										// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop row semantics are provided by the contained controls.
+										// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-static-element-interactions -- this settings row is a drag-and-drop target; row semantics are provided by the contained controls.
 										<div
 											className={`BlockLookupSettingsColumnRow grid grid-cols-[minmax(0,1fr)_auto_auto_minmax(120px,144px)] items-center gap-2 py-1 max-[620px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[620px]:gap-y-1${draggingDraftColumnKey === column.key ? ' is-dragging' : ''}`}
 											key={column.key}
@@ -1340,7 +1344,7 @@ function useBlockLookupViewContent({ appState }: BlockLookupViewProps) {
 											}}
 											onDrop={(event) => {
 												event.preventDefault();
-												const sourceKey = event.dataTransfer.getData('text/plain') as BlockLookupColumnKey;
+												const sourceKey = event.dataTransfer.getData('text/plain');
 												setDraggingDraftColumnKey(undefined);
 												if (isBlockLookupColumnKey(sourceKey)) {
 													setDraftColumnConfig((currentColumns) => moveBlockLookupColumnByKey(currentColumns, sourceKey, column.key));

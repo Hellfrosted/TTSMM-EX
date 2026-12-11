@@ -42,9 +42,11 @@ export function parseReadModMetadataPayload(
 			treatNuterraSteamBetaAsEquivalent
 		},
 		{ onExcessProperty: 'ignore' }
-	) as ReadModMetadataPayload;
+	);
 }
 
 export function parseModContextMenuPayload(channel: ValidChannel, payload: unknown): ModContextMenuRequest {
-	return parseEffectIpcPayload(channel, modContextMenuRequestSchema, payload, { onExcessProperty: 'error' });
+	return parseEffectIpcPayload(channel, modContextMenuRequestSchema, payload, {
+		onExcessProperty: 'error'
+	});
 }

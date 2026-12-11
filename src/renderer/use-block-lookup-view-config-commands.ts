@@ -21,5 +21,9 @@ export function useBlockLookupViewConfigCommands({ config, ...persistence }: Vie
 			persist(setBlockLookupColumnWidth(config, columnConfig, columnKey, width), config),
 		[config, persist]
 	);
-	return { saveBlockLookupColumns, setBlockLookupColumnOrder, setBlockLookupColumnWidth: setBlockLookupColumnWidthCommand };
+	return {
+		saveBlockLookupColumns,
+		setBlockLookupColumnOrder,
+		setBlockLookupColumnWidth: setBlockLookupColumnWidthCommand
+	};
 }

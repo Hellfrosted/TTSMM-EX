@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { ModType, SessionMods, setupDescriptors } from '../../model';
 import {
 	collectBlockLookupModSources,
@@ -57,7 +57,14 @@ describe('block-lookup-workspace', () => {
 	it('collects block lookup sources from loaded mods with paths', () => {
 		const mods = new SessionMods('', [
 			{ uid: 'local:a', id: 'a', name: 'Local A', type: ModType.LOCAL, path: '/mods/a' },
-			{ uid: 'workshop:b', id: 'b', name: 'Workshop B', type: ModType.WORKSHOP, path: '/mods/b', workshopID: 123n },
+			{
+				uid: 'workshop:b',
+				id: 'b',
+				name: 'Workshop B',
+				type: ModType.WORKSHOP,
+				path: '/mods/b',
+				workshopID: 123n
+			},
 			{ uid: 'local:no-path', id: 'c', name: 'No Path', type: ModType.LOCAL }
 		]);
 		setupDescriptors(mods, new Map());
@@ -106,7 +113,10 @@ describe('block-lookup-workspace', () => {
 			settings: TEST_SETTINGS,
 			stats
 		});
-		const searchingState = reduceBlockLookupWorkspaceSession(bootstrappedState, { type: 'search-started', requestId: 1 });
+		const searchingState = reduceBlockLookupWorkspaceSession(bootstrappedState, {
+			type: 'search-started',
+			requestId: 1
+		});
 		const completedState = reduceBlockLookupWorkspaceSession(searchingState, {
 			type: 'search-completed',
 			requestId: 1,
@@ -170,7 +180,11 @@ describe('block-lookup-workspace', () => {
 		const initial = createBlockLookupWorkspaceSessionState();
 		const requested = { workshopRoot: 'old', renderedPreviewsEnabled: false };
 		const draft = { ...initial, workshopRoot: 'new', renderedPreviewsEnabled: true };
-		const result = reduceBlockLookupWorkspaceSession(draft, { type: 'settings-saved', settings: requested, requested });
+		const result = reduceBlockLookupWorkspaceSession(draft, {
+			type: 'settings-saved',
+			settings: requested,
+			requested
+		});
 		expect(result.workshopRoot).toBe('new');
 		expect(result.renderedPreviewsEnabled).toBe(true);
 		expect(result.settings).toEqual(requested);
@@ -178,7 +192,10 @@ describe('block-lookup-workspace', () => {
 
 	it('tracks determinate build progress while indexing is running', () => {
 		const initialState = createBlockLookupWorkspaceSessionState();
-		const runningState = reduceBlockLookupWorkspaceSession(initialState, { type: 'build-index-started', forceRebuild: true });
+		const runningState = reduceBlockLookupWorkspaceSession(initialState, {
+			type: 'build-index-started',
+			forceRebuild: true
+		});
 		const progress = {
 			phase: 'indexing-sources' as const,
 			phaseLabel: 'Extracting block records',
@@ -187,7 +204,10 @@ describe('block-lookup-workspace', () => {
 			total: 6,
 			percent: 50
 		};
-		const progressedState = reduceBlockLookupWorkspaceSession(runningState, { type: 'build-index-progressed', progress });
+		const progressedState = reduceBlockLookupWorkspaceSession(runningState, {
+			type: 'build-index-progressed',
+			progress
+		});
 
 		expect(progressedState.indexRunStatus).toEqual({
 			actionLabel: 'Full rebuild',
@@ -230,9 +250,12 @@ describe('block-lookup-workspace', () => {
 			percent: 100
 		};
 
-		expect(reduceBlockLookupWorkspaceSession(completedState, { type: 'build-index-progressed', progress: lateProgress })).toBe(
-			completedState
-		);
+		expect(
+			reduceBlockLookupWorkspaceSession(completedState, {
+				type: 'build-index-progressed',
+				progress: lateProgress
+			})
+		).toBe(completedState);
 	});
 
 	it('retains the selected block lookup row across refreshed search results', () => {
@@ -253,7 +276,10 @@ describe('block-lookup-workspace', () => {
 			type: 'selection-single-requested',
 			rowKey: rowKeys[1]
 		});
-		const refreshingState = reduceBlockLookupWorkspaceSession(selectedState, { type: 'search-started', requestId: 2 });
+		const refreshingState = reduceBlockLookupWorkspaceSession(selectedState, {
+			type: 'search-started',
+			requestId: 2
+		});
 		const refreshedState = reduceBlockLookupWorkspaceSession(refreshingState, {
 			type: 'search-completed',
 			requestId: 2,
@@ -279,7 +305,10 @@ describe('block-lookup-workspace', () => {
 			requestId: 1,
 			result: { rows: existingRows, stats }
 		});
-		const secondSearch = reduceBlockLookupWorkspaceSession(firstCompletion, { type: 'search-started', requestId: 2 });
+		const secondSearch = reduceBlockLookupWorkspaceSession(firstCompletion, {
+			type: 'search-started',
+			requestId: 2
+		});
 		const staleCompletion = reduceBlockLookupWorkspaceSession(secondSearch, {
 			type: 'search-completed',
 			requestId: 1,
@@ -304,7 +333,10 @@ describe('block-lookup-workspace', () => {
 		const rows = [blockRecord(1, { modTitle: 'Core' }), blockRecord(2, { modTitle: 'Beta' }), blockRecord(3, { modTitle: 'Core' })];
 		const rowKeys = rows.map((record) => getBlockLookupRecordKey(record));
 		const initialState = reduceBlockLookupWorkspaceSession(
-			reduceBlockLookupWorkspaceSession(createBlockLookupWorkspaceSessionState(), { type: 'search-started', requestId: 1 }),
+			reduceBlockLookupWorkspaceSession(createBlockLookupWorkspaceSessionState(), {
+				type: 'search-started',
+				requestId: 1
+			}),
 			{ type: 'search-completed', requestId: 1, result: { rows, stats: null } }
 		);
 		const sortedCopyOrder = [rowKeys[2], rowKeys[1], rowKeys[0]];

@@ -1,6 +1,6 @@
 import { cleanup, screen } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { SessionMods } from '../../model';
 import { CollectionView } from '../../renderer/views/CollectionView';
 import { createAppState, renderWithTestProviders } from './test-utils';
@@ -29,7 +29,10 @@ describe('CollectionView', () => {
 		}
 
 		expect(contentStage).not.toBeNull();
-		expect(window.getComputedStyle(contentStage as HTMLElement).pointerEvents).toBe('auto');
+		if (!contentStage) {
+			throw new Error('Collection content stage not found');
+		}
+		expect(window.getComputedStyle(contentStage).pointerEvents).toBe('auto');
 	});
 
 	it('blocks launch while mods are still loading', async () => {

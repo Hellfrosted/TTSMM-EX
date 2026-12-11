@@ -77,7 +77,7 @@ const writeBlockLookupSettingsEffect = Effect.fnUntraced(function* (
 ): Effect.fn.Return<BlockLookupSettings, unknown> {
 	const normalizedSettings: BlockLookupSettings = {
 		workshopRoot: normalizeWorkshopRoot(settings.workshopRoot) || settings.workshopRoot.trim(),
-		renderedPreviewsEnabled: settings.renderedPreviewsEnabled === true
+		renderedPreviewsEnabled: settings.renderedPreviewsEnabled
 	};
 	yield* writeJsonFileEffect(getBlockLookupSettingsPath(userDataPath), normalizedSettings);
 	return normalizedSettings;
@@ -95,6 +95,10 @@ function createEmptyIndex(): PersistedBlockLookupIndex {
 
 function isBlockLookupSourceKind(value: unknown): value is PersistedBlockLookupIndex['records'][number]['sourceKind'] {
 	return value === 'vanilla' || value === 'json' || value === 'bundle';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function readString(value: unknown) {
@@ -121,10 +125,10 @@ function readPositiveNumber(value: unknown) {
 }
 
 function normalizeBlockLookupPreviewBounds(value: unknown): BlockLookupPreviewBounds | undefined {
-	if (!value || typeof value !== 'object') {
+	if (!isRecord(value)) {
 		return undefined;
 	}
-	const bounds = value as Record<string, unknown>;
+	const bounds = value;
 	const x = readPositiveNumber(bounds.x);
 	const y = readPositiveNumber(bounds.y);
 	const z = readPositiveNumber(bounds.z);
@@ -132,10 +136,10 @@ function normalizeBlockLookupPreviewBounds(value: unknown): BlockLookupPreviewBo
 }
 
 function normalizeBlockLookupSource(source: unknown): PersistedBlockLookupIndex['sources'][number] | undefined {
-	if (!source || typeof source !== 'object') {
+	if (!isRecord(source)) {
 		return undefined;
 	}
-	const sourceRecord = source as Record<string, unknown>;
+	const sourceRecord = source;
 	const sourcePath = readString(sourceRecord.sourcePath);
 	const workshopId = readString(sourceRecord.workshopId);
 	const modTitle = readString(sourceRecord.modTitle);
@@ -165,10 +169,10 @@ function normalizeBlockLookupSource(source: unknown): PersistedBlockLookupIndex[
 }
 
 function normalizeBlockLookupRenderedPreview(value: unknown): BlockLookupRecord['renderedPreview'] {
-	if (!value || typeof value !== 'object') {
+	if (!isRecord(value)) {
 		return undefined;
 	}
-	const previewRecord = value as Record<string, unknown>;
+	const previewRecord = value;
 	const cacheRelativePath = readString(previewRecord.cacheRelativePath);
 	if (!cacheRelativePath) {
 		return undefined;
@@ -186,10 +190,10 @@ function normalizeBlockLookupRenderedPreview(value: unknown): BlockLookupRecord[
 }
 
 function normalizeBlockLookupRecord(record: unknown): PersistedBlockLookupIndex['records'][number] | undefined {
-	if (!record || typeof record !== 'object') {
+	if (!isRecord(record)) {
 		return undefined;
 	}
-	const indexRecord = record as Record<string, unknown>;
+	const indexRecord = record;
 	const blockName = readString(indexRecord.blockName);
 	const internalName = readString(indexRecord.internalName);
 	const blockId = readString(indexRecord.blockId);
@@ -240,11 +244,11 @@ function normalizeBlockLookupRecord(record: unknown): PersistedBlockLookupIndex[
 }
 
 function normalizeBlockLookupIndex(index: unknown): PersistedBlockLookupIndex {
-	if (!index || typeof index !== 'object') {
+	if (!isRecord(index)) {
 		return createEmptyIndex();
 	}
 
-	const indexRecord = index as Record<string, unknown>;
+	const indexRecord = index;
 	if (indexRecord.version !== BLOCK_LOOKUP_INDEX_VERSION || !Array.isArray(indexRecord.sources) || !Array.isArray(indexRecord.records)) {
 		return createEmptyIndex();
 	}

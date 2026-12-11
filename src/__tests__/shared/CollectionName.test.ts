@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { collectionNamesEqual, isValidCollectionName, validateCollectionName } from '../../shared/collection-name';
 
 describe('collection name validation', () => {

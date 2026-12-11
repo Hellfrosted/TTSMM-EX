@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { AppConfigKeys, LogLevel, SettingsViewModalType } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { useSettingsForm } from '../../renderer/hooks/useSettingsForm';
@@ -8,7 +8,9 @@ import { createAppState, createTestWrapper } from './test-utils';
 describe('useSettingsForm', () => {
 	it('releases the navigation guard when the settings form unmounts', () => {
 		const appState = createAppState();
-		const { result, unmount } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result, unmount } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 		act(() => result.current.setField(AppConfigKeys.GAME_EXEC, 'another.exe'));
 		expect(appState.madeConfigEdits).toBe(true);
 		unmount();
@@ -19,7 +21,9 @@ describe('useSettingsForm', () => {
 		const appState = createAppState();
 		vi.mocked(window.electron.selectPath).mockResolvedValueOnce('C:\\Games\\TerraTech\\LocalMods');
 
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		await act(async () => {
 			await result.current.selectPath(AppConfigKeys.LOCAL_DIR, true, 'Select TerraTech LocalMods directory');
@@ -39,7 +43,9 @@ describe('useSettingsForm', () => {
 				userOverrides: new Map()
 			}
 		});
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.setField(AppConfigKeys.LOCAL_DIR, 'D:\\Temp\\LocalMods');
@@ -70,7 +76,9 @@ describe('useSettingsForm', () => {
 				gameExec: 'old error'
 			}
 		});
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.setField(AppConfigKeys.GAME_EXEC, 'D:\\Steam\\steamapps\\common\\TerraTech\\TerraTechWin64.exe');
@@ -106,7 +114,9 @@ describe('useSettingsForm', () => {
 				userOverrides: new Map()
 			}
 		});
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.setField('treatNuterraSteamBetaAsEquivalent', false);
@@ -139,7 +149,9 @@ describe('useSettingsForm', () => {
 			}
 		});
 		vi.mocked(window.electron.updateConfig).mockResolvedValueOnce(null);
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.setField(AppConfigKeys.LOCAL_DIR, 'D:\\Other\\LocalMods');
@@ -171,7 +183,9 @@ describe('useSettingsForm', () => {
 			}
 		});
 		vi.mocked(window.electron.updateConfig).mockRejectedValueOnce({ message: 'Disk denied' });
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.setField(AppConfigKeys.LOCAL_DIR, 'D:\\Other\\LocalMods');
@@ -199,12 +213,14 @@ describe('useSettingsForm', () => {
 				userOverrides: new Map()
 			}
 		});
-		const updateLogLevel = vi.fn();
+		const updateLogLevel = vi.fn<typeof window.electron.updateLogLevel>();
 		window.electron.updateLogLevel = updateLogLevel;
 		vi.mocked(window.electron.updateConfig)
 			.mockResolvedValueOnce(null)
 			.mockImplementationOnce(async (config) => config);
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.setField('logLevel', LogLevel.DEBUG);
@@ -231,7 +247,9 @@ describe('useSettingsForm', () => {
 		const appState = createAppState();
 		vi.mocked(window.electron.selectPath).mockRejectedValueOnce('exploded');
 
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		await act(async () => {
 			await expect(result.current.selectPath(AppConfigKeys.LOCAL_DIR, true, 'Select TerraTech LocalMods directory')).rejects.toThrow(
@@ -244,7 +262,9 @@ describe('useSettingsForm', () => {
 
 	it('restores modal-scoped settings edits when a modal is cancelled', () => {
 		const appState = createAppState();
-		const { result } = renderHook(() => useSettingsForm(appState), { wrapper: createTestWrapper() });
+		const { result } = renderHook(() => useSettingsForm(appState), {
+			wrapper: createTestWrapper()
+		});
 
 		act(() => {
 			result.current.openWorkshopIdModal();

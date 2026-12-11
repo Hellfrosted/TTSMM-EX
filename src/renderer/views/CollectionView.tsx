@@ -82,7 +82,7 @@ function MeasuredArea({ children, onSizeChange }: MeasuredAreaProps) {
 	useEffect(() => {
 		const element = containerRef.current;
 		if (!element) {
-			return;
+			return undefined;
 		}
 
 		const updateSize = (width: number, height: number) => {
@@ -100,7 +100,7 @@ function MeasuredArea({ children, onSizeChange }: MeasuredAreaProps) {
 		updateSize(width, height);
 
 		if (typeof ResizeObserver === 'undefined') {
-			return;
+			return undefined;
 		}
 
 		const observer = new ResizeObserver((entries) => {
@@ -128,7 +128,7 @@ function MeasuredArea({ children, onSizeChange }: MeasuredAreaProps) {
 function collectionOverlaySizeStyle(size: number): CSSProperties {
 	return {
 		'--collection-details-overlay-size': `${size}px`
-	} as CSSProperties;
+	};
 }
 
 const collectionContentStageBaseClassName =
@@ -217,7 +217,13 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 
 	const rows = useMemo(() => projectCollectionRowsWithErrors(baseRows, currentCollectionErrors), [baseRows, currentCollectionErrors]);
 	const { availableFilterTags, selectedFilterTags, setSelectedFilterTags, visibleRows, visibleSelectedCount, activeFilterCount } =
-		useCollectionRowFilters({ baseRows, rows, filteredRows, selectedModIds: activeCollection?.mods, searchString });
+		useCollectionRowFilters({
+			baseRows,
+			rows,
+			filteredRows,
+			selectedModIds: activeCollection?.mods,
+			searchString
+		});
 	const displayedCurrentRecord = getDisplayedCollectionRecord(mods, currentRecord, currentCollectionErrors);
 	const currentViewConfig = config.viewConfigs?.[currentView];
 	const tableCollection = useMemo(
@@ -235,18 +241,17 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		setMainColumnVisibility: persistMainColumnVisibility,
 		setMainColumnWidth: persistMainColumnWidth
 	} = useMainViewConfigCommands({ config, openNotification, updateState });
-	const [draftDetailsOverlaySize, setDraftDetailsOverlaySize] = useState<{ layout: HalfDetailsLayout; size: number } | null>(null);
-	useEffect(() => {
-		if (!draftDetailsOverlaySize) {
-			return;
-		}
-
+	const [draftDetailsOverlaySize, setDraftDetailsOverlaySize] = useState<{
+		layout: HalfDetailsLayout;
+		size: number;
+	} | null>(null);
+	if (draftDetailsOverlaySize) {
 		const persistedSize =
 			draftDetailsOverlaySize.layout === 'side' ? currentViewConfig?.detailsOverlayWidth : currentViewConfig?.detailsOverlayHeight;
 		if (persistedSize === draftDetailsOverlaySize.size) {
 			setDraftDetailsOverlaySize(null);
 		}
-	}, [currentViewConfig?.detailsOverlayHeight, currentViewConfig?.detailsOverlayWidth, draftDetailsOverlaySize]);
+	}
 	const detailsLayout = getDetailsLayout({
 		contentSize,
 		preferredLayout: preferredHalfDetailsLayout,
@@ -325,7 +330,7 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 	useEffect(() => {
 		if (!displayedCurrentRecord || loadingMods) {
 			if (!prewarmAlternateDetails) {
-				return;
+				return undefined;
 			}
 
 			const resetTimeout = window.setTimeout(() => {
@@ -338,7 +343,7 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		}
 
 		if (prewarmAlternateDetails) {
-			return;
+			return undefined;
 		}
 
 		let cancelled = false;
@@ -352,7 +357,9 @@ function useCollectionViewController({ appState }: CollectionViewRouteProps) {
 		};
 
 		if (typeof window.requestIdleCallback === 'function') {
-			const idleHandle = window.requestIdleCallback(warmDetailsLayouts, { timeout: 1000 });
+			const idleHandle = window.requestIdleCallback(warmDetailsLayouts, {
+				timeout: 1000
+			});
 			return () => {
 				cancelled = true;
 				window.cancelIdleCallback(idleHandle);
@@ -815,7 +822,7 @@ function CollectionContentStage({
 							const overlayMaxSize = showSideBySideDetails ? maxSideDetailsWidth : maxBottomDetailsHeight;
 							if (showSideBySideDetails) {
 								detailsPane = (
-									// biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes this transient details region after child controls can handle it.
+									// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes this transient details region after child controls can handle it.
 									<div
 										aria-label="Collection details"
 										className={[
@@ -847,7 +854,7 @@ function CollectionContentStage({
 								);
 							} else {
 								detailsPane = (
-									// biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape closes this transient details region after child controls can handle it.
+									// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes this transient details region after child controls can handle it.
 									<div
 										aria-label="Collection details"
 										className={[
@@ -1023,7 +1030,7 @@ function CollectionViewComponent(props: CollectionViewRouteProps) {
 						appState={appState}
 						launchAnyway={handleLaunchAnyway}
 						modalType={modalType}
-						launchGameWithErrors={!!launchGameWithErrors}
+						launchGameWithErrors={launchGameWithErrors}
 						currentView={currentView}
 						collectionErrors={currentCollectionErrors}
 						openNotification={openNotification}

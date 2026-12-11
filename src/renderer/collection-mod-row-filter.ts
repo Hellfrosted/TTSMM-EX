@@ -1,4 +1,4 @@
-import { type DisplayModData, getModDataDisplayId, getModDataDisplayName, type ModData, type SessionMods } from 'model';
+import { getModDataDisplayId, getModDataDisplayName, type ModData, type SessionMods } from 'model';
 import { getCollectionRows } from './collection-mod-row-source';
 import { getAllCollectionTags, getCollectionTagSearchTexts } from './collection-tags';
 
@@ -58,8 +58,8 @@ function getRowFilterData(row: ModData): CachedRowFilterData {
 		uidLower: row.uid.toLowerCase(),
 		typeLower: row.type.toLowerCase(),
 		authorsLower: (row.authors ?? []).map((author) => author.toLowerCase()),
-		tagSearchTextsLower: getCollectionTagSearchTexts(row as DisplayModData).map((text) => text.toLowerCase()),
-		tagsLowerSet: new Set(getAllCollectionTags(row as DisplayModData).map((tag) => tag.toLowerCase()))
+		tagSearchTextsLower: getCollectionTagSearchTexts(row).map((text) => text.toLowerCase()),
+		tagsLowerSet: new Set(getAllCollectionTags(row).map((tag) => tag.toLowerCase()))
 	};
 	rowFilterCache.set(row, data);
 	return data;
@@ -87,7 +87,7 @@ function rowMatchesSearch(row: ModData, normalizedSearch: string) {
 }
 
 export function getCollectionRowFilterTags(row: ModData) {
-	return getAllCollectionTags(row as DisplayModData);
+	return getAllCollectionTags(row);
 }
 
 export function filterCollectionRowsByTags(rows: ModData[], selectedTags: readonly string[]): ModData[] {

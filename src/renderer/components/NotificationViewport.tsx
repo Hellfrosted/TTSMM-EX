@@ -96,7 +96,10 @@ type RenderedNotification = AppNotification & {
 function reduceNotifications(notifications: RenderedNotification[], action: NotificationAction) {
 	switch (action.type) {
 		case 'add': {
-			const nextNotification: RenderedNotification = { ...action.notification, renderState: 'open' };
+			const nextNotification: RenderedNotification = {
+				...action.notification,
+				renderState: 'open'
+			};
 			if (nextNotification.props.key) {
 				return [...notifications.filter((notification) => notification.props.key !== nextNotification.props.key), nextNotification];
 			}
@@ -109,6 +112,18 @@ function reduceNotifications(notifications: RenderedNotification[], action: Noti
 		case 'remove':
 			return notifications.filter((notification) => notification.id !== action.id);
 	}
+	return notifications;
+}
+
+function isAppNotificationEvent(event: Event): event is AppNotificationEvent {
+	return (
+		event instanceof CustomEvent &&
+		event.detail !== null &&
+		typeof event.detail === 'object' &&
+		'id' in event.detail &&
+		'props' in event.detail &&
+		'type' in event.detail
+	);
 }
 
 export function NotificationViewport() {
@@ -163,10 +178,12 @@ export function NotificationViewport() {
 
 	useEffect(() => {
 		const handleNotification = (event: Event) => {
-			const notificationEvent = event as AppNotificationEvent;
-			clearCloseState(notificationEvent.detail.id);
-			clearDismissTimer(notificationEvent.detail.id);
-			dispatchNotifications({ type: 'add', notification: notificationEvent.detail });
+			if (!isAppNotificationEvent(event)) {
+				return;
+			}
+			clearCloseState(event.detail.id);
+			clearDismissTimer(event.detail.id);
+			dispatchNotifications({ type: 'add', notification: event.detail });
 		};
 
 		window.addEventListener(APP_NOTIFICATION_EVENT, handleNotification);
@@ -176,16 +193,19 @@ export function NotificationViewport() {
 	}, [clearCloseState, clearDismissTimer]);
 
 	useEffect(() => {
+		const closeTimers = closeTimersRef.current;
+		const dismissTimers = dismissTimersRef.current;
+		const closingIds = closingIdsRef.current;
 		return () => {
-			closeTimersRef.current.forEach((timeoutId) => {
+			closeTimers.forEach((timeoutId) => {
 				window.clearTimeout(timeoutId);
 			});
-			dismissTimersRef.current.forEach((timeoutId) => {
+			dismissTimers.forEach((timeoutId) => {
 				window.clearTimeout(timeoutId);
 			});
-			closeTimersRef.current.clear();
-			dismissTimersRef.current.clear();
-			closingIdsRef.current.clear();
+			closeTimers.clear();
+			dismissTimers.clear();
+			closingIds.clear();
 		};
 	}, []);
 

@@ -2,6 +2,7 @@ import type { IpcMain } from 'electron';
 import { app } from 'electron';
 
 import { ValidChannel } from '../../model';
+import type { AppConfig } from '../../model';
 import type { CollectionLifecycleResult } from '../../shared/collection-lifecycle';
 import { saveExistingCollectionContent } from '../collection-content-save';
 import {
@@ -31,6 +32,66 @@ interface UserDataPathProvider {
 	getUserDataPath: () => string;
 }
 
+function withStoredConfig(command: CollectionLifecycleCommand, config: AppConfig): CollectionLifecycleCommand {
+	switch (command.type) {
+		case 'create':
+			return { request: { ...command.request, config }, type: 'create' };
+		case 'duplicate':
+			return { request: { ...command.request, config }, type: 'duplicate' };
+		case 'rename':
+			return { request: { ...command.request, config }, type: 'rename' };
+		case 'delete':
+			return { request: { ...command.request, config }, type: 'delete' };
+		case 'switch':
+			return { request: { ...command.request, config }, type: 'switch' };
+	}
+	throw new Error('Unknown collection lifecycle command');
+}
+
+function runAuthoritativeLifecycle(userDataPath: string, command: CollectionLifecycleCommand) {
+	return runConfigTransaction(userDataPath, async () => {
+		const stored = await runMain(readConfigFileEffect(configFilePath(userDataPath), false));
+		if (!stored) {
+			return {
+				ok: false as const,
+				code: 'missing-active-collection' as const,
+				message: 'The saved configuration is unavailable. Reload before trying again.'
+			};
+		}
+		{
+			const expected = command.request.config.activeCollection;
+			const actual = stored.activeCollection;
+			if (expected !== actual) {
+				return {
+					ok: false as const,
+					code: 'stale-active-collection' as const,
+					message: 'The active collection changed. Reload before trying again.'
+				};
+			}
+		}
+		const names = [stored.activeCollection, 'default', 'name' in command.request ? command.request.name : undefined].filter(
+			(name): name is string => typeof name === 'string'
+		);
+		beginCollectionLifecycleJournal(userDataPath, names);
+		let result: CollectionLifecycleResult;
+		try {
+			result = await runMain(runCollectionLifecycle(userDataPath, withStoredConfig(command, stored)));
+		} catch (error) {
+			try {
+				recoverCollectionLifecycleJournal(userDataPath);
+			} catch (recoveryError) {
+				throw new AggregateError([error, recoveryError], 'Collection lifecycle failed and recovery could not complete', {
+					cause: recoveryError
+				});
+			}
+			throw error;
+		}
+		if (result.ok) clearCollectionLifecycleJournal(userDataPath);
+		else recoverCollectionLifecycleJournal(userDataPath);
+		return result;
+	});
+}
+
 export function registerCollectionHandlers(
 	ipcMain: IpcMain,
 	userDataPathProvider: UserDataPathProvider = {
@@ -38,51 +99,6 @@ export function registerCollectionHandlers(
 	}
 ) {
 	const getUserDataPath = () => userDataPathProvider.getUserDataPath();
-	const runAuthoritativeLifecycle = (userDataPath: string, command: CollectionLifecycleCommand) =>
-		runConfigTransaction(userDataPath, async () => {
-			const stored = await runMain(readConfigFileEffect(configFilePath(userDataPath), false));
-			if (!stored) {
-				return {
-					ok: false as const,
-					code: 'missing-active-collection' as const,
-					message: 'The saved configuration is unavailable. Reload before trying again.'
-				};
-			}
-			{
-				const expected = command.request.config.activeCollection;
-				const actual = stored.activeCollection;
-				if (expected !== actual) {
-					return {
-						ok: false as const,
-						code: 'stale-active-collection' as const,
-						message: 'The active collection changed. Reload before trying again.'
-					};
-				}
-			}
-			const names = [stored.activeCollection, 'default', 'name' in command.request ? command.request.name : undefined].filter(
-				(name): name is string => typeof name === 'string'
-			);
-			beginCollectionLifecycleJournal(userDataPath, names);
-			let result: CollectionLifecycleResult;
-			try {
-				result = await runMain(
-					runCollectionLifecycle(userDataPath, {
-						...command,
-						request: { ...command.request, config: stored }
-					} as CollectionLifecycleCommand)
-				);
-			} catch (error) {
-				try {
-					recoverCollectionLifecycleJournal(userDataPath);
-				} catch (recoveryError) {
-					throw new AggregateError([error, recoveryError], 'Collection lifecycle failed and recovery could not complete');
-				}
-				throw error;
-			}
-			if (result.ok) clearCollectionLifecycleJournal(userDataPath);
-			else recoverCollectionLifecycleJournal(userDataPath);
-			return result;
-		});
 
 	registerValidatedIpcHandler(ipcMain, ValidChannel.READ_COLLECTION, (_event, collection: string) => {
 		const userDataPath = getUserDataPath();

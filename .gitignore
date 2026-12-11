@@ -83,3 +83,4 @@ ehthumbs.db
 /.scratch/
 /.idea/
 /.worktree-sync.local.yml
+.vitest/

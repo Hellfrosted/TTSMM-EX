@@ -5,11 +5,21 @@ function getCanonicalCollectionTagLabel(tag: string) {
 	return corp ? getCorpDisplayName(corp) : tag.trim();
 }
 
+function hasControlCharacters(value: string) {
+	for (const ch of value) {
+		const code = ch.charCodeAt(0);
+		if (code <= 0x1f || code === 0x7f) {
+			return true;
+		}
+	}
+	return false;
+}
+
 export function getAllCollectionTags(record: DisplayModData) {
 	const tags = new Map<string, string>();
 	[...(record.tags || []), ...(record.overrides?.tags || [])].forEach((tag) => {
 		const trimmedTag = tag.trim();
-		if (!trimmedTag || trimmedTag.toLowerCase() === 'mods' || /[\u0000-\u001F\u007F]/.test(trimmedTag)) {
+		if (!trimmedTag || trimmedTag.toLowerCase() === 'mods' || hasControlCharacters(trimmedTag)) {
 			return;
 		}
 
