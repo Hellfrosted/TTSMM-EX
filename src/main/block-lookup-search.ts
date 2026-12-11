@@ -11,6 +11,11 @@ interface SearchableBlockLookupRecord {
 	blockId: string;
 	deprecated: boolean;
 	sortLabel: string;
+	// Position in localeCompare(sortLabel) order, assigned by
+	// createWarmBlockLookupSearchIndex. Lets search skip per-comparison
+	// localeCompare calls; absent on hand-built warm indexes, which fall
+	// back to comparing sortLabel directly.
+	labelRank?: number;
 }
 
 export interface WarmBlockLookupSearchIndex {
@@ -25,7 +30,8 @@ export interface BlockLookupRecordSearchResult {
 }
 
 function buildSearchBlob(record: BlockLookupSearchRecord) {
-	return [
+	let blob = '';
+	const parts = [
 		record.blockName,
 		record.internalName,
 		record.blockId,
@@ -34,10 +40,17 @@ function buildSearchBlob(record: BlockLookupSearchRecord) {
 		record.preferredAlias,
 		record.fallbackAlias,
 		record.spawnCommand
-	]
-		.filter(Boolean)
-		.join(' ')
-		.toLowerCase();
+	];
+	for (const part of parts) {
+		if (!part) {
+			continue;
+		}
+		if (blob) {
+			blob += ' ';
+		}
+		blob += part;
+	}
+	return blob.toLowerCase();
 }
 
 export function createWarmBlockLookupSearchIndex(index: PersistedBlockLookupIndex): WarmBlockLookupSearchIndex | null {
@@ -45,23 +58,31 @@ export function createWarmBlockLookupSearchIndex(index: PersistedBlockLookupInde
 		return null;
 	}
 
+	const records: SearchableBlockLookupRecord[] = index.records.map((record) => {
+		const blockName = record.blockName.toLowerCase();
+		const internalName = record.internalName.toLowerCase();
+		const blockId = record.blockId.toLowerCase();
+		return {
+			record,
+			blob: buildSearchBlob(record),
+			blockName,
+			internalName,
+			blockId,
+			deprecated: internalName.startsWith('_deprecated_') || blockName.startsWith('deprecated '),
+			sortLabel: `${record.modTitle}\0${record.blockName}`
+		};
+	});
+	// Stable: collator-equal labels keep index order, matching the search
+	// comparator's tie behavior on the pre-sorted array.
+	records.sort((left, right) => left.sortLabel.localeCompare(right.sortLabel));
+	records.forEach((record, labelRank) => {
+		record.labelRank = labelRank;
+	});
+
 	return {
 		builtAt: index.builtAt,
 		stats: createBlockLookupIndexStats(index),
-		records: index.records.map((record) => {
-			const blockName = record.blockName.toLowerCase();
-			const internalName = record.internalName.toLowerCase();
-			const blockId = record.blockId.toLowerCase();
-			return {
-				record,
-				blob: buildSearchBlob(record),
-				blockName,
-				internalName,
-				blockId,
-				deprecated: internalName.startsWith('_deprecated_') || blockName.startsWith('deprecated '),
-				sortLabel: `${record.modTitle}\0${record.blockName}`
-			};
-		})
+		records
 	};
 }
 
@@ -79,34 +100,42 @@ export function searchWarmBlockLookupRecordMatches(
 
 	const normalizedQuery = query.trim().toLowerCase();
 	const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+	// Longest token first: the most selective substring test runs first and
+	// short-circuits the rest (includes() is pure, so the order cannot matter).
+	tokens.sort((left, right) => right.length - left.length);
 	const effectiveLimit = limit ?? (tokens.length > 0 ? BLOCK_LOOKUP_SEARCH_RESULT_LIMIT : undefined);
-	const rows = index.records
-		.filter((record) => {
-			if (tokens.length === 0) {
-				return true;
-			}
+	const rows: SearchableBlockLookupRecord[] = [];
+	for (const record of index.records) {
+		if (tokens.every((token) => record.blob.includes(token))) {
+			rows.push(record);
+		}
+	}
+	const useLabelRank = rows.every((record) => record.labelRank !== undefined);
+	rows.sort((left, right) => {
+		const leftRank =
+			left.blockName === normalizedQuery ? 0 : left.internalName === normalizedQuery ? 1 : left.blockId === normalizedQuery ? 2 : 3;
+		const rightRank =
+			right.blockName === normalizedQuery ? 0 : right.internalName === normalizedQuery ? 1 : right.blockId === normalizedQuery ? 2 : 3;
+		if (leftRank !== rightRank) {
+			return leftRank - rightRank;
+		}
 
-			return tokens.every((token) => record.blob.includes(token));
-		})
-		.toSorted((left, right) => {
-			const leftRank =
-				left.blockName === normalizedQuery ? 0 : left.internalName === normalizedQuery ? 1 : left.blockId === normalizedQuery ? 2 : 3;
-			const rightRank =
-				right.blockName === normalizedQuery ? 0 : right.internalName === normalizedQuery ? 1 : right.blockId === normalizedQuery ? 2 : 3;
-			if (leftRank !== rightRank) {
-				return leftRank - rightRank;
-			}
+		if (left.deprecated !== right.deprecated) {
+			return left.deprecated ? 1 : -1;
+		}
 
-			if (left.deprecated !== right.deprecated) {
-				return left.deprecated ? 1 : -1;
-			}
+		// labelRank is only comparable when every record carries one (mixed
+		// hand-built indexes fall back to sortLabel, keeping a total order).
+		if (useLabelRank) {
+			return (left.labelRank ?? 0) - (right.labelRank ?? 0);
+		}
 
-			return left.sortLabel.localeCompare(right.sortLabel);
-		})
-		.map((record) => record.record);
+		return left.sortLabel.localeCompare(right.sortLabel);
+	});
 
+	const limited = effectiveLimit && effectiveLimit > 0 ? rows.slice(0, effectiveLimit) : rows;
 	return {
-		records: effectiveLimit && effectiveLimit > 0 ? rows.slice(0, effectiveLimit) : rows,
+		records: limited.map((record) => record.record),
 		stats: index.stats
 	};
 }
