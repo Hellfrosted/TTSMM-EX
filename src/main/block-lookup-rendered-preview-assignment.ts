@@ -118,8 +118,31 @@ function getRecordPreviewMatchTokenSets(record: BlockLookupRecord): string[][] {
 	});
 }
 
-function scorePreviewTokenMatch(recordTokenSets: readonly string[][], assetName: string): number {
-	const assetTokens = new Set(tokenizePreviewMatchValue(assetName));
+interface PreparedPreviewAsset {
+	asset: BlockLookupRenderedPreviewAsset;
+	assetKey: string;
+	assetKeyPattern: RegExp;
+	assetTokens: Set<string>;
+	rawAssetTokens: Set<string>;
+}
+
+function preparePreviewAsset(asset: BlockLookupRenderedPreviewAsset): PreparedPreviewAsset {
+	const assetKey = normalizePreviewAssetMatchKey(asset.assetName);
+	return {
+		asset,
+		assetKey,
+		assetKeyPattern: createLiteralPattern(assetKey),
+		assetTokens: new Set(tokenizePreviewMatchValue(asset.assetName)),
+		rawAssetTokens: new Set(
+			asset.assetName
+				.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+				.split(/[^A-Za-z0-9]+/)
+				.map((token) => token.toLowerCase())
+		)
+	};
+}
+
+function scorePreviewTokenMatch(recordTokenSets: readonly string[][], assetTokens: ReadonlySet<string>): number {
 	if (assetTokens.size < 2) {
 		return 0;
 	}
@@ -148,13 +171,12 @@ function scorePreviewTokenMatch(recordTokenSets: readonly string[][], assetName:
 function scorePreviewAssetForRecord(
 	recordKeys: readonly string[],
 	recordTokenSets: readonly string[][],
-	asset: BlockLookupRenderedPreviewAsset
+	preparedAsset: PreparedPreviewAsset
 ): number {
-	const assetKey = normalizePreviewAssetMatchKey(asset.assetName);
+	const { asset, assetKey, assetKeyPattern, assetTokens, rawAssetTokens } = preparedAsset;
 	let keyScore = 0;
 	for (const recordKey of recordKeys) {
 		const recordKeyPattern = createLiteralPattern(recordKey);
-		const assetKeyPattern = createLiteralPattern(assetKey);
 		if (assetKey === recordKey) {
 			keyScore = Math.max(keyScore, 1000 + recordKey.length);
 		} else if (recordKeyPattern.test(assetKey)) {
@@ -167,17 +189,10 @@ function scorePreviewAssetForRecord(
 		return 0;
 	}
 	let score = keyScore;
-	score = Math.max(score, scorePreviewTokenMatch(recordTokenSets, asset.assetName));
+	score = Math.max(score, scorePreviewTokenMatch(recordTokenSets, assetTokens));
 	if (score <= 0) {
 		return 0;
 	}
-	const assetTokens = new Set(tokenizePreviewMatchValue(asset.assetName));
-	const rawAssetTokens = new Set(
-		asset.assetName
-			.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-			.split(/[^A-Za-z0-9]+/)
-			.map((token) => token.toLowerCase())
-	);
 	if (rawAssetTokens.has('preview') || rawAssetTokens.has('thumbnail') || rawAssetTokens.has('thumb')) {
 		score += 20;
 	} else if (rawAssetTokens.has('icon')) {
@@ -194,16 +209,16 @@ function scorePreviewAssetForRecord(
 
 function findPreviewAssetForRecord(
 	record: BlockLookupRecord,
-	previewAssets: readonly BlockLookupRenderedPreviewAsset[]
+	preparedPreviewAssets: readonly PreparedPreviewAsset[]
 ): BlockLookupRenderedPreviewAsset | undefined {
 	const recordKeys = getRecordPreviewMatchKeys(record);
 	const recordTokenSets = getRecordPreviewMatchTokenSets(record);
 	let bestAsset: BlockLookupRenderedPreviewAsset | undefined;
 	let bestScore = 0;
-	for (const asset of previewAssets) {
-		const score = scorePreviewAssetForRecord(recordKeys, recordTokenSets, asset);
+	for (const preparedAsset of preparedPreviewAssets) {
+		const score = scorePreviewAssetForRecord(recordKeys, recordTokenSets, preparedAsset);
 		if (score > bestScore) {
-			bestAsset = asset;
+			bestAsset = preparedAsset.asset;
 			bestScore = score;
 		}
 	}
@@ -227,8 +242,10 @@ export function assignRenderedBlockPreviewsToRecords(
 		return [...records];
 	}
 
+	const preparedPreviewAssets = previewAssets.map(preparePreviewAsset);
+
 	return records.map((record) => {
-		const previewAsset = findPreviewAssetForRecord(record, previewAssets);
+		const previewAsset = findPreviewAssetForRecord(record, preparedPreviewAssets);
 		const renderedPreview = previewAsset ? createRenderedPreviewFromAsset(previewAsset) : undefined;
 		return renderedPreview ? { ...record, renderedPreview } : record;
 	});

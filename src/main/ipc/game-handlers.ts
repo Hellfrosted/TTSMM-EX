@@ -202,7 +202,8 @@ export function launchGameProcess(
 			platform === 'darwin' && resolvedGameExec.endsWith('.app') ? 'open' : resolvedGameExec,
 			platform === 'darwin' && resolvedGameExec.endsWith('.app') ? ['-a', resolvedGameExec, '--args', ...allArgs] : allArgs,
 			{
-				detached: true
+				detached: true,
+				stdio: 'ignore'
 			}
 		);
 		return Effect.callback<boolean>((resume) => {

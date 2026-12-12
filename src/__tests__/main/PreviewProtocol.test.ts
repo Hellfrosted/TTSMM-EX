@@ -77,6 +77,36 @@ describe('preview protocol', () => {
 		realpathSpy.mockRestore();
 	});
 
+	it('rejects preview requests whose real path escapes the mod directory at request time', () => {
+		const previewPath = path.join(tempDir, 'KnownMod', 'preview.png');
+		const escapedPreviewPath = path.join(tempDir, 'OtherMod', 'preview.png');
+		fs.mkdirSync(path.dirname(previewPath), { recursive: true });
+		fs.writeFileSync(previewPath, 'preview');
+
+		const previewUrl = registerPreviewImage(previewPath);
+		const realpathSpy = vi.spyOn(fs, 'realpathSync').mockReturnValue(escapedPreviewPath);
+
+		expect(resolvePreviewImageRequest(previewUrl!)).toBeNull();
+
+		realpathSpy.mockRestore();
+		expect(resolvePreviewImageRequest(previewUrl!)).toBe(path.resolve(previewPath));
+	});
+
+	it('rejects Block Lookup preview requests whose real path escapes the cache', () => {
+		const previewPath = path.join(tempDir, 'block-lookup-rendered-previews', 'vanilla', 'cab.png');
+		const escapedPreviewPath = path.join(tempDir, 'outside.png');
+		fs.mkdirSync(path.dirname(previewPath), { recursive: true });
+		fs.writeFileSync(previewPath, 'preview');
+
+		const previewUrl = createBlockLookupPreviewImageUrl('vanilla/cab.png');
+		const realpathSpy = vi.spyOn(fs, 'realpathSync').mockReturnValue(escapedPreviewPath);
+
+		expect(resolveBlockLookupPreviewImageRequest(previewUrl!, tempDir)).toBeNull();
+
+		realpathSpy.mockRestore();
+		expect(resolveBlockLookupPreviewImageRequest(previewUrl!, tempDir)).toBe(path.resolve(previewPath));
+	});
+
 	it('returns Electron not-found responses for unregistered preview requests', () => {
 		const protocol = {
 			registerFileProtocol:

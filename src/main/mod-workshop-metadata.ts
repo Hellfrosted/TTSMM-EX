@@ -79,7 +79,20 @@ function readWorkshopMetadataCacheEntries(cachePath: string): Map<string, Worksh
 		const raw = fs.readFileSync(cachePath, 'utf8');
 		const parsed: unknown = JSON.parse(raw);
 		const entries = parsed && typeof parsed === 'object' ? Reflect.get(parsed, 'entries') : undefined;
-		return new Map((Array.isArray(entries) ? entries : []).map((entry) => [entry.workshopID, entry]));
+		// Drop poisoned entries: a non-numeric workshopID later throws in
+		// BigInt() sorts on the persist path.
+		return new Map(
+			(Array.isArray(entries) ? entries : [])
+				.filter(
+					(entry): entry is WorkshopMetadataCacheEntry =>
+						typeof entry === 'object' &&
+						entry !== null &&
+						'workshopID' in entry &&
+						typeof entry.workshopID === 'string' &&
+						/^\d+$/.test(entry.workshopID)
+				)
+				.map((entry) => [entry.workshopID, entry])
+		);
 	} catch {
 		return new Map();
 	}
@@ -218,7 +231,7 @@ function getFreshestWorkshopEntry(
 	return cachedEntry;
 }
 
-let workshopManifestsMemo: { acfPath: string; manifests: Map<string, string> } | undefined;
+let workshopManifestsMemo: { acfPath: string; mtimeMs: number | undefined; manifests: Map<string, string> } | undefined;
 
 function getWorkshopAcfPath(): string | undefined {
 	const overridePath = process.env[WORKSHOP_ACF_PATH_ENV];
@@ -254,9 +267,18 @@ function loadWorkshopManifests(): Map<string, string> {
 	if (!acfPath) {
 		return new Map();
 	}
-	if (workshopManifestsMemo?.acfPath !== acfPath) {
+	let mtimeMs: number | undefined;
+	try {
+		mtimeMs = fs.statSync(acfPath).mtimeMs;
+	} catch {
+		mtimeMs = undefined;
+	}
+	// Keyed by path + mtime so Steam updating the acf invalidates the memo;
+	// a failed stat falls back to path-only matching.
+	if (workshopManifestsMemo?.acfPath !== acfPath || workshopManifestsMemo.mtimeMs !== mtimeMs) {
 		workshopManifestsMemo = {
 			acfPath,
+			mtimeMs,
 			manifests: readWorkshopManifests(acfPath)
 		};
 	}
@@ -283,21 +305,23 @@ function hasLocalUpdateSignal(entry: WorkshopMetadataCacheEntry): boolean {
 	return installInfo !== undefined && installInfo.timestamp * 1000 > entry.fetchedAt;
 }
 
-// Staleness is answered locally, without fetching: when both the entry and
-// the local appworkshop acf carry a content manifest for the item, equality
-// is exact version identity (same file set) regardless of download times.
-// Otherwise the Steam client's own state (NeedsUpdate bit, install
-// timestamp vs capture time) decides. Only flagged entries refetch.
+// Staleness is answered locally, without fetching. A local update signal
+// (NeedsUpdate bit, install timestamp vs capture time) wins first: the item
+// changed on disk after capture, so the entry is stale regardless of any
+// manifest. Otherwise, when both the entry and the local appworkshop acf
+// carry a content manifest, equality is exact version identity. Only
+// flagged entries refetch.
 function isWorkshopEntryStale(entry: WorkshopMetadataCacheEntry, manifests: Map<string, string>): boolean {
-	const manifestStale = getManifestStaleness(entry, manifests);
-	if (manifestStale !== undefined) {
-		return manifestStale;
-	}
+	let hasLocalSignal = false;
 	try {
-		return hasLocalUpdateSignal(entry);
+		hasLocalSignal = hasLocalUpdateSignal(entry);
 	} catch {
-		return false;
+		hasLocalSignal = false;
 	}
+	if (hasLocalSignal) {
+		return true;
+	}
+	return getManifestStaleness(entry, manifests) ?? false;
 }
 
 function materializeWorkshopEntry(entry: WorkshopMetadataCacheEntry): SteamUGCDetailsWithSnapshotAuthor {
@@ -368,7 +392,8 @@ const fetchRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 });
 
 export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
-	workshopIDs: bigint[]
+	workshopIDs: bigint[],
+	options: { persistCache?: boolean; onFetchedDetails?: () => void } = {}
 ): Effect.fn.Return<SteamUGCDetails[], WorkshopMetadataLookupFailure> {
 	const localCache = yield* Effect.sync(loadWorkshopMetadataCache);
 	const workshopManifests = loadWorkshopManifests();
@@ -392,7 +417,11 @@ export const getRawWorkshopDetailsForList = Effect.fnUntraced(function* (
 				)
 			);
 		}
-		yield* persistWorkshopMetadataCache(localCache);
+		options.onFetchedDetails?.();
+		// Callers fetching many chunks defer the write and persist once.
+		if (options.persistCache !== false) {
+			yield* persistWorkshopMetadataCache(localCache);
+		}
 	}
 	const fetchedById = new Map(fetchedDetails.map((detail) => [detail.publishedFileId.toString(), detail]));
 	return workshopIDs.flatMap((workshopID) => {
@@ -448,13 +477,19 @@ export const getWorkshopDetailsMap = Effect.fnUntraced(function* (
 	workshopIDs: Iterable<bigint>
 ): Effect.fn.Return<Map<bigint, SteamUGCDetails>> {
 	const workshopDetailMap = new Map<bigint, SteamUGCDetails>();
+	let fetchedAnyDetails = false;
 
 	for (const workshopChunk of chunkWorkshopIds([...workshopIDs])) {
 		if (workshopChunk.length === 0) {
 			continue;
 		}
 
-		const workshopDetails = yield* getRawWorkshopDetailsForList(workshopChunk).pipe(
+		const workshopDetails = yield* getRawWorkshopDetailsForList(workshopChunk, {
+			onFetchedDetails: () => {
+				fetchedAnyDetails = true;
+			},
+			persistCache: false
+		}).pipe(
 			Effect.catch((error) => {
 				log.warn(
 					`Failed to enrich workshop metadata for chunk ${JSON.stringify(workshopChunk, (_, value) => (typeof value === 'bigint' ? value.toString() : value))}`
@@ -466,6 +501,12 @@ export const getWorkshopDetailsMap = Effect.fnUntraced(function* (
 		workshopDetails.forEach((detail) => {
 			workshopDetailMap.set(detail.publishedFileId, detail);
 		});
+	}
+
+	if (fetchedAnyDetails) {
+		// One persist for the whole loop instead of one per chunk; the
+		// shared in-memory cache Map is already mutated per chunk.
+		yield* persistWorkshopMetadataCache(loadWorkshopMetadataCache());
 	}
 
 	return workshopDetailMap;

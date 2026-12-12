@@ -403,13 +403,25 @@ describe('collection-workspace-session', () => {
 			createCollectionWorkspaceWorkflowState({
 				config: DEFAULT_CONFIG,
 				draft,
-				validationResult: validationResult(draft, false)
+				validationResult: { ...validationResult(draft, false), outcome: 'blocked' }
 			}),
 			{
 				type: 'launch-requested'
 			}
 		);
 		expect(failedTransition.effects).toEqual([{ type: 'open-validation-modal', modalType: CollectionManagerModalType.ERRORS_FOUND }]);
+
+		const warningsTransition = reduceCollectionWorkspaceWorkflow(
+			createCollectionWorkspaceWorkflowState({
+				config: DEFAULT_CONFIG,
+				draft,
+				validationResult: { ...validationResult(draft, false), outcome: 'warnings' }
+			}),
+			{
+				type: 'launch-requested'
+			}
+		);
+		expect(warningsTransition.effects).toEqual([{ type: 'open-validation-modal', modalType: CollectionManagerModalType.WARNINGS_FOUND }]);
 	});
 
 	it('launches anyway only past validation blockers and still saves dirty drafts first', () => {

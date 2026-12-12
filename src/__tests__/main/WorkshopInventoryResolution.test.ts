@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, vi, it as vitestIt } from 'vit
 import { ModInventoryProgress } from '../../main/mod-inventory-progress';
 import { buildWorkshopModBatch, scanWorkshopInventory } from '../../main/mod-workshop-inventory';
 import Steamworks from '../../main/steamworks';
+import { SteamPersonaCacheLive } from '../../main/steam-persona-cache';
 import { WorkshopPagingStalled } from '../../main/workshop-errors';
 import {
 	applyWorkshopInventorySubscribedPageTransition,
@@ -520,6 +521,37 @@ describe('WorkshopInventoryExpansion', () => {
 			expect(error).toMatchObject({ pageNum: 1, reason: 'timeout' });
 		})
 	);
+
+	vitestIt('reports a typed stall when the overall scan deadline passes even though pages keep succeeding', async () => {
+		vi.useFakeTimers();
+		try {
+			const attempt = Effect.runPromise(
+				scanWorkshopInventoryExpansion({
+					buildWorkshopMod: () => Effect.succeed(null),
+					fetchSubscribedPage: (page) =>
+						Effect.sleep(Duration.seconds(61)).pipe(
+							Effect.as({
+								items: [],
+								itemIDs: [BigInt(page)],
+								numReturned: 1,
+								totalItems: 100
+							})
+						),
+					getDetailsForWorkshopModList: () => Effect.succeed([]),
+					knownWorkshopMods: new Set<bigint>(),
+					paging: { pageTimeout: Duration.minutes(2) }
+				}).pipe(Effect.provide(SteamPersonaCacheLive), Effect.flip)
+			);
+
+			await vi.advanceTimersByTimeAsync(5 * 60_000 + 1_000);
+			const error = await attempt;
+
+			expect(error).toBeInstanceOf(WorkshopPagingStalled);
+			expect(error).toMatchObject({ pageNum: 0, reason: 'timeout' });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 
 	it.effect('merges dependency expansion results into the shared workshop scan outcome', () =>
 		Effect.gen(function* () {

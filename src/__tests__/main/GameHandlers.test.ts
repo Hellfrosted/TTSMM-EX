@@ -149,7 +149,7 @@ describe('game handlers', () => {
 		expect(spawn).toHaveBeenCalledWith(
 			'open',
 			['-a', path.join('/Users/tester', 'TerraTechOSX64.app'), '--args', '+custom_mod_list', '[workshop:1]', '+foo'],
-			{ detached: true }
+			{ detached: true, stdio: 'ignore' }
 		);
 
 		onceHandlers.get('spawn')?.();

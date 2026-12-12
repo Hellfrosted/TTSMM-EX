@@ -83,7 +83,9 @@ export const readCollectionFileEffect = Effect.fnUntraced(function* (
 					const data = parseStoredModCollectionPayload(ValidChannel.READ_COLLECTION, payload);
 					return {
 						name: collection,
-						mods: [...data.mods]
+						// Stored files may carry duplicate uids (the save schema
+						// requires uniqueness): dedupe order-preserving on read.
+						mods: [...new Set(data.mods)]
 					};
 				},
 				catch: (error) => toEffectOperationError('parse stored collection payload', error)

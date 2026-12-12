@@ -217,17 +217,34 @@ const extractBlockLookupBundleOutcomesBatches = Effect.fn('BlockLookupExtractor.
 ): Effect.fn.Return<ExtractorOutput[], unknown> {
 	const outputs: ExtractorOutput[] = [];
 	for (const batch of createExtractorSourceBatches(sourcePaths)) {
-		const { stdout, stderr } = yield* runBlockLookupBundleExtractor(extractorPath, batch, {
-			...options,
-			...(previewMatchNamesFile ? { previewMatchNamesFile: previewMatchNamesFile.filePath } : {})
-		});
-		if (stderr.trim()) {
-			log.warn(`Block Lookup native extractor stderr: ${stderr.trim()}`);
-		}
-		const output = yield* Effect.try({
-			try: () => parseExtractorOutput(stdout),
-			catch: (error) => toEffectOperationError('parse block lookup extractor output', error)
-		});
+		const output = yield* Effect.gen(function* () {
+			const { stdout, stderr } = yield* runBlockLookupBundleExtractor(extractorPath, batch, {
+				...options,
+				...(previewMatchNamesFile ? { previewMatchNamesFile: previewMatchNamesFile.filePath } : {})
+			});
+			if (stderr.trim()) {
+				log.warn(`Block Lookup native extractor stderr: ${stderr.trim()}`);
+			}
+			return yield* Effect.try({
+				try: () => parseExtractorOutput(stdout),
+				catch: (error) => toEffectOperationError('parse block lookup extractor output', error)
+			});
+		}).pipe(
+			Effect.catch((error) => {
+				const reason = error instanceof Error ? error.message : String(error);
+				log.warn(`Block Lookup native extractor failed for batch (${batch.join(', ')}): ${reason}`);
+				log.warn(error);
+				return Effect.succeed({
+					version: 2,
+					files: batch.map((sourcePath) => ({
+						sourcePath,
+						textAssets: [],
+						previewAssets: [],
+						errors: [reason]
+					}))
+				} satisfies ExtractorOutput);
+			})
+		);
 		outputs.push(output);
 	}
 	return outputs;

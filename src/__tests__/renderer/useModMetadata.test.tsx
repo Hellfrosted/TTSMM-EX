@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { ModType, SessionMods, setupDescriptors } from '../../model';
+import { ModType, SessionMods, hydrateSessionMods } from '../../model';
 import { DEFAULT_CONFIG } from '../../renderer/Constants';
 import { useModMetadata } from '../../renderer/hooks/collections/useModMetadata';
 import { createAppState } from './test-utils';
@@ -26,7 +26,7 @@ describe('useModMetadata', () => {
 			mods,
 			activeCollection: { name: 'default', mods: [mod.uid] }
 		});
-		setupDescriptors(mods, appState.config.userOverrides);
+		hydrateSessionMods(mods, appState.config.userOverrides);
 
 		const onMetadataUpdate = vi.fn<Parameters<typeof useModMetadata>[1]>();
 		renderHook(() => useModMetadata(appState, onMetadataUpdate));
@@ -77,7 +77,7 @@ describe('useModMetadata', () => {
 			mods,
 			activeCollection: { name: 'default', mods: [mod.uid] }
 		});
-		setupDescriptors(mods, appState.config.userOverrides);
+		hydrateSessionMods(mods, appState.config.userOverrides);
 
 		const onMetadataUpdate = vi.fn<Parameters<typeof useModMetadata>[1]>();
 		renderHook(() => useModMetadata(appState, onMetadataUpdate));

@@ -15,7 +15,7 @@ type TestUtilsModule = typeof import('./test-utils');
 // without test-only setters on the prod cache module.
 let ModType!: ModelModule['ModType'];
 let SessionMods!: ModelModule['SessionMods'];
-let setupDescriptors!: ModelModule['setupDescriptors'];
+let hydrateSessionMods!: ModelModule['hydrateSessionMods'];
 let setBlockLookupBootstrapQueryData!: BlockLookupCacheModule['setBlockLookupBootstrapQueryData'];
 let invalidateBlockLookupSearchQueries!: BlockLookupCacheModule['invalidateBlockLookupSearchQueries'];
 let BlockLookupView!: BlockLookupViewModule['BlockLookupView'];
@@ -84,7 +84,7 @@ function renderBlockLookupView(configOverrides: Parameters<typeof createAppState
 		}
 	]);
 	const appState = createAppState({ mods, ...configOverrides });
-	setupDescriptors(mods, appState.config.userOverrides);
+	hydrateSessionMods(mods, appState.config.userOverrides);
 
 	return {
 		appState,
@@ -188,7 +188,7 @@ beforeEach(async () => {
 	]);
 	ModType = modelModule.ModType;
 	SessionMods = modelModule.SessionMods;
-	setupDescriptors = modelModule.setupDescriptors;
+	hydrateSessionMods = modelModule.hydrateSessionMods;
 	setBlockLookupBootstrapQueryData = cacheModule.setBlockLookupBootstrapQueryData;
 	invalidateBlockLookupSearchQueries = cacheModule.invalidateBlockLookupSearchQueries;
 	BlockLookupView = viewModule.BlockLookupView;

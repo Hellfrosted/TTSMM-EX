@@ -52,11 +52,18 @@ export function runSteamworksAction(
 		if (actionKey) pendingWorkshopActions.set(actionKey, actor);
 
 		let timeout: ReturnType<typeof setTimeout> | undefined;
+		let graceTimeout: ReturnType<typeof setTimeout> | undefined;
 		let resumed = false;
 		const clearActionTimeout = () => {
 			if (timeout !== undefined) {
 				clearTimeout(timeout);
 				timeout = undefined;
+			}
+		};
+		const clearGraceTimeout = () => {
+			if (graceTimeout !== undefined) {
+				clearTimeout(graceTimeout);
+				graceTimeout = undefined;
 			}
 		};
 
@@ -67,6 +74,18 @@ export function runSteamworksAction(
 					resumed = true;
 					resume(Effect.succeed(false));
 				}
+				if (graceTimeout === undefined) {
+					graceTimeout = setTimeout(() => {
+						graceTimeout = undefined;
+						if (!actor.getSnapshot().matches({ awaitingCallback: 'timedOut' })) {
+							return;
+						}
+						if (actionKey && pendingWorkshopActions.get(actionKey) === actor) {
+							pendingWorkshopActions.delete(actionKey);
+						}
+						actor.stop();
+					}, timeoutMs);
+				}
 				return;
 			}
 			if (snapshot.status !== 'done') {
@@ -76,6 +95,7 @@ export function runSteamworksAction(
 				logger.error(snapshot.context.lateError);
 			}
 			clearActionTimeout();
+			clearGraceTimeout();
 			if (actionKey && pendingWorkshopActions.get(actionKey) === actor) {
 				pendingWorkshopActions.delete(actionKey);
 			}

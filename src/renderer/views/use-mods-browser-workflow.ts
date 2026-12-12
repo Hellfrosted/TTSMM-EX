@@ -166,6 +166,11 @@ export function useModsBrowserWorkflow({ updateState, setSettingsError }: UseMod
 				return;
 			}
 			const workshopIdText = workshopId.toString();
+			// Invalidate any in-flight catalogue fetch so its (now stale)
+			// response cannot overwrite this newer metadata push.
+			loadRequestId.current += 1;
+			setLoading(false);
+			setRefreshingMode(undefined);
 			setCatalogue((current) =>
 				current
 					? {

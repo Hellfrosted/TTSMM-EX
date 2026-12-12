@@ -100,9 +100,16 @@ function createRequestBody(batch: string[]): URLSearchParams {
 	return body;
 }
 
-async function fetchBatchResponse(body: URLSearchParams, remaining: number, context: FetchContext): Promise<Response | undefined> {
+async function fetchBatchResponse(body: URLSearchParams, context: FetchContext): Promise<Response | undefined> {
 	let response: Response | undefined;
 	for (let attempt = 0; attempt <= context.maxRetries; attempt += 1) {
+		const remaining = context.deadline - context.now();
+		if (remaining <= 0) {
+			throw new WorkshopFallbackFailure({
+				reason: 'timeout',
+				cause: 'Workshop discovery timed out'
+			});
+		}
 		try {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- retries are sequential by design: each attempt must finish (or fail) before the next, within the overall deadline.
 			response = await context.fetchImpl('https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/', {
@@ -154,7 +161,7 @@ async function readBatchPage(batch: string[], context: FetchContext): Promise<De
 			cause: 'Workshop discovery timed out'
 		});
 	}
-	const response = await fetchBatchResponse(createRequestBody(batch), remaining, context);
+	const response = await fetchBatchResponse(createRequestBody(batch), context);
 	if (!response?.ok) {
 		throw new WorkshopFallbackFailure({
 			reason: 'request-failed',
@@ -184,10 +191,21 @@ export async function getPublicSubscribedTechs(warnings: string[], options: Work
 	const ids = (options.getSubscribedIds ?? (() => Steamworks.getSubscribedItems()))().map(String);
 	const results: WorkshopDetails[] = [];
 	let incomplete = false;
+	let completedBatches = 0;
 
 	for (let offset = 0; offset < ids.length; offset += 100) {
-		// oxlint-disable-next-line eslint/no-await-in-loop -- batches are fetched sequentially within the deadline; each batch response is parsed before the next request.
-		const page = await readBatchPage(ids.slice(offset, offset + 100), context);
+		let page: DetailsPage;
+		try {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- batches are fetched sequentially within the deadline; each batch response is parsed before the next request.
+			page = await readBatchPage(ids.slice(offset, offset + 100), context);
+		} catch (error) {
+			if (error instanceof WorkshopFallbackFailure && error.reason === 'timeout' && completedBatches > 0) {
+				incomplete = true;
+				break;
+			}
+			throw error;
+		}
+		completedBatches += 1;
 		results.push(...page.results);
 		incomplete ||= page.incomplete;
 	}

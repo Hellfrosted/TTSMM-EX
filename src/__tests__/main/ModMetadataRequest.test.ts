@@ -79,6 +79,7 @@ describe('bundled workshop snapshot', () => {
 	// workshop metadata cache (module-level, file-backed) starts empty and
 	// never touches the real user cache.
 	let freshGetRawWorkshopDetailsForList!: ModWorkshopMetadataModule['getRawWorkshopDetailsForList'];
+	let freshGetWorkshopDetailsMap!: ModWorkshopMetadataModule['getWorkshopDetailsMap'];
 	let populateWorkshopModMetadata!: ModWorkshopMetadataModule['populateWorkshopModMetadata'];
 	let createWorkshopPotentialMod!: ModWorkshopMetadataModule['createWorkshopPotentialMod'];
 	let FreshSteamworks!: SteamworksModule['default'];
@@ -110,6 +111,7 @@ describe('bundled workshop snapshot', () => {
 			import('../../main/steam-persona-cache')
 		]);
 		freshGetRawWorkshopDetailsForList = metadataModule.getRawWorkshopDetailsForList;
+		freshGetWorkshopDetailsMap = metadataModule.getWorkshopDetailsMap;
 		populateWorkshopModMetadata = metadataModule.populateWorkshopModMetadata;
 		createWorkshopPotentialMod = metadataModule.createWorkshopPotentialMod;
 		FreshSteamworks = steamworksModule.default;
@@ -235,7 +237,20 @@ describe('bundled workshop snapshot', () => {
 		expect(cacheEntries.map((entry) => entry.workshopID)).toContain(snapshotEntry.workshopID);
 	});
 
-	it('serves snapshot entries whose manifest matches the installed copy even when downloaded after generation', async () => {
+	it('serves snapshot entries whose manifest matches the installed copy when there is no local update signal', async () => {
+		await writeWorkshopAcf({ [manifestEntry.workshopID]: manifestEntry.manifest });
+		stubFreshLocalState();
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation(() => undefined);
+
+		const details = await Effect.runPromise(freshGetRawWorkshopDetailsForList([BigInt(manifestEntry.workshopID)]));
+
+		expect(getUGCDetails).not.toHaveBeenCalled();
+		expect(details[0]?.title).toBe(manifestEntry.title);
+	});
+
+	it('refetches snapshot entries downloaded after generation even when the manifest matches', async () => {
+		// The local update signal (install newer than capture) wins over
+		// manifest equality.
 		await writeWorkshopAcf({ [manifestEntry.workshopID]: manifestEntry.manifest });
 		vi.spyOn(FreshSteamworks, 'ugcGetItemState').mockReturnValue(UGCItemState.Subscribed | UGCItemState.Installed);
 		vi.spyOn(FreshSteamworks, 'ugcGetItemInstallInfo').mockReturnValue({
@@ -243,12 +258,133 @@ describe('bundled workshop snapshot', () => {
 			sizeOnDisk: '0',
 			timestamp: snapshotGeneratedAtSec + 100000
 		});
-		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation(() => undefined);
+		const fetchedDetail = createWorkshopDetails({
+			publishedFileId: BigInt(manifestEntry.workshopID),
+			result: EResult.k_EResultOK,
+			steamIDOwner: '123',
+			title: 'Fresh'
+		});
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+			success([fetchedDetail]);
+		});
 
 		const details = await Effect.runPromise(freshGetRawWorkshopDetailsForList([BigInt(manifestEntry.workshopID)]));
 
+		expect(getUGCDetails).toHaveBeenCalledWith([manifestEntry.workshopID], expect.any(Function), expect.any(Function));
+		expect(details[0]?.title).toBe('Fresh');
+	});
+
+	it('refetches when the acf manifest changes after the manifests were memoized', async () => {
+		await writeWorkshopAcf({ [manifestEntry.workshopID]: manifestEntry.manifest });
+		stubFreshLocalState();
+		const fetchedDetail = createWorkshopDetails({
+			publishedFileId: BigInt(manifestEntry.workshopID),
+			result: EResult.k_EResultOK,
+			steamIDOwner: '123',
+			title: 'Fresh'
+		});
+		const getUGCDetails = vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+			success([fetchedDetail]);
+		});
+
+		const firstDetails = await Effect.runPromise(freshGetRawWorkshopDetailsForList([BigInt(manifestEntry.workshopID)]));
+		expect(firstDetails[0]?.title).toBe(manifestEntry.title);
 		expect(getUGCDetails).not.toHaveBeenCalled();
-		expect(details[0]?.title).toBe(manifestEntry.title);
+
+		// Steam updates the acf: the memo is keyed by mtime, so the new
+		// (differing) manifest is picked up without a relaunch.
+		const acfPath = path.join(workshopCacheDir, 'appworkshop_285920.acf');
+		await writeWorkshopAcf({ [manifestEntry.workshopID]: '999999999999999999' });
+		const bumped = new Date(Date.now() + 10_000);
+		await fs.promises.utimes(acfPath, bumped, bumped);
+
+		const secondDetails = await Effect.runPromise(freshGetRawWorkshopDetailsForList([BigInt(manifestEntry.workshopID)]));
+		expect(getUGCDetails).toHaveBeenCalledTimes(1);
+		expect(secondDetails[0]?.title).toBe('Fresh');
+	});
+
+	it('drops poisoned workshop metadata cache entries with non-numeric ids on load', async () => {
+		const cachePath = path.join(workshopCacheDir, 'workshop-metadata-cache.json');
+		await fs.promises.writeFile(
+			cachePath,
+			JSON.stringify({
+				version: 1,
+				entries: [
+					{ workshopID: 'not-a-number', fetchedAt: 1 },
+					{ workshopID: 42, fetchedAt: 1 },
+					{
+						authorName: null,
+						children: [],
+						description: '',
+						fetchedAt: Date.now(),
+						fileSize: 0,
+						manifest: null,
+						previewURL: '',
+						result: EResult.k_EResultOK,
+						steamIDOwner: '123',
+						tagsDisplayNames: [],
+						timeAddedToUserList: 0,
+						timeCreated: 0,
+						timeUpdated: 0,
+						title: 'Cached42',
+						visibility: 0,
+						workshopID: '42'
+					}
+				]
+			}),
+			'utf8'
+		);
+		stubFreshLocalState();
+		const fetchedDetail = createWorkshopDetails({
+			publishedFileId: 43n,
+			result: EResult.k_EResultOK,
+			steamIDOwner: '123',
+			title: 'Fetched43'
+		});
+		vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((_workshopIds, success) => {
+			success([fetchedDetail]);
+		});
+
+		// Persisting after the fetch sorts by BigInt(workshopID); the poisoned
+		// entries must have been filtered at load for this not to throw.
+		const details = await Effect.runPromise(freshGetRawWorkshopDetailsForList([42n, 43n]));
+
+		expect(details.map((detail) => detail.title)).toEqual(['Cached42', 'Fetched43']);
+		const cacheValue: unknown = JSON.parse(await fs.promises.readFile(cachePath, 'utf8'));
+		if (typeof cacheValue !== 'object' || cacheValue === null || !('entries' in cacheValue) || !Array.isArray(cacheValue.entries)) {
+			throw new Error('workshop metadata cache has no entries array');
+		}
+		const persistedIds = cacheValue.entries.map((entry) =>
+			typeof entry === 'object' && entry !== null && 'workshopID' in entry ? String(entry.workshopID) : ''
+		);
+		expect(persistedIds).toEqual(['42', '43']);
+	});
+
+	it('persists the workshop metadata cache once for a multi-chunk details map fetch', async () => {
+		stubFreshLocalState();
+		const workshopIDs = Array.from({ length: 51 }, (_, index) => BigInt(900_000_001 + index));
+		vi.spyOn(FreshSteamworks, 'getUGCDetails').mockImplementation((requestedIds, success) => {
+			success(requestedIds.map((id) => createWorkshopDetails({ publishedFileId: BigInt(id), title: `Mod ${id}` })));
+		});
+		const cachePath = path.join(workshopCacheDir, 'workshop-metadata-cache.json');
+		const originalRenameSync = fs.renameSync;
+		let cacheWrites = 0;
+		const renameSpy = vi.spyOn(fs, 'renameSync').mockImplementation((oldPath, newPath) => {
+			if (String(newPath) === cachePath) {
+				cacheWrites += 1;
+			}
+			return originalRenameSync(oldPath, newPath);
+		});
+
+		try {
+			const detailsById = await Effect.runPromise(freshGetWorkshopDetailsMap(workshopIDs));
+			expect(detailsById.size).toBe(51);
+		} finally {
+			renameSpy.mockRestore();
+		}
+
+		// Two 50-id chunks fetched, but the whole cache is written once.
+		expect(cacheWrites).toBe(1);
 	});
 
 	it('refetches snapshot entries whose installed manifest differs from the snapshot', async () => {

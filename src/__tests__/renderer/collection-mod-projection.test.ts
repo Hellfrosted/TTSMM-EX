@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { ModData } from '../../model';
-import { ModType, SessionMods, setupDescriptors } from '../../model';
+import { ModType, SessionMods, hydrateSessionMods } from '../../model';
 import { getDisplayedCollectionRecord, projectCollectionRowsWithErrors } from '../../renderer/collection-mod-display';
 import { getCollectionModDataList } from '../../renderer/collection-mod-list';
-import {
-	filterCollectionRows,
-	filterCollectionRowsByTags,
-	getCollectionRowFilterTags,
-	getVisibleCollectionRows
-} from '../../renderer/collection-mod-row-filter';
+import { filterCollectionRows, filterCollectionRowsByTags, getCollectionRowFilterTags } from '../../renderer/collection-mod-row-filter';
 import { getCollectionRows, getCollectionRowsWithMissingSelections } from '../../renderer/collection-mod-row-source';
 import { getCollectionSelectionState, setVisibleCollectionRowsSelected } from '../../renderer/collection-mod-selection';
 
@@ -25,7 +20,7 @@ describe('collection-mod-projection', () => {
 		const workshop = { uid: 'workshop:1', id: 'WorkshopOne', type: ModType.WORKSHOP };
 		const local = { uid: 'local:one', id: 'LocalOne', type: ModType.LOCAL };
 		const session = new SessionMods('', [workshop, local]);
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		expect(getCollectionRows(session)).toEqual([workshop, local]);
 	});
@@ -54,13 +49,36 @@ describe('collection-mod-projection', () => {
 		];
 		const session = sessionWithRows(rows);
 
-		expect(getVisibleCollectionRows(session, 'human')).toEqual([rows[0]]);
+		expect(filterCollectionRows(getCollectionRows(session), 'human')).toEqual([rows[0]]);
 		expect(filterCollectionRows(rows, 'bob')).toEqual([rows[1]]);
 		expect(filterCollectionRows(rows, 'customoverride')).toEqual([rows[1]]);
 		expect(filterCollectionRows(rows, 'he')).toEqual([rows[1]]);
 		expect(filterCollectionRows(rows, 'Better Future')).toEqual([rows[0]]);
 		expect(getCollectionRowFilterTags(rows[0])).toEqual(['Blocks', 'Better Future']);
 		expect(filterCollectionRowsByTags(rows, ['Better Future'])).toEqual([rows[0]]);
+	});
+
+	it('re-filters a row when overrides.tags is replaced on the same overrides object', () => {
+		const rows: ModData[] = [
+			{
+				uid: 'local:one',
+				id: 'LocalOne',
+				name: 'Utility Mod',
+				type: ModType.LOCAL,
+				overrides: {
+					tags: ['OriginalTag']
+				}
+			}
+		];
+
+		expect(filterCollectionRows(rows, 'originaltag')).toEqual(rows);
+		expect(filterCollectionRows(rows, 'freshtag')).toEqual([]);
+		expect(filterCollectionRowsByTags(rows, ['FreshTag'])).toEqual([]);
+
+		rows[0].overrides!.tags = ['FreshTag'];
+
+		expect(filterCollectionRows(rows, 'freshtag')).toEqual(rows);
+		expect(filterCollectionRowsByTags(rows, ['FreshTag'])).toEqual(rows);
 	});
 
 	it('filters rows by uid and workshop id text', () => {

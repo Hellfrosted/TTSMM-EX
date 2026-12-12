@@ -14,6 +14,7 @@ import type { WorkshopInventoryExpansionScanInput, WorkshopInventoryScanOutcome 
 
 const DEFAULT_MAX_WORKSHOP_PAGES = 10_000;
 const DEFAULT_WORKSHOP_PAGE_TIMEOUT = Duration.seconds(30);
+const DEFAULT_WORKSHOP_SCAN_TIMEOUT = Duration.minutes(5);
 
 function recordPageProgress(
 	pageNumber: number,
@@ -33,7 +34,7 @@ export function createEmptyWorkshopInventoryScanOutcome(): WorkshopInventoryScan
 	};
 }
 
-export const scanWorkshopInventoryExpansion = Effect.fnUntraced(function* ({
+const scanWorkshopInventoryExpansionProgram = Effect.fnUntraced(function* ({
 	buildWorkshopMod,
 	fetchSubscribedPage,
 	getDetailsForWorkshopModList,
@@ -107,4 +108,15 @@ export const scanWorkshopInventoryExpansion = Effect.fnUntraced(function* ({
 	});
 
 	return expansion.createScanOutcome();
+});
+
+export const scanWorkshopInventoryExpansion = Effect.fnUntraced(function* (
+	input: WorkshopInventoryExpansionScanInput
+): Effect.fn.Return<WorkshopInventoryScanOutcome, unknown, SteamPersonaCache> {
+	return yield* scanWorkshopInventoryExpansionProgram(input).pipe(
+		Effect.timeoutOrElse({
+			duration: DEFAULT_WORKSHOP_SCAN_TIMEOUT,
+			orElse: () => Effect.fail(new WorkshopPagingStalled(0, 'timeout'))
+		})
+	);
 });

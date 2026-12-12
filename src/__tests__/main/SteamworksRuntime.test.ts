@@ -28,6 +28,28 @@ describe('SteamworksRuntime', () => {
 		});
 	});
 
+	it('does not re-initialize Steamworks after a successful init', () => {
+		const init = vi.fn<() => boolean>(() => true);
+		const runtime = new SteamworksRuntime({ steamworks: { init } });
+
+		expect(runtime.tryInit()).toEqual({ inited: true, error: undefined, readiness: { kind: 'ready', retryable: false } });
+		expect(runtime.tryInit()).toEqual({ inited: true, error: undefined, readiness: { kind: 'ready', retryable: false } });
+		expect(init).toHaveBeenCalledTimes(1);
+	});
+
+	it('reports a false init result instead of clearing the error state', () => {
+		const init = vi.fn<() => boolean>().mockReturnValueOnce(false).mockReturnValueOnce(true);
+		const runtime = new SteamworksRuntime({ steamworks: { init } });
+
+		expect(runtime.tryInit()).toEqual({
+			inited: false,
+			error: 'Steamworks init returned false',
+			readiness: { kind: 'native-module-unavailable', retryable: true }
+		});
+		expect(runtime.tryInit()).toEqual({ inited: true, error: undefined, readiness: { kind: 'ready', retryable: false } });
+		expect(init).toHaveBeenCalledTimes(2);
+	});
+
 	it('classifies stable readiness outcomes from native initialization results', () => {
 		expect(classifySteamworksReadiness(true)).toEqual({ kind: 'ready', retryable: false });
 		expect(classifySteamworksReadiness(false, 'Error: greenworks unavailable')).toEqual({

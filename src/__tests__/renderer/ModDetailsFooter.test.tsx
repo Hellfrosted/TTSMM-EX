@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { type ModData, ModType, SessionMods, setupDescriptors } from '../../model';
+import { type ModData, ModType, SessionMods, hydrateSessionMods } from '../../model';
 import ModDetailsFooter from '../../renderer/components/collections/ModDetailsFooter';
 import { WORKSHOP_DEPENDENCY_SNAPSHOT_TTL_MS } from '../../shared/workshop-dependency-snapshot';
 import { createAppState } from './test-utils';
@@ -68,7 +68,7 @@ function createFooterContext(modData: ModData[], activeUids = modData.map((mod) 
 		mods,
 		activeCollection: { name: 'default', mods: activeUids }
 	});
-	setupDescriptors(mods, appState.config.userOverrides);
+	hydrateSessionMods(mods, appState.config.userOverrides);
 	const [currentRecord] = mods.foundMods;
 	if (!currentRecord) {
 		throw new Error('Expected a current footer mod record');

@@ -1,5 +1,4 @@
-import { getModDataDisplayId, getModDataDisplayName, type ModData, type SessionMods } from 'model';
-import { getCollectionRows } from './collection-mod-row-source';
+import { getModDataDisplayId, getModDataDisplayName, type ModData } from 'model';
 import { getAllCollectionTags, getCollectionTagSearchTexts } from './collection-tags';
 
 interface CachedRowFilterData {
@@ -11,6 +10,7 @@ interface CachedRowFilterData {
 	tags: string[] | undefined;
 	authors: string[] | undefined;
 	overrides: ModData['overrides'];
+	overrideTags: string[] | undefined;
 	displayNameLower: string | null;
 	displayIdLower: string | null;
 	uidLower: string;
@@ -37,7 +37,8 @@ function getRowFilterData(row: ModData): CachedRowFilterData {
 		cached.workshopID === row.workshopID &&
 		cached.tags === row.tags &&
 		cached.authors === row.authors &&
-		cached.overrides === row.overrides
+		cached.overrides === row.overrides &&
+		cached.overrideTags === row.overrides?.tags
 	) {
 		return cached;
 	}
@@ -53,6 +54,7 @@ function getRowFilterData(row: ModData): CachedRowFilterData {
 		tags: row.tags,
 		authors: row.authors,
 		overrides: row.overrides,
+		overrideTags: row.overrides?.tags,
 		displayNameLower: displayName?.toLowerCase() ?? null,
 		displayIdLower: displayId?.toLowerCase() ?? null,
 		uidLower: row.uid.toLowerCase(),
@@ -109,8 +111,4 @@ export function filterCollectionRows(rows: ModData[], searchString: string | und
 
 	const normalizedSearch = searchString.toLowerCase();
 	return rows.filter((row) => rowMatchesSearch(row, normalizedSearch));
-}
-
-export function getVisibleCollectionRows(session: SessionMods, searchString: string | undefined): ModData[] {
-	return filterCollectionRows(getCollectionRows(session), searchString);
 }

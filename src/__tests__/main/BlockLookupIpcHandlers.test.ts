@@ -93,4 +93,39 @@ describe('block lookup ipc handlers', () => {
 			expect.objectContaining({ phase: 'complete', percent: 100 })
 		);
 	});
+
+	it('does not abort the build when the progress sender throws or is destroyed', async () => {
+		const { invokeWithEvent } = createBlockLookupHandlerHarness();
+		const throwingSend = vi.fn<(...args: unknown[]) => void>(() => {
+			throw new Error('WebContents destroyed');
+		});
+
+		await expect(
+			invokeWithEvent(
+				ValidChannel.BLOCK_LOOKUP_BUILD_INDEX,
+				{
+					...createValidIpcEvent(),
+					sender: { send: throwingSend }
+				},
+				{ forceRebuild: true, modSources: [] }
+			)
+		).resolves.toEqual({
+			stats: expect.objectContaining({ blocks: 0, sources: 0 })
+		});
+
+		const destroyedSend = vi.fn<(...args: unknown[]) => void>();
+		await expect(
+			invokeWithEvent(
+				ValidChannel.BLOCK_LOOKUP_BUILD_INDEX,
+				{
+					...createValidIpcEvent(),
+					sender: { isDestroyed: () => true, send: destroyedSend }
+				},
+				{ forceRebuild: true, modSources: [] }
+			)
+		).resolves.toEqual({
+			stats: expect.objectContaining({ blocks: 0, sources: 0 })
+		});
+		expect(destroyedSend).not.toHaveBeenCalled();
+	});
 });

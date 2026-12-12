@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { CollectionManagerModalType, ModType, type ModData, type NotificationProps, SessionMods, setupDescriptors } from '../../model';
+import { CollectionManagerModalType, ModType, type ModData, type NotificationProps, SessionMods, hydrateSessionMods } from '../../model';
 import type { NotificationType } from '../../renderer/notification-channel';
 import { createAppState, createTestWrapper } from './test-utils';
 
@@ -36,7 +36,7 @@ describe('useCollectionWorkspace', () => {
 			allCollectionNames: new Set([activeCollection.name]),
 			mods
 		});
-		setupDescriptors(mods, appState.config.userOverrides);
+		hydrateSessionMods(mods, appState.config.userOverrides);
 		const launchMods = vi.fn<(mods: ModData[]) => Promise<void>>(async () => undefined);
 
 		const { result } = renderHook(

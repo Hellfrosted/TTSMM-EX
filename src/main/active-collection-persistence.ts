@@ -1,4 +1,5 @@
 import { Effect } from 'effect';
+import log from 'electron-log';
 import { type AppConfig, cloneCollection, type ModCollection } from '../model';
 import { collectionNamesEqual } from '../shared/collection-name';
 import { listCollectionsEffect, readCollectionFileEffect, updateCollectionFileEffect } from './collection-store';
@@ -53,7 +54,17 @@ export const readSavedActiveCollections = Effect.fnUntraced(function* (
 
 	const collections: ModCollection[] = [];
 	for (const name of collectionNames) {
-		const collection = yield* readCollectionFileEffect(userDataPath, name);
+		// One corrupt collection file must not brick loading every saved
+		// collection: log and skip it, like a missing file.
+		const collection = yield* readCollectionFileEffect(userDataPath, name).pipe(
+			Effect.catch((error) =>
+				Effect.sync(() => {
+					log.error(`Skipping saved collection "${name}" that failed to load`);
+					log.error(error);
+					return null;
+				})
+			)
+		);
 		if (collection) {
 			collections.push(collection);
 		}

@@ -13,9 +13,21 @@ interface UserDataPathProvider {
 	getUserDataPath: () => string;
 }
 
-function sendBlockLookupIndexProgress(event: { sender?: { send?: (channel: ValidChannel, progress: BlockLookupIndexProgress) => void } }) {
+function sendBlockLookupIndexProgress(event: {
+	sender?: {
+		isDestroyed?: () => boolean;
+		send?: (channel: ValidChannel, progress: BlockLookupIndexProgress) => void;
+	};
+}) {
 	return (progress: BlockLookupIndexProgress) => {
-		event.sender?.send?.(ValidChannel.BLOCK_LOOKUP_INDEX_PROGRESS, progress);
+		try {
+			if (event.sender?.isDestroyed?.()) {
+				return;
+			}
+			event.sender?.send?.(ValidChannel.BLOCK_LOOKUP_INDEX_PROGRESS, progress);
+		} catch {
+			// Sender was destroyed mid-build; progress is best-effort only.
+		}
 	};
 }
 

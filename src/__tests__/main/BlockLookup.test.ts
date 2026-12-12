@@ -1794,7 +1794,7 @@ describe('block lookup index', () => {
 		});
 	});
 
-	it('rejects unsupported native sidecar JSON output shapes', async () => {
+	it('reports unsupported native sidecar JSON output shapes as issue outcomes', async () => {
 		const tempDir = createTempDir('ttsmm-block-lookup-sidecar-unsupported-');
 		const bundlePath = path.join(tempDir, 'UnsupportedBundle_bundle');
 		const execFileSpy = vi
@@ -1832,21 +1832,74 @@ describe('block lookup index', () => {
 				return new childProcess.ChildProcess();
 			});
 
-		await expect(
-			Effect.runPromise(
-				extractBlockLookupBundleOutcomes([bundlePath], {
-					extractorPath: '/fake/block-lookup-extractor'
-				})
-			)
-		).rejects.toThrow('Block Lookup extractor returned an unsupported JSON shape');
-		await expect(
-			Effect.runPromise(
-				extractBlockLookupBundleOutcomes([bundlePath], {
-					extractorPath: '/fake/block-lookup-extractor'
-				})
-			)
-		).rejects.toThrow('Block Lookup extractor returned an unsupported JSON shape');
+		const firstOutcomes = await Effect.runPromise(
+			extractBlockLookupBundleOutcomes([bundlePath], {
+				extractorPath: '/fake/block-lookup-extractor'
+			})
+		);
+		const secondOutcomes = await Effect.runPromise(
+			extractBlockLookupBundleOutcomes([bundlePath], {
+				extractorPath: '/fake/block-lookup-extractor'
+			})
+		);
+
+		for (const outcomes of [firstOutcomes, secondOutcomes]) {
+			expect(outcomes.get(bundlePath)).toMatchObject({ status: 'issue', textAssets: [], previewAssets: [] });
+			expect(outcomes.get(bundlePath)?.issues.join(' ')).toContain('Block Lookup extractor returned an unsupported JSON shape');
+		}
 		expect(execFileSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('continues remaining batches when one native sidecar batch fails', async () => {
+		const tempDir = createTempDir('ttsmm-block-lookup-sidecar-batch-failure-');
+		const failedBundlePath = path.join(tempDir, 'FailedBundle_bundle');
+		const goodBundlePath = path.join(tempDir, 'GoodBundle_bundle');
+		vi.spyOn(childProcess, 'execFile').mockImplementation((_file, args, _options, callback) => {
+			const sourcePaths = Array.isArray(args) ? args : [];
+			if (sourcePaths.includes(failedBundlePath) && typeof callback === 'function') {
+				callback(new Error('stdout maxBuffer exceeded'), '', '');
+				return new childProcess.ChildProcess();
+			}
+			const stdout = JSON.stringify({
+				version: 2,
+				files: sourcePaths.map((sourcePath) => ({
+					sourcePath,
+					previewAssets: [],
+					textAssets: [
+						{
+							assetName: 'GoodBundle',
+							text: '{"Type":"NuterraBlock","Name":"Good Bundle Block","ID":21}'
+						}
+					],
+					errors: []
+				}))
+			});
+			if (typeof callback === 'function') {
+				callback(null, stdout, '');
+			}
+			return new childProcess.ChildProcess();
+		});
+
+		const outcomes = await Effect.runPromise(
+			extractBlockLookupBundleOutcomes([failedBundlePath, goodBundlePath], {
+				extractorPath: '/fake/block-lookup-extractor'
+			})
+		);
+
+		expect(outcomes.get(failedBundlePath)).toMatchObject({ status: 'issue', textAssets: [], previewAssets: [] });
+		expect(outcomes.get(failedBundlePath)?.issues.join(' ')).toContain('stdout maxBuffer exceeded');
+		expect(outcomes.get(goodBundlePath)).toEqual({
+			issues: [],
+			previewAssets: [],
+			sourcePath: goodBundlePath,
+			status: 'success',
+			textAssets: [
+				{
+					assetName: 'GoodBundle',
+					text: '{"Type":"NuterraBlock","Name":"Good Bundle Block","ID":21}'
+				}
+			]
+		});
 	});
 
 	it('batches native sidecar extraction so preview metadata cannot overflow one stdout buffer', async () => {

@@ -17,7 +17,7 @@ function createSource(sourcePath: string, sourceKind: BlockLookupSourceKind, siz
 }
 
 describe('block lookup index build policy', () => {
-	it('does not cache a source when extraction did not return a result', async () => {
+	it('fails the build naming a changed source with no extracted records', async () => {
 		const source = createSource('/mods/failing.bundle', 'bundle', 10, 20);
 		const index = {
 			version: BLOCK_LOOKUP_INDEX_VERSION,
@@ -29,17 +29,21 @@ describe('block lookup index build policy', () => {
 		const indexer = vi.fn<
 			(sources: readonly BlockLookupSourceRecord[]) => Effect.Effect<{ recordsBySourcePath: Map<string, BlockLookupRecord[]> }>
 		>(() => Effect.succeed({ recordsBySourcePath: new Map() }));
-		const first = await Effect.runPromise(
-			createBlockLookupIndexBuildPolicy(index, [source], false, {
-				indexBlockLookupSources: indexer
-			})
-		);
-		expect(first.index.sources).toEqual([]);
-		await Effect.runPromise(
-			createBlockLookupIndexBuildPolicy(first.index, [source], false, {
-				indexBlockLookupSources: indexer
-			})
-		);
+		await expect(
+			Effect.runPromise(
+				createBlockLookupIndexBuildPolicy(index, [source], false, {
+					indexBlockLookupSources: indexer
+				})
+			)
+		).rejects.toThrow(source.sourcePath);
+		// The previous index is unchanged, so a retry re-scans the source.
+		await expect(
+			Effect.runPromise(
+				createBlockLookupIndexBuildPolicy(index, [source], false, {
+					indexBlockLookupSources: indexer
+				})
+			)
+		).rejects.toThrow(source.sourcePath);
 		expect(indexer).toHaveBeenCalledTimes(2);
 	});
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { createModDependencyProjection, ModType, SessionMods, setupDescriptors } from '../../model';
+import { createModDependencyProjection, ModType, SessionMods, hydrateSessionMods } from '../../model';
 
 describe('mod dependency projection', () => {
 	it('projects unresolved dependency descriptors for display', () => {
@@ -11,7 +11,7 @@ describe('mod dependency projection', () => {
 			explicitIDDependencies: ['MissingMod']
 		};
 		const session = new SessionMods('', [dependent]);
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const projection = createModDependencyProjection(session, dependent);
 
@@ -50,7 +50,7 @@ describe('mod dependency projection', () => {
 			explicitIDDependencies: ['SharedMod']
 		};
 		const session = new SessionMods('', [dependency, duplicateDependency, dependent]);
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const dependencyProjection = createModDependencyProjection(session, dependency);
 		const dependentProjection = createModDependencyProjection(session, dependent);

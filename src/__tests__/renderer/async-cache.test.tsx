@@ -31,19 +31,13 @@ let useBuildBlockLookupIndexMutation!: BlockLookupCacheModule['useBuildBlockLook
 let useCacheMutation!: CacheMutationModule['useCacheMutation'];
 let applyAuthoritativeCollectionStateToCache!: CollectionCacheModule['applyAuthoritativeCollectionStateToCache'];
 let applyCollectionLifecycleResultToCache!: CollectionCacheModule['applyCollectionLifecycleResultToCache'];
-let readCollectionCache!: CollectionCacheModule['readCollectionCache'];
-let readCollectionsListCache!: CollectionCacheModule['readCollectionsListCache'];
-let useCollectionCacheValue!: CollectionCacheModule['useCollectionCacheValue'];
-let useCollectionsListCacheValue!: CollectionCacheModule['useCollectionsListCacheValue'];
 let useUpdateCollectionMutation!: CollectionCacheModule['useUpdateCollectionMutation'];
 let readConfigCache!: ConfigCacheModule['readConfigCache'];
-let useConfigCacheValue!: ConfigCacheModule['useConfigCacheValue'];
 let useWriteConfigMutation!: ConfigCacheModule['useWriteConfigMutation'];
 let readGameRunningCache!: GameStatusCacheModule['readGameRunningCache'];
 let createModMetadataScanRequest!: ModMetadataCacheModule['createModMetadataScanRequest'];
 let readModMetadataCache!: ModMetadataCacheModule['readModMetadataCache'];
 let persistConfigChange!: ConfigWriteModule['persistConfigChange'];
-let writeConfig!: ConfigWriteModule['writeConfig'];
 
 describe('renderer async cache', () => {
 	beforeEach(async () => {
@@ -77,19 +71,13 @@ describe('renderer async cache', () => {
 		useCacheMutation = cacheMutationModule.useCacheMutation;
 		applyAuthoritativeCollectionStateToCache = collectionModule.applyAuthoritativeCollectionStateToCache;
 		applyCollectionLifecycleResultToCache = collectionModule.applyCollectionLifecycleResultToCache;
-		readCollectionCache = collectionModule.readCollectionCache;
-		readCollectionsListCache = collectionModule.readCollectionsListCache;
-		useCollectionCacheValue = collectionModule.useCollectionCacheValue;
-		useCollectionsListCacheValue = collectionModule.useCollectionsListCacheValue;
 		useUpdateCollectionMutation = collectionModule.useUpdateCollectionMutation;
 		readConfigCache = configModule.readConfigCache;
-		useConfigCacheValue = configModule.useConfigCacheValue;
 		useWriteConfigMutation = configModule.useWriteConfigMutation;
 		readGameRunningCache = gameStatusModule.readGameRunningCache;
 		createModMetadataScanRequest = modMetadataModule.createModMetadataScanRequest;
 		readModMetadataCache = modMetadataModule.readModMetadataCache;
 		persistConfigChange = configWriteModule.persistConfigChange;
-		writeConfig = configWriteModule.writeConfig;
 	});
 
 	it('builds stable mod metadata scan requests from collections and overrides', () => {
@@ -153,40 +141,23 @@ describe('renderer async cache', () => {
 		await expect(readConfigCache()).resolves.toBe(storedConfig);
 		expect(window.electron.readConfig).toHaveBeenCalledTimes(1);
 
-		const configValue = renderHook(() => useConfigCacheValue());
-		expect(configValue.result.current).toBe(storedConfig);
-
 		const { result } = renderHook(() => useWriteConfigMutation());
 		await act(async () => {
 			await result.current.mutateAsync({ nextConfig, baseConfig: storedConfig });
 		});
 
 		expect(window.electron.updateConfig).toHaveBeenCalledWith(nextConfig, storedConfig);
-		expect(configValue.result.current).toEqual(nextConfig);
+		await expect(readConfigCache()).resolves.toEqual(nextConfig);
 	});
 
-	it('keeps accepted config and collection state when older reads finish', async () => {
+	it('keeps accepted config state when older reads finish', async () => {
 		let finishConfig!: (value: AppConfig | null) => void;
-		let finishList!: (value: string[]) => void;
-		let finishCollection!: (value: { name: string; mods: string[] } | null) => void;
 		vi.mocked(window.electron.readConfig).mockReturnValueOnce(
 			new Promise((resolve) => {
 				finishConfig = resolve;
 			})
 		);
-		vi.mocked(window.electron.readCollectionsList).mockReturnValueOnce(
-			new Promise((resolve) => {
-				finishList = resolve;
-			})
-		);
-		vi.mocked(window.electron.readCollection).mockReturnValueOnce(
-			new Promise((resolve) => {
-				finishCollection = resolve;
-			})
-		);
 		const configRead = readConfigCache();
-		const listRead = readCollectionsListCache();
-		const collectionRead = readCollectionCache('default');
 		const config = { ...DEFAULT_CONFIG, currentPath: '/settings' };
 		const collection = { name: 'default', mods: ['new'] };
 		applyAuthoritativeCollectionStateToCache({
@@ -197,11 +168,7 @@ describe('renderer async cache', () => {
 			config
 		});
 		finishConfig(DEFAULT_CONFIG);
-		finishList(['old']);
-		finishCollection({ name: 'default', mods: ['old'] });
 		await expect(configRead).resolves.toBe(config);
-		await expect(listRead).resolves.toEqual(['default']);
-		await expect(collectionRead).resolves.toBe(collection);
 	});
 
 	it('remains pending until all concurrent mutations finish', async () => {
@@ -237,18 +204,16 @@ describe('renderer async cache', () => {
 		};
 		const commit = vi.fn<(nextConfig: AppConfig) => void>();
 
-		await writeConfig(nextConfig);
-		expect(window.electron.updateConfig).toHaveBeenCalledWith(nextConfig);
-		expect(renderHook(() => useConfigCacheValue()).result.current).toEqual(nextConfig);
-
 		await expect(persistConfigChange(undefined, commit)).resolves.toBe(true);
 		expect(commit).not.toHaveBeenCalled();
 
 		await persistConfigChange(nextConfig, commit);
+		expect(window.electron.updateConfig).toHaveBeenCalledWith(nextConfig);
 		expect(commit).toHaveBeenCalledWith(nextConfig);
+		await expect(readConfigCache()).resolves.toEqual(nextConfig);
 	});
 
-	it('updates collection detail cache entries after collection content writes', async () => {
+	it('writes collection content through the update mutation', async () => {
 		const collection = { name: 'fresh', mods: ['local:mod-a'] };
 
 		const { result } = renderHook(() => useUpdateCollectionMutation());
@@ -260,23 +225,6 @@ describe('renderer async cache', () => {
 			collectionName: 'fresh',
 			mods: ['local:mod-a']
 		});
-		expect(renderHook(() => useCollectionCacheValue('fresh')).result.current).toEqual(collection);
-	});
-
-	it('loads collection list and details through the Effect Atom cache', async () => {
-		const storedCollection = { name: 'default', mods: ['local:mod-a'] };
-		vi.mocked(window.electron.readCollectionsList).mockResolvedValueOnce(['default']);
-		vi.mocked(window.electron.readCollection).mockResolvedValueOnce(storedCollection);
-
-		await expect(readCollectionsListCache()).resolves.toEqual(['default']);
-		await expect(readCollectionsListCache()).resolves.toEqual(['default']);
-		expect(window.electron.readCollectionsList).toHaveBeenCalledTimes(1);
-		expect(renderHook(() => useCollectionsListCacheValue()).result.current).toEqual(['default']);
-
-		await expect(readCollectionCache('default')).resolves.toBe(storedCollection);
-		await expect(readCollectionCache('default')).resolves.toBe(storedCollection);
-		expect(window.electron.readCollection).toHaveBeenCalledTimes(1);
-		expect(renderHook(() => useCollectionCacheValue('default')).result.current).toBe(storedCollection);
 	});
 
 	it('loads mod metadata through the Effect Atom cache and preserves force reload behavior', async () => {
@@ -333,7 +281,7 @@ describe('renderer async cache', () => {
 		expect(window.electron.isGameRunning).toHaveBeenCalledTimes(1);
 	});
 
-	it('applies successful Collection Lifecycle Command results to renderer cache projections', () => {
+	it('applies successful Collection Lifecycle Command results to renderer cache projections', async () => {
 		const defaultCollection = { name: 'default', mods: ['local:old'] };
 		const renamedCollection = { name: 'renamed', mods: ['local:new'] };
 		const nextConfig: AppConfig = {
@@ -359,10 +307,7 @@ describe('renderer async cache', () => {
 			config: nextConfig
 		});
 
-		expect(renderHook(() => useConfigCacheValue()).result.current).toEqual(nextConfig);
-		expect(renderHook(() => useCollectionsListCacheValue()).result.current).toEqual(['renamed']);
-		expect(renderHook(() => useCollectionCacheValue('renamed')).result.current).toBe(renamedCollection);
-		expect(renderHook(() => useCollectionCacheValue('default')).result.current).toBeUndefined();
+		await expect(readConfigCache()).resolves.toEqual(nextConfig);
 	});
 
 	it('loads Block Lookup bootstrap and search through named cache helpers', async () => {

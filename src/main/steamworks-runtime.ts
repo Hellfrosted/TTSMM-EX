@@ -61,9 +61,12 @@ export class SteamworksRuntime {
 	}
 
 	tryInit(): SteamworksStatus {
+		if (this.steamworksInited) {
+			return this.getStatus();
+		}
 		try {
 			this.steamworksInited = this.steamworks.init();
-			this.steamworksError = undefined;
+			this.steamworksError = this.steamworksInited ? undefined : 'Steamworks init returned false';
 		} catch (error) {
 			this.steamworksInited = false;
 			this.steamworksError = String(error);

@@ -76,6 +76,40 @@ describe('getPublicSubscribedTechsProgram', () => {
 		expect(fetchImpl).toHaveBeenCalledTimes(1);
 	});
 
+	it('recomputes the remaining deadline on retry and times out instead of retrying past it', async () => {
+		let clock = 1_000;
+		const fetchImpl = vi.fn<typeof fetch>(async () => {
+			clock = 100_000;
+			throw new Error('offline');
+		});
+
+		await expect(
+			Effect.runPromise(getPublicSubscribedTechsProgram([], optionsWith(fetchImpl, { now: () => clock })))
+		).rejects.toMatchObject({
+			_tag: 'WorkshopFallbackFailure',
+			reason: 'timeout'
+		});
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+	});
+
+	it('returns accumulated results when a later batch times out', async () => {
+		let clock = 1_000;
+		const fetchImpl = vi.fn<typeof fetch>(async () => {
+			clock = 100_000;
+			return response(techPayload);
+		});
+		const warnings: string[] = [];
+		const ids = Array.from({ length: 101 }, (_, index) => BigInt(index + 1));
+
+		const details = await Effect.runPromise(
+			getPublicSubscribedTechsProgram(warnings, optionsWith(fetchImpl, { getSubscribedIds: () => ids, now: () => clock }))
+		);
+
+		expect(details).toMatchObject([{ publishedFileId: BigInt(publishedId), title: 'A Tech' }]);
+		expect(warnings).toContain('Workshop Tech Candidate discovery returned incomplete results. Some items may not be public.');
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+	});
+
 	it('fails with a timeout when the deadline has passed', async () => {
 		const fetchImpl = vi.fn<typeof fetch>(async () => response(techPayload));
 		let clock = 1_000;

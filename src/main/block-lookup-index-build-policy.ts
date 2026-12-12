@@ -1,4 +1,6 @@
 import { Effect } from 'effect';
+import log from 'electron-log';
+import { toEffectOperationError } from 'shared/effect-errors';
 import {
 	BLOCK_LOOKUP_INDEX_VERSION,
 	type BlockLookupIndexProgressCallback,
@@ -87,6 +89,7 @@ function collectIndexResults(
 	const nextRecords: BlockLookupRecord[] = [];
 	const nextSources: BlockLookupIndexSource[] = [];
 	const changedRecords: BlockLookupRecord[] = [];
+	const missingChangedSourcePaths: string[] = [];
 	let scanned = 0;
 	let skipped = 0;
 	const taskCount = tasks.length;
@@ -103,6 +106,8 @@ function collectIndexResults(
 				nextSources.push(createBlockLookupSourceIndexRecord(source));
 				changedRecords.push(...records);
 				nextRecords.push(...records);
+			} else {
+				missingChangedSourcePaths.push(source.sourcePath);
 			}
 		}
 		reportBlockLookupIndexProgress(
@@ -114,7 +119,7 @@ function collectIndexResults(
 		);
 	}
 
-	return { nextRecords, nextSources, changedRecords, scanned, skipped };
+	return { nextRecords, nextSources, changedRecords, scanned, skipped, missingChangedSourcePaths };
 }
 
 export const createBlockLookupIndexBuildPolicy = Effect.fnUntraced(function* (
@@ -165,11 +170,16 @@ export const createBlockLookupIndexBuildPolicy = Effect.fnUntraced(function* (
 		);
 	}
 
-	const { nextRecords, nextSources, changedRecords, scanned, skipped } = collectIndexResults(
+	const { nextRecords, nextSources, changedRecords, scanned, skipped, missingChangedSourcePaths } = collectIndexResults(
 		indexPlan.tasks,
 		indexedSources.recordsBySourcePath,
 		options.onProgress
 	);
+	if (missingChangedSourcePaths.length > 0) {
+		const message = `Block Lookup extraction returned no records for changed source(s): ${missingChangedSourcePaths.join(', ')}`;
+		log.error(message);
+		return yield* Effect.fail(toEffectOperationError('build block lookup index', missingChangedSourcePaths, message));
+	}
 
 	const previewCompletedRecords = renderedPreviewsEnabled
 		? yield* assignModBundleRenderedPreviewsToRecords(nextRecords, nextSources, options, extractBlockLookupBundleOutcomesImpl)

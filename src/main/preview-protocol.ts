@@ -90,7 +90,18 @@ export function resolvePreviewImageRequest(requestUrl: string): string | null {
 		if (!isAllowedPreviewFileName(expectedFilename)) {
 			return null;
 		}
-		if (!fs.existsSync(resolvedPath)) {
+		try {
+			const realPath = normalizePreviewPath(fs.realpathSync(resolvedPath));
+			const owningDirectory = path.dirname(resolvedPath);
+			const relativeRealPath = path.relative(owningDirectory, realPath);
+			if (relativeRealPath.startsWith('..') || path.isAbsolute(relativeRealPath)) {
+				log.warn(`Rejected preview path outside mod directory: ${resolvedPath}`);
+				return null;
+			}
+			if (!isAllowedPreviewFileName(path.basename(realPath))) {
+				return null;
+			}
+		} catch {
 			return null;
 		}
 		return resolvedPath;
@@ -127,6 +138,21 @@ export function resolveBlockLookupPreviewImageRequest(requestUrl: string, userDa
 			return null;
 		}
 		if (!isAllowedBlockLookupPreviewFileName(resolvedPath) || !fs.existsSync(resolvedPath)) {
+			return null;
+		}
+		try {
+			const realPath = normalizePreviewPath(fs.realpathSync(resolvedPath));
+			let realCacheRoot = cacheRoot;
+			try {
+				realCacheRoot = normalizePreviewPath(fs.realpathSync(cacheRoot));
+			} catch {
+				// Fall back to the lexical cache root.
+			}
+			const relativeRealPath = path.relative(realCacheRoot, realPath);
+			if (!relativeRealPath || relativeRealPath.startsWith('..') || path.isAbsolute(relativeRealPath)) {
+				return null;
+			}
+		} catch {
 			return null;
 		}
 		return resolvedPath;

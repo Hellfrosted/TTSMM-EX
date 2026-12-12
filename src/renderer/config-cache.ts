@@ -1,4 +1,3 @@
-import { useAtomRef } from '@effect/atom-react';
 import { Effect } from 'effect';
 import * as AtomRef from 'effect/reactivity/AtomRef';
 import type { AppConfig } from 'model';
@@ -12,10 +11,6 @@ let configCacheGeneration = 0;
 export function setConfigCacheData(config: AppConfig | null | undefined) {
 	configCacheGeneration++;
 	configCacheRef.set(config);
-}
-
-export function useConfigCacheValue() {
-	return useAtomRef(configCacheRef);
 }
 
 export async function readConfigCache(): Promise<AppConfig | null> {

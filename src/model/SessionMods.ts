@@ -80,12 +80,6 @@ export function getDependents(session: SessionMods, mod: ModData): ModDescriptor
 	return getModDependentDescriptors(session.dependencyGraph, mod);
 }
 
-// This exists because IPC communication means objects must be deserialized from main to renderer
-// This means that object refs are not carried over, and so relying on it as a unique ID will fail
-export function setupDescriptors(session: SessionMods, overrides: Map<string, ModDataOverride>, options: ModDependencyGraphOptions = {}) {
-	hydrateSessionMods(session, overrides, options);
-}
-
 export function getByUID(session: SessionMods, uid: string) {
 	return session.modIdToModDataMap.get(uid);
 }

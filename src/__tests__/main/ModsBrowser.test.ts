@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Duration, Effect } from 'effect';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -294,6 +294,65 @@ describe('refreshModsBrowserCatalogueFromWebApi', () => {
 		expect(upsertEntries.mock.calls[0]?.[0].map((entry) => entry.title)).toEqual(['Title 2052075480', 'Title 2087949431']);
 		expect(upsertEntries.mock.calls[0]?.[0][0]?.fetchedAt).toBe(777);
 	});
+
+	it('upserts after each chunk instead of accumulating to the end', async () => {
+		const entries = Array.from({ length: 51 }, (_, index) => makeEntry({ workshopID: String(2000000000 + index) }));
+		const fetchPage = vi.fn<(ids: string[]) => Effect.Effect<unknown, ModsBrowserRefreshFailure>>((ids) =>
+			Effect.succeed({
+				response: {
+					publishedfiledetails: ids.map((id) => ({ publishedfileid: id, result: 1, title: `Title ${id}` }))
+				}
+			})
+		);
+		const upsertEntries = vi.fn<(next: readonly WorkshopMetadataCacheEntry[]) => Effect.Effect<void, unknown>>(() => Effect.void);
+
+		const refreshedCount = await Effect.runPromise(
+			refreshModsBrowserCatalogueFromWebApi({
+				fetchPage,
+				getEntries: () => entries,
+				now: () => 777,
+				upsertEntries
+			})
+		);
+
+		expect(refreshedCount).toBe(51);
+		expect(upsertEntries).toHaveBeenCalledTimes(2);
+		expect(upsertEntries.mock.calls[0]?.[0]).toHaveLength(50);
+		expect(upsertEntries.mock.calls[1]?.[0]).toHaveLength(1);
+	});
+
+	it('fails with a web-api timeout after the overall deadline, keeping earlier chunks persisted', async () => {
+		const entries = Array.from({ length: 51 }, (_, index) => makeEntry({ workshopID: String(2000000000 + index) }));
+		let clock = 0;
+		const fetchPage = vi.fn<(ids: string[]) => Effect.Effect<unknown, ModsBrowserRefreshFailure>>((ids) =>
+			Effect.sync(() => {
+				clock = 121_000;
+				return {
+					response: {
+						publishedfiledetails: ids.map((id) => ({ publishedfileid: id, result: 1, title: `Title ${id}` }))
+					}
+				};
+			})
+		);
+		const upsertEntries = vi.fn<(next: readonly WorkshopMetadataCacheEntry[]) => Effect.Effect<void, unknown>>(() => Effect.void);
+
+		const attempt = Effect.runPromise(
+			refreshModsBrowserCatalogueFromWebApi({
+				fetchPage,
+				getEntries: () => entries,
+				now: () => clock,
+				upsertEntries
+			})
+		);
+
+		await expect(attempt).rejects.toMatchObject({
+			cause: expect.objectContaining({ message: expect.stringContaining('timed out') })
+		});
+		await expect(attempt).rejects.toBeInstanceOf(ModsBrowserRefreshFailure);
+		expect(fetchPage).toHaveBeenCalledTimes(1);
+		expect(upsertEntries).toHaveBeenCalledTimes(1);
+		expect(upsertEntries.mock.calls[0]?.[0]).toHaveLength(50);
+	});
 });
 
 describe('refreshModsBrowserCatalogueFromSteamworks', () => {
@@ -391,6 +450,33 @@ describe('refreshModsBrowserCatalogueFromSteamworks', () => {
 		await expect(attempt).rejects.toBeInstanceOf(ModsBrowserRefreshFailure);
 		await expect(attempt).rejects.toMatchObject({ cause: expect.any(WorkshopPagingStalled) });
 		expect(fetchDetails).not.toHaveBeenCalled();
+	});
+
+	it('fails with a typed paging stall when the overall discovery deadline passes even though pages keep succeeding', async () => {
+		vi.useFakeTimers();
+		try {
+			const attempt = Effect.runPromise(
+				refreshModsBrowserCatalogueFromSteamworks({
+					fetchPage: (pageNum) =>
+						Effect.sleep(Duration.seconds(40)).pipe(
+							Effect.as({
+								items: [createWorkshopDetails({ publishedFileId: BigInt(pageNum) })],
+								numReturned: 1,
+								totalItems: 10_000
+							})
+						)
+				}).pipe(Effect.flip)
+			);
+
+			await vi.advanceTimersByTimeAsync(3 * 60_000 + 1_000);
+			const error = await attempt;
+
+			expect(error).toBeInstanceOf(ModsBrowserRefreshFailure);
+			expect(error.cause).toBeInstanceOf(WorkshopPagingStalled);
+			expect(error.cause).toMatchObject({ pageNum: 0, reason: 'timeout' });
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

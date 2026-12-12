@@ -414,7 +414,8 @@ function continueDraftLaunchRequest(
 	if (launchReadiness.blockers.includes('validation-failed')) {
 		effects.push({
 			type: 'open-validation-modal',
-			modalType: CollectionManagerModalType.ERRORS_FOUND
+			modalType:
+				state.validationResult?.outcome === 'warnings' ? CollectionManagerModalType.WARNINGS_FOUND : CollectionManagerModalType.ERRORS_FOUND
 		});
 		return;
 	}

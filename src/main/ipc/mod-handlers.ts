@@ -105,12 +105,15 @@ export function createReadModMetadataHandler(
 	scanInventory: ScanModInventory = scanModInventoryProgram,
 	contextMenuRecords?: ModContextMenuRecordStore
 ) {
+	let readModMetadataRequestId = 0;
 	return async (
 		event: { sender: WebContents },
 		localDir: string | undefined,
 		allKnownMods: string[],
 		options?: { treatNuterraSteamBetaAsEquivalent?: boolean }
 	): Promise<SessionMods> => {
+		const requestId = readModMetadataRequestId + 1;
+		readModMetadataRequestId = requestId;
 		const validatedPayload = parseReadModMetadataPayload(
 			ValidChannel.READ_MOD_METADATA,
 			localDir,
@@ -128,7 +131,9 @@ export function createReadModMetadataHandler(
 					treatNuterraSteamBetaAsEquivalent: scanRequest.treatNuterraSteamBetaAsEquivalent
 				})
 			);
-			contextMenuRecords?.replace(modsList);
+			if (requestId === readModMetadataRequestId) {
+				contextMenuRecords?.replace(modsList);
+			}
 			return new SessionMods(scanRequest.localPath, modsList);
 		} catch (error) {
 			log.error('Failed to get mod info:');

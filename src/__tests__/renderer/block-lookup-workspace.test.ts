@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { ModType, SessionMods, setupDescriptors } from '../../model';
+import { ModType, SessionMods, hydrateSessionMods } from '../../model';
 import {
 	collectBlockLookupModSources,
 	createBlockLookupBuildRequest,
@@ -67,7 +67,7 @@ describe('block-lookup-workspace', () => {
 			},
 			{ uid: 'local:no-path', id: 'c', name: 'No Path', type: ModType.LOCAL }
 		]);
-		setupDescriptors(mods, new Map());
+		hydrateSessionMods(mods, new Map());
 
 		expect(collectBlockLookupModSources({ mods })).toEqual([
 			{ uid: 'local:a', id: 'a', name: 'Local A', path: '/mods/a', workshopID: undefined },

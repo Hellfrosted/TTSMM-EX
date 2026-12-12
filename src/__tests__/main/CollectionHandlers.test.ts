@@ -106,6 +106,37 @@ describe('collection handlers', () => {
 		expect(fs.existsSync(journal)).toBe(false);
 	});
 
+	it('still returns a committed success when clearing the journal repeatedly fails', async () => {
+		updateCollectionFile(tempDir, { name: 'default', mods: ['local:old'] });
+		const config = createTestAppConfig({
+			activeCollection: 'default',
+			workshopID: 1n,
+			treatNuterraSteamBetaAsEquivalent: true
+		});
+		writeConfigFile(path.join(tempDir, 'config.json'), config);
+		const journal = path.join(tempDir, 'collection-lifecycle-journal.json');
+		const originalRmSync = fs.rmSync;
+		const rmSpy = vi.spyOn(fs, 'rmSync').mockImplementation((...args: Parameters<typeof fs.rmSync>) => {
+			if (String(args[0]) === journal) {
+				throw new Error('remove failed');
+			}
+			originalRmSync(...args);
+			return undefined;
+		});
+		const { invoke } = createCollectionHandlerHarness(tempDir);
+		try {
+			const result = await invoke(ValidChannel.CREATE_COLLECTION_LIFECYCLE, { config, name: 'new', mods: [] });
+			expect(result).toMatchObject({ ok: true });
+		} finally {
+			rmSpy.mockRestore();
+		}
+		// The journal was quarantined aside instead of being left to roll the
+		// committed operation back on the next transaction.
+		expect(fs.existsSync(journal)).toBe(false);
+		expect(fs.readdirSync(tempDir).some((name) => name.startsWith('collection-lifecycle-journal.corrupt-'))).toBe(true);
+		await expect(invoke(ValidChannel.READ_COLLECTION, 'new')).resolves.toEqual({ name: 'new', mods: [] });
+	});
+
 	it('returns null for a missing collection file', () => {
 		expect(readCollectionFile(tempDir, 'missing')).toBeNull();
 		expect(fs.existsSync(path.join(tempDir, 'collections'))).toBe(true);
@@ -392,5 +423,38 @@ describe('collection handlers', () => {
 			collectionNames: ['alpha'],
 			config: { activeCollection: 'alpha' }
 		});
+	});
+
+	it('quarantines a corrupt config at startup and falls back to the request config', async () => {
+		updateCollectionFile(tempDir, { name: 'alpha', mods: ['local:a'] });
+		fs.writeFileSync(path.join(tempDir, 'config.json'), '{ bad json', 'utf8');
+		const { invoke } = createCollectionHandlerHarness(tempDir);
+
+		const result = await invoke(ValidChannel.RESOLVE_STARTUP_COLLECTION, {
+			config: {
+				closeOnLaunch: false,
+				language: 'english',
+				gameExec: '',
+				workshopID: BigInt(2790161231),
+				logsDir: '',
+				activeCollection: 'alpha',
+				steamMaxConcurrency: 5,
+				currentPath: '/collections/main',
+				viewConfigs: {},
+				ignoredValidationErrors: new Map(),
+				userOverrides: new Map(),
+				treatNuterraSteamBetaAsEquivalent: true
+			}
+		});
+
+		expect(result).toMatchObject({
+			ok: true,
+			activeCollection: { name: 'alpha', mods: ['local:a'] },
+			config: { activeCollection: 'alpha' }
+		});
+		expect(fs.existsSync(path.join(tempDir, 'config.json'))).toBe(false);
+		const quarantined = fs.readdirSync(tempDir).filter((name) => name.startsWith('config.json.corrupt-'));
+		expect(quarantined).toHaveLength(1);
+		expect(fs.readFileSync(path.join(tempDir, quarantined[0]), 'utf8')).toBe('{ bad json');
 	});
 });

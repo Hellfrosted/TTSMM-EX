@@ -1,4 +1,5 @@
 import { Effect } from 'effect';
+import log from 'electron-log';
 import fs from 'fs';
 import path from 'path';
 import { isValidCollectionName } from '../shared/collection-name';
@@ -46,6 +47,21 @@ export function beginCollectionLifecycleJournal(root: string, names: string[]): 
 
 export function clearCollectionLifecycleJournal(root: string): void {
 	fs.rmSync(journalPath(root), { force: true });
+}
+
+// Best-effort: moves an unusable journal aside so it cannot brick later
+// transactions; returns the quarantine path when the rename succeeded.
+export function quarantineCollectionLifecycleJournal(root: string): string | undefined {
+	const filepath = journalPath(root);
+	const quarantinedPath = path.join(root, `collection-lifecycle-journal.corrupt-${Date.now()}.json`);
+	try {
+		fs.renameSync(filepath, quarantinedPath);
+		return quarantinedPath;
+	} catch (error) {
+		log.error(`Failed to quarantine collection lifecycle journal at ${filepath}`);
+		log.error(error);
+		return undefined;
+	}
 }
 
 function validateJournalFiles(record: Journal): void {
@@ -100,7 +116,17 @@ function parseJournal(journal: unknown): Journal {
 export function recoverCollectionLifecycleJournal(root: string): void {
 	const filepath = journalPath(root);
 	if (!fs.existsSync(filepath)) return;
-	const record = parseJournal(JSON.parse(fs.readFileSync(filepath, 'utf8')));
+	let record: Journal;
+	try {
+		record = parseJournal(JSON.parse(fs.readFileSync(filepath, 'utf8')));
+	} catch (error) {
+		// A journal that cannot be parsed or validated must not reject every
+		// later transaction forever: quarantine it and proceed as if absent.
+		log.error(`Quarantining unusable collection lifecycle journal at ${filepath}`);
+		log.error(error);
+		quarantineCollectionLifecycleJournal(root);
+		return;
+	}
 	for (const name of matchingFiles(root, record.names)) {
 		if (!Object.hasOwn(record.files, name)) fs.unlinkSync(path.join(collectionsPath(root), name));
 	}

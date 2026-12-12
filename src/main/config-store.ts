@@ -1,5 +1,6 @@
-import { Effect } from 'effect';
+import { Cause, Effect } from 'effect';
 import log from 'electron-log';
+import fs from 'fs';
 import path from 'path';
 
 import type { AppConfig } from '../model';
@@ -49,6 +50,56 @@ export const readConfigFileEffect = Effect.fnUntraced(function* (
 export function readConfigFile(filepath: string, isDevelopment: boolean): AppConfig | null {
 	return Effect.runSync(readConfigFileEffect(filepath, isDevelopment));
 }
+
+function isConfigParseFailure(error: unknown): boolean {
+	const seen = new Set<unknown>();
+	let current: unknown = error;
+	while (current && typeof current === 'object' && !seen.has(current)) {
+		seen.add(current);
+		if (current instanceof SyntaxError) {
+			return true;
+		}
+		const message = 'message' in current && typeof current.message === 'string' ? current.message : '';
+		if (message.includes('Config file must contain an object')) {
+			return true;
+		}
+		current = 'cause' in current ? current.cause : undefined;
+	}
+	return false;
+}
+
+// Best-effort: moves a corrupt config aside so startup can fall back to the
+// request/default config instead of failing forever.
+export function quarantineCorruptConfigFile(filepath: string): string | undefined {
+	const quarantinedPath = `${filepath}.corrupt-${Date.now()}`;
+	try {
+		fs.renameSync(filepath, quarantinedPath);
+		return quarantinedPath;
+	} catch (error) {
+		log.error(`Failed to quarantine corrupt config file at ${filepath}`);
+		log.error(error);
+		return undefined;
+	}
+}
+
+// Startup-only read: a config that fails to parse is quarantined and treated
+// as missing; non-parse failures still propagate. Other callers keep using
+// readConfigFileEffect and see the failure.
+export const readConfigFileForStartupEffect = Effect.fnUntraced(function* (
+	filepath: string,
+	isDevelopment: boolean
+): Effect.fn.Return<AppConfig | null, Error> {
+	return yield* readConfigFileEffect(filepath, isDevelopment).pipe(
+		Effect.catchCause((cause) => {
+			if (!isConfigParseFailure(Cause.squash(cause))) {
+				return Effect.failCause(cause);
+			}
+			const quarantinedPath = quarantineCorruptConfigFile(filepath);
+			log.error(`Quarantined corrupt config file at ${filepath}${quarantinedPath ? ` to ${quarantinedPath}` : ''}`);
+			return Effect.succeed(null);
+		})
+	);
+});
 
 function serializeConfig(config: AppConfig): AppConfig {
 	return normalizeAppConfig(config, process.platform);

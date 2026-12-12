@@ -15,7 +15,7 @@ import Steamworks from '../../main/steamworks';
 import { EResult, UGCItemState } from '../../main/steamworks/types';
 import { runSteamworksAction } from '../../main/workshop-actions';
 import { fetchWorkshopDependencySnapshot } from '../../main/workshop-dependencies';
-import { ModType } from '../../model';
+import { ModData, ModType } from '../../model';
 import { ValidChannel } from '../../shared/ipc';
 
 vi.mock('../../main/mod-fetcher', async () => {
@@ -31,6 +31,14 @@ vi.mock('../../main/mod-fetcher', async () => {
 		})
 	};
 });
+
+function createDeferred<T>() {
+	let resolvePromise!: (value: T) => void;
+	const promise = new Promise<T>((resolve) => {
+		resolvePromise = resolve;
+	});
+	return { promise, resolve: resolvePromise };
+}
 
 function getSubmenuItems(item: MenuItemConstructorOptions | undefined): MenuItemConstructorOptions[] {
 	if (!item || !Array.isArray(item.submenu)) {
@@ -102,6 +110,18 @@ describe('mod handlers', () => {
 			const next = Effect.runPromise(runSteamworksAction(undefined, 'failed', start, logger, 'test-item'));
 			complete?.(EResult.k_EResultOK);
 			expect(await next).toBe(true);
+
+			// If the native callback never arrives, the slot frees after a second timeout.
+			const lingering = Effect.runPromise(runSteamworksAction(undefined, 'failed', start, logger, 'test-item'));
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(await lingering).toBe(false);
+			expect(await Effect.runPromise(runSteamworksAction(undefined, 'failed', start, logger, 'test-item'))).toBe(false);
+			expect(start).toHaveBeenCalledTimes(3);
+			await vi.advanceTimersByTimeAsync(30_000);
+			const afterGrace = Effect.runPromise(runSteamworksAction(undefined, 'failed', start, logger, 'test-item'));
+			expect(start).toHaveBeenCalledTimes(4);
+			complete?.(EResult.k_EResultOK);
+			expect(await afterGrace).toBe(true);
 		} finally {
 			complete?.(EResult.k_EResultOK);
 			vi.useRealTimers();
@@ -571,6 +591,35 @@ describe('mod handlers', () => {
 
 		expect(scanInventory).toHaveBeenCalledTimes(1);
 		expect(scanInventory).toHaveBeenCalledWith(expect.objectContaining({ knownWorkshopMods: [42n], localPath: 'C:\\mods' }));
+	});
+
+	it('does not replace context-menu records from an older scan finishing last', async () => {
+		const firstScan = createDeferred<ModData[]>();
+		const secondScan = createDeferred<ModData[]>();
+		const scanInventory = vi
+			.fn<typeof scanModInventoryProgram>()
+			.mockImplementationOnce(() => Effect.promise(() => firstScan.promise))
+			.mockImplementationOnce(() => Effect.promise(() => secondScan.promise));
+		const replace = vi.fn<(mods: Iterable<ModData>) => void>();
+		const handler = createReadModMetadataHandler(scanInventory, {
+			get: () => undefined,
+			replace
+		});
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- event stub carries only an empty sender; the handler passes it through to the scan.
+		const event = { sender: {} as never };
+		const firstMods: ModData[] = [{ uid: 'workshop:1', id: 'First', type: ModType.WORKSHOP, workshopID: 1n }];
+		const secondMods: ModData[] = [{ uid: 'workshop:2', id: 'Second', type: ModType.WORKSHOP, workshopID: 2n }];
+
+		const first = handler(event, 'C:\\mods', []);
+		const second = handler(event, 'C:\\mods', []);
+		secondScan.resolve(secondMods);
+		await second;
+		expect(replace).toHaveBeenCalledTimes(1);
+		expect(replace).toHaveBeenCalledWith(secondMods);
+
+		firstScan.resolve(firstMods);
+		await first;
+		expect(replace).toHaveBeenCalledTimes(1);
 	});
 
 	it('preserves Steam metadata when refreshing workshop state from the context menu', async () => {

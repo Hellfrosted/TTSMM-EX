@@ -1,3 +1,4 @@
+import log from 'electron-log';
 import type { IpcMain } from 'electron';
 import { app } from 'electron';
 
@@ -8,11 +9,12 @@ import { saveExistingCollectionContent } from '../collection-content-save';
 import {
 	beginCollectionLifecycleJournal,
 	clearCollectionLifecycleJournal,
+	quarantineCollectionLifecycleJournal,
 	recoverCollectionLifecycleJournal
 } from '../collection-lifecycle-journal';
 import { type CollectionLifecycleCommand, runCollectionLifecycle } from '../collection-lifecycle-service';
 import { listCollectionsEffect, readCollectionFileEffect } from '../collection-store';
-import { configFilePath, readConfigFileEffect } from '../config-store';
+import { configFilePath, readConfigFileEffect, readConfigFileForStartupEffect } from '../config-store';
 import { runConfigTransaction } from '../config-transaction';
 import { runMain } from '../runtime';
 import { resolveStartupCollection } from '../startup-collection-resolution';
@@ -86,8 +88,23 @@ function runAuthoritativeLifecycle(userDataPath: string, command: CollectionLife
 			}
 			throw error;
 		}
-		if (result.ok) clearCollectionLifecycleJournal(userDataPath);
-		else recoverCollectionLifecycleJournal(userDataPath);
+		if (result.ok) {
+			// Cleanup must never discard a committed success: a journal left
+			// behind would silently roll the operation back on the next
+			// transaction. Retry once, then quarantine best-effort.
+			try {
+				clearCollectionLifecycleJournal(userDataPath);
+			} catch (firstError) {
+				try {
+					clearCollectionLifecycleJournal(userDataPath);
+				} catch (secondError) {
+					log.error('Failed to clear collection lifecycle journal after a committed operation; quarantining it');
+					log.error(firstError);
+					log.error(secondError);
+					quarantineCollectionLifecycleJournal(userDataPath);
+				}
+			}
+		} else recoverCollectionLifecycleJournal(userDataPath);
 		return result;
 	});
 }
@@ -171,7 +188,7 @@ export function registerCollectionHandlers(
 		const startupRequest = parseStartupCollectionResolutionRequest(ValidChannel.RESOLVE_STARTUP_COLLECTION, request);
 		const userDataPath = getUserDataPath();
 		return runConfigTransaction(userDataPath, async () => {
-			const stored = await runMain(readConfigFileEffect(configFilePath(userDataPath), false));
+			const stored = await runMain(readConfigFileForStartupEffect(configFilePath(userDataPath), false));
 			return runMain(resolveStartupCollection(userDataPath, stored ?? startupRequest.config));
 		});
 	});

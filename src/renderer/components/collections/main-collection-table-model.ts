@@ -111,7 +111,7 @@ interface SortOrderCacheEntry {
 const sortOrderCaches = new Map<MainCollectionCompare, SortOrderCacheEntry>();
 const SORTER_FINGERPRINTS = new Map<MainCollectionCompare, (row: DisplayModData) => string>([
 	[compareModDataDisplayName, (row) => getModDataDisplayName(row) ?? ''],
-	[compareModDataDisplayId, (row) => getModDataDisplayId(row) ?? ''],
+	[compareModDataDisplayId, (row) => `${row.workshopID !== undefined ? 'workshop:' : 'local:'}${getModDataDisplayId(row) ?? ''}`],
 	[compareModDataAuthors, (row) => (row.authors ? JSON.stringify(row.authors) : '')]
 ]);
 

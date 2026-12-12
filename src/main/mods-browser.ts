@@ -17,8 +17,10 @@ import { applyWorkshopRuntimeState } from './workshop-actions';
 
 const TERRATECH_APP_ID = Number(TERRATECH_STEAM_APP_ID);
 const CATALOGUE_PAGE_TIMEOUT = Duration.seconds(30);
+const CATALOGUE_TOTAL_TIMEOUT = Duration.minutes(3);
 const STEAM_WEB_API_PAGE_SIZE = 50;
 const STEAM_WEB_API_TIMEOUT_MS = 30_000;
+const STEAM_WEB_API_TOTAL_TIMEOUT_MS = 120_000;
 const MAX_CATALOGUE_PAGES = 100;
 
 export interface ModsBrowserRuntimeState {
@@ -201,6 +203,10 @@ export const refreshModsBrowserCatalogueFromSteamworks = Effect.fnUntraced(funct
 	});
 
 	return yield* program().pipe(
+		Effect.timeoutOrElse({
+			duration: CATALOGUE_TOTAL_TIMEOUT,
+			orElse: () => Effect.fail(new WorkshopPagingStalled(0, 'timeout'))
+		}),
 		Effect.mapError((error) => (error instanceof ModsBrowserRefreshFailure ? error : new ModsBrowserRefreshFailure('steamworks', error)))
 	);
 });
@@ -385,25 +391,30 @@ export const refreshModsBrowserCatalogueFromWebApi = Effect.fnUntraced(function*
 	const upsertEntries = deps.upsertEntries ?? upsertWorkshopCatalogueEntries;
 	const entries = yield* Effect.sync(getEntries);
 	const previousById = new Map(entries.map((entry) => [entry.workshopID, entry]));
-	const fetchedAt = deps.now?.() ?? Date.now();
-	const refreshed: WorkshopMetadataCacheEntry[] = [];
+	const now = deps.now ?? Date.now;
+	const fetchedAt = now();
+	const deadline = fetchedAt + STEAM_WEB_API_TOTAL_TIMEOUT_MS;
+	let refreshedCount = 0;
 
 	for (const chunk of chunkStrings(
 		entries.map((entry) => entry.workshopID),
 		STEAM_WEB_API_PAGE_SIZE
 	)) {
+		if (now() >= deadline) {
+			return yield* Effect.fail(new ModsBrowserRefreshFailure('web-api', new Error('Steam Web API refresh timed out')));
+		}
 		const payload = yield* fetchPage(chunk);
 		const parsed = yield* Effect.try({
 			try: () => parseWorkshopEntriesFromPublishedFileDetails(payload, previousById, fetchedAt),
 			catch: (error) => (error instanceof ModsBrowserRefreshFailure ? error : new ModsBrowserRefreshFailure('web-api', error))
 		});
-		refreshed.push(...parsed);
+		yield* upsertEntries(parsed).pipe(
+			Effect.mapError((error) => (error instanceof ModsBrowserRefreshFailure ? error : new ModsBrowserRefreshFailure('web-api', error)))
+		);
+		refreshedCount += parsed.length;
 	}
 
-	yield* upsertEntries(refreshed).pipe(
-		Effect.mapError((error) => (error instanceof ModsBrowserRefreshFailure ? error : new ModsBrowserRefreshFailure('web-api', error)))
-	);
-	return refreshed.length;
+	return refreshedCount;
 });
 
 export interface ModsBrowserRefreshDeps {

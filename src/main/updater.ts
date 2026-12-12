@@ -11,12 +11,14 @@ import { autoUpdater } from 'electron-updater';
 
 let updater: MenuItem | null = null;
 let menuUpdateListenersRegistered = false;
+let menuInitiatedCheck = false;
 
 function resetUpdaterMenuItem() {
 	if (updater) {
 		updater.enabled = true;
 		updater = null;
 	}
+	menuInitiatedCheck = false;
 }
 
 function registerMenuUpdateListeners() {
@@ -28,7 +30,11 @@ function registerMenuUpdateListeners() {
 	autoUpdater.logger = log;
 
 	autoUpdater.on('error', (error: Error) => {
-		dialog.showErrorBox('Error: ', error == null ? 'unknown' : (error.stack || error).toString());
+		if (menuInitiatedCheck) {
+			dialog.showErrorBox('Error: ', error == null ? 'unknown' : (error.stack || error).toString());
+		} else {
+			log.error(error);
+		}
 		resetUpdaterMenuItem();
 	});
 
@@ -86,18 +92,20 @@ function registerMenuUpdateListeners() {
 
 export function checkForStartupUpdates() {
 	registerMenuUpdateListeners();
-	void autoUpdater.checkForUpdates().catch((error) => log.error(error));
+	menuInitiatedCheck = false;
+	void autoUpdater.checkForUpdates().catch((error) => {
+		log.error(error);
+		resetUpdaterMenuItem();
+	});
 }
 
 export function checkForMenuUpdates(menuItem: MenuItem) {
 	registerMenuUpdateListeners();
+	menuInitiatedCheck = true;
 	updater = menuItem;
 	updater.enabled = false;
 	void autoUpdater.checkForUpdates().catch((error) => {
 		log.error(error);
-		if (updater) {
-			updater.enabled = true;
-			updater = null;
-		}
+		resetUpdaterMenuItem();
 	});
 }

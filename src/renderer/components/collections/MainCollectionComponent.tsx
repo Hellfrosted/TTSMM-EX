@@ -23,6 +23,7 @@ import { createPortal } from 'react-dom';
 import { useOutletContext } from 'react-router-dom';
 import { getRenderedVirtualRows } from 'renderer/components/virtual-table-primitives';
 import api from 'renderer/Api';
+import { getAllCollectionTags } from 'renderer/collection-tags';
 import { useColumnFilterMenu } from 'renderer/hooks/use-column-filter-menu';
 import { markPerfInteraction, measurePerf } from 'renderer/perf';
 import { useMainCollectionTableStore } from 'renderer/state/main-collection-table-store';
@@ -61,7 +62,6 @@ import {
 	cacheColumnMeasurements,
 	DEFAULT_SELECTION_COLUMN_WIDTH,
 	formatSizeLabel,
-	getAllTags,
 	getCachedColumnMeasurements,
 	getColumnMeasurementCacheKey,
 	getColumnWidthVariableName,
@@ -351,8 +351,8 @@ function compareStateTags(leftTags: CollectionStatusTag[], rightTags: Collection
 }
 
 function compareTagLabels(left: DisplayModData, right: DisplayModData) {
-	const leftLabel = getAllTags(left).join(', ');
-	const rightLabel = getAllTags(right).join(', ');
+	const leftLabel = getAllCollectionTags(left).join(', ');
+	const rightLabel = getAllCollectionTags(right).join(', ');
 	return leftLabel.localeCompare(rightLabel) || compareModDataDisplayName(left, right);
 }
 
@@ -665,12 +665,12 @@ const MAIN_COLUMN_SCHEMA: ColumnSchema[] = [
 			);
 		},
 		filtersSetup: (props: MainCollectionSchemaProps) => {
-			return Array.from(new Set(props.rows.flatMap((record) => getAllTags(record))))
+			return Array.from(new Set(props.rows.flatMap((record) => getAllCollectionTags(record))))
 				.toSorted((left, right) => left.localeCompare(right))
 				.map((tag) => ({ text: tag, value: tag }));
 		},
 		onFilter: (value, record) => {
-			return getAllTags(record).includes(value.toString());
+			return getAllCollectionTags(record).includes(value.toString());
 		},
 		sorter: compareTagLabels,
 		renderSetup: (props: MainCollectionSchemaProps) => {
@@ -680,7 +680,7 @@ const MAIN_COLUMN_SCHEMA: ColumnSchema[] = [
 				const iconTags: CorpType[] = [];
 				const actualTags: string[] = [];
 				const typeTags: TypeTag[] = [];
-				new Set(getAllTags(record)).forEach((tag: string) => {
+				new Set(getAllCollectionTags(record)).forEach((tag: string) => {
 					const corp = getCorpType(tag);
 					const type = getTypeTag(tag);
 					if (corp != null) {

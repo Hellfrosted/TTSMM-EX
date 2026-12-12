@@ -43,6 +43,13 @@ describe('convertWorkshopDescriptionToHtml', () => {
 		expect(html).toContain('decoding="async"');
 	});
 
+	it('caps deeply nested markup instead of recursing without bound', () => {
+		const html = convertWorkshopDescriptionToHtml(`${'[b]'.repeat(2000)}deep text${'[/b]'.repeat(2000)}`);
+
+		expect(html).toContain('deep text');
+		expect((html.match(/<strong>/g) ?? []).length).toBeLessThanOrEqual(25);
+	});
+
 	it('lets callers provide a more specific image alt fallback', () => {
 		const html = convertWorkshopDescriptionToHtml('[img]https://example.com/22f30ba3c6.png[/img]', {
 			imageAltFallback: 'NuterraSteam workshop description image'

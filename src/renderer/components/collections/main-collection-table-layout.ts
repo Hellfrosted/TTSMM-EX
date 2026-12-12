@@ -234,10 +234,6 @@ export function formatSizeLabel(size?: number) {
 	return `${value.toFixed(decimalPlaces)} ${units[unit]}`;
 }
 
-export function getAllTags(record: DisplayModData) {
-	return getAllCollectionTags(record);
-}
-
 export function getMainCollectionAvailableTableWidth(tableRoot: HTMLElement, observedContentWidth?: number) {
 	if (typeof observedContentWidth === 'number' && observedContentWidth > 0) {
 		return Math.round(observedContentWidth);
@@ -375,7 +371,7 @@ export function getMeasurementRowSignature(rows: DisplayModData[]) {
 				getModDataDisplayId(row) || '',
 				(row.authors || []).join(','),
 				formatSizeLabel(row.size) || '',
-				getAllTags(row)
+				getAllCollectionTags(row)
 					.toSorted((left, right) => left.localeCompare(right))
 					.join(','),
 				row.subscribed ? '1' : '0',

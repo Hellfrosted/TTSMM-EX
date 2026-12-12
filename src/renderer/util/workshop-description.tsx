@@ -120,28 +120,42 @@ function deriveImageAltText(value: string, fallbackAltText: string): string {
 	}
 }
 
-function replaceLoop(value: string, replacer: (input: string) => string): string {
-	let previousValue = value;
-	let nextValue = replacer(value);
-	while (nextValue !== previousValue) {
-		previousValue = nextValue;
-		nextValue = replacer(nextValue);
+const MAX_WORKSHOP_MARKUP_DEPTH = 24;
+
+function replaceLoop(value: string, replacer: (input: string) => string, maxIterations: number): string {
+	let currentValue = value;
+	for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+		const nextValue = replacer(currentValue);
+		if (nextValue === currentValue) {
+			return currentValue;
+		}
+		currentValue = nextValue;
 	}
-	return nextValue;
+	return currentValue;
 }
 
 function normalizeLineBreaks(value: string): string {
 	return value.replace(/\r\n?/g, '\n');
 }
 
-function renderEscapedWorkshopMarkup(value: string, imageAltFallback: string): string {
+function renderEscapedWorkshopMarkup(value: string, imageAltFallback: string, depth = 0): string {
+	if (depth > MAX_WORKSHOP_MARKUP_DEPTH) {
+		return value;
+	}
+
+	// Remaining depth budget also bounds replace-loop passes: same-tag nesting
+	// peels one layer per pass at this level, so the depth guard alone would
+	// still loop once per nested tag.
+	const replaceWithinDepth = (input: string, replacer: (input: string) => string) =>
+		replaceLoop(input, replacer, MAX_WORKSHOP_MARKUP_DEPTH + 1 - depth);
+
 	let renderedValue = value;
 
-	renderedValue = replaceLoop(renderedValue, (currentValue) =>
+	renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 		currentValue.replace(/\[noparse\]([\s\S]*?)\[\/noparse\]/gi, (_match, content: string) => content)
 	);
 
-	renderedValue = replaceLoop(renderedValue, (currentValue) =>
+	renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 		currentValue.replace(/\[list(?:=([^\]]+))?\]([\s\S]*?)\[\/list\]/gi, (_match, type: string | undefined, content: string) => {
 			const tagName = type?.trim() === '1' ? 'ol' : 'ul';
 			const rawItems = content.split(/\[\*\]/i).flatMap((item) => {
@@ -149,19 +163,19 @@ function renderEscapedWorkshopMarkup(value: string, imageAltFallback: string): s
 				return trimmedItem ? [trimmedItem] : [];
 			});
 			if (rawItems.length === 0) {
-				return `<${tagName}><li>${renderEscapedWorkshopMarkup(content.trim(), imageAltFallback)}</li></${tagName}>`;
+				return `<${tagName}><li>${renderEscapedWorkshopMarkup(content.trim(), imageAltFallback, depth + 1)}</li></${tagName}>`;
 			}
 
-			const items = rawItems.map((item) => `<li>${renderEscapedWorkshopMarkup(item, imageAltFallback)}</li>`).join('');
+			const items = rawItems.map((item) => `<li>${renderEscapedWorkshopMarkup(item, imageAltFallback, depth + 1)}</li>`).join('');
 			return `<${tagName}>${items}</${tagName}>`;
 		})
 	);
 
-	renderedValue = replaceLoop(renderedValue, (currentValue) =>
+	renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 		currentValue.replace(/\[img\]([\s\S]*?)\[\/img\]/gi, (_match, content: string) => {
 			const imageSource = sanitizeUrl(content);
 			if (!imageSource) {
-				return renderEscapedWorkshopMarkup(content.trim(), imageAltFallback);
+				return renderEscapedWorkshopMarkup(content.trim(), imageAltFallback, depth + 1);
 			}
 
 			const imageAltText = deriveImageAltText(content, imageAltFallback);
@@ -169,10 +183,10 @@ function renderEscapedWorkshopMarkup(value: string, imageAltFallback: string): s
 		})
 	);
 
-	renderedValue = replaceLoop(renderedValue, (currentValue) =>
+	renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 		currentValue.replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi, (_match, href: string, content: string) => {
 			const sanitizedUrl = sanitizeUrl(href);
-			const linkBody = renderEscapedWorkshopMarkup(content.trim(), imageAltFallback);
+			const linkBody = renderEscapedWorkshopMarkup(content.trim(), imageAltFallback, depth + 1);
 			if (!sanitizedUrl) {
 				return linkBody;
 			}
@@ -181,10 +195,10 @@ function renderEscapedWorkshopMarkup(value: string, imageAltFallback: string): s
 		})
 	);
 
-	renderedValue = replaceLoop(renderedValue, (currentValue) =>
+	renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 		currentValue.replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (_match, content: string) => {
 			const sanitizedUrl = sanitizeUrl(content);
-			const linkBody = renderEscapedWorkshopMarkup(content.trim(), imageAltFallback);
+			const linkBody = renderEscapedWorkshopMarkup(content.trim(), imageAltFallback, depth + 1);
 			if (!sanitizedUrl) {
 				return linkBody;
 			}
@@ -206,14 +220,14 @@ function renderEscapedWorkshopMarkup(value: string, imageAltFallback: string): s
 	];
 
 	pairedTags.forEach(([bbCodeTag, htmlTag]) => {
-		renderedValue = replaceLoop(renderedValue, (currentValue) =>
+		renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 			currentValue.replace(new RegExp(`\\[${bbCodeTag}\\]([\\s\\S]*?)\\[\\/${bbCodeTag}\\]`, 'gi'), (_match, content: string) => {
-				return `<${htmlTag}>${renderEscapedWorkshopMarkup(content.trim(), imageAltFallback)}</${htmlTag}>`;
+				return `<${htmlTag}>${renderEscapedWorkshopMarkup(content.trim(), imageAltFallback, depth + 1)}</${htmlTag}>`;
 			})
 		);
 	});
 
-	renderedValue = replaceLoop(renderedValue, (currentValue) =>
+	renderedValue = replaceWithinDepth(renderedValue, (currentValue) =>
 		currentValue.replace(/\[code\]([\s\S]*?)\[\/code\]/gi, (_match, content: string) => {
 			return `<pre><code>${content.trim()}</code></pre>`;
 		})

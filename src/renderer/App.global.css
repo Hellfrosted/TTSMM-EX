@@ -263,7 +263,8 @@
 	background: var(--app-color-bg);
 }
 
-.PopulationPoolInspectorActions {
+.PopulationPoolInspectorActions,
+.ModsBrowserInspectorActions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
@@ -668,7 +669,8 @@ textarea {
 	color: var(--app-color-warning);
 }
 
-.MainCollectionIcon {
+.MainCollectionIcon,
+.ModDetailIcon {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1036,7 +1038,8 @@ li {
 	list-style: none;
 }
 
-.sr-only {
+.sr-only,
+.AppSidebar.is-collapsed #MenuBar .MenuBarNavLabel {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -1169,18 +1172,6 @@ a:hover {
 .AppSidebar.is-collapsed #MenuBar .MenuBarNavButton {
 	justify-content: center;
 	padding-inline: 0;
-}
-
-.AppSidebar.is-collapsed #MenuBar .MenuBarNavLabel {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	padding: 0;
-	margin: -1px;
-	overflow: hidden;
-	clip: rect(0, 0, 0, 0);
-	white-space: nowrap;
-	border: 0;
 }
 
 .SettingsView {
@@ -1389,30 +1380,6 @@ a:hover {
 	border-radius: var(--app-radius-sm);
 }
 
-.CollectionToolbarIconButton--neutral.DesktopButton,
-.CollectionToolbarSettingsButton.DesktopButton {
-	border-color: color-mix(in oklch, var(--app-color-border) 82%, var(--app-color-text-base));
-	background: color-mix(in oklch, var(--app-color-surface-elevated) 88%, var(--app-color-text-base) 5%);
-	color: color-mix(in oklch, var(--app-color-text-base) 84%, var(--app-color-text-muted));
-}
-
-.CollectionToolbarIconButton--neutral.DesktopButton:enabled:hover,
-.CollectionToolbarSettingsButton.DesktopButton:enabled:hover {
-	background: color-mix(in oklch, var(--app-color-surface-elevated) 74%, var(--app-color-text-base) 9%);
-	border-color: color-mix(in oklch, var(--app-color-border) 58%, var(--app-color-text-base));
-}
-
-.CollectionToolbarIconButton--success.DesktopButton {
-	border-color: color-mix(in oklch, var(--app-color-success) 82%, var(--app-color-text-base));
-	background: var(--app-color-success);
-	color: oklch(98% 0.01 145);
-}
-
-.CollectionToolbarIconButton--success.DesktopButton:enabled:hover {
-	background: color-mix(in oklch, var(--app-color-success) 86%, var(--app-color-text-base));
-	border-color: color-mix(in oklch, var(--app-color-success) 72%, var(--app-color-text-base));
-}
-
 .CollectionToolbarGridButton.DesktopButton[data-game-running='true']:disabled {
 	opacity: 1;
 	border-color: var(--app-color-primary);
@@ -1424,23 +1391,29 @@ a:hover {
 	color: var(--app-color-text-base);
 }
 
+.CollectionToolbarIconButton--neutral.DesktopButton,
+.CollectionToolbarSettingsButton.DesktopButton,
 .CollectionValidateButton--neutral.DesktopButton {
 	border-color: color-mix(in oklch, var(--app-color-border) 82%, var(--app-color-text-base));
 	background: color-mix(in oklch, var(--app-color-surface-elevated) 88%, var(--app-color-text-base) 5%);
 	color: color-mix(in oklch, var(--app-color-text-base) 84%, var(--app-color-text-muted));
 }
 
+.CollectionToolbarIconButton--neutral.DesktopButton:enabled:hover,
+.CollectionToolbarSettingsButton.DesktopButton:enabled:hover,
 .CollectionValidateButton--neutral.DesktopButton:enabled:hover {
 	background: color-mix(in oklch, var(--app-color-surface-elevated) 74%, var(--app-color-text-base) 9%);
 	border-color: color-mix(in oklch, var(--app-color-border) 58%, var(--app-color-text-base));
 }
 
+.CollectionToolbarIconButton--success.DesktopButton,
 .CollectionValidateButton--valid.DesktopButton {
 	border-color: color-mix(in oklch, var(--app-color-success) 82%, var(--app-color-text-base));
 	background: var(--app-color-success);
 	color: oklch(98% 0.01 145);
 }
 
+.CollectionToolbarIconButton--success.DesktopButton:enabled:hover,
 .CollectionValidateButton--valid.DesktopButton:enabled:hover {
 	background: color-mix(in oklch, var(--app-color-success) 86%, var(--app-color-text-base));
 	border-color: color-mix(in oklch, var(--app-color-success) 72%, var(--app-color-text-base));
@@ -1752,6 +1725,7 @@ a:hover {
 }
 
 .BlockLookupVirtualShell,
+.MainCollectionVirtualShell,
 .ModsBrowserVirtualShell {
 	position: relative;
 	width: 100%;
@@ -1765,6 +1739,7 @@ a:hover {
 }
 
 .BlockLookupVirtualScroll,
+.MainCollectionVirtualScroll,
 .ModsBrowserVirtualScroll {
 	width: 100%;
 	height: 100%;
@@ -1774,11 +1749,13 @@ a:hover {
 	overflow-y: auto;
 }
 
-.BlockLookupVirtualScroll.has-horizontal-scroll {
+.BlockLookupVirtualScroll.has-horizontal-scroll,
+.MainCollectionVirtualScroll.has-horizontal-scroll {
 	overflow-x: auto;
 }
 
 .BlockLookupVirtualTable,
+.MainCollectionVirtualTable,
 .ModsBrowserVirtualTable {
 	border-collapse: separate;
 	border-spacing: 0;
@@ -1789,6 +1766,7 @@ a:hover {
 }
 
 .BlockLookupVirtualTableHeader,
+.MainCollectionVirtualTableHeader,
 .ModsBrowserVirtualTableHeader {
 	position: sticky;
 	top: 0;
@@ -1797,6 +1775,7 @@ a:hover {
 }
 
 .BlockLookupVirtualTableHeader th,
+.MainCollectionVirtualTableHeader th,
 .ModsBrowserVirtualTableHeader th {
 	height: 42px;
 	padding: 0 8px;
@@ -1862,6 +1841,7 @@ a:hover {
 }
 
 .BlockLookupVirtualHeaderButton:focus-visible,
+.MainCollectionVirtualHeaderButton:focus-visible,
 .ModsBrowserVirtualHeaderButton:focus-visible {
 	outline: none;
 	border-radius: var(--app-radius-sm);
@@ -1869,6 +1849,7 @@ a:hover {
 }
 
 .BlockLookupVirtualSortIndicator,
+.MainCollectionVirtualSortIndicator,
 .ModsBrowserVirtualSortIndicator {
 	position: absolute;
 	right: 2px;
@@ -1878,6 +1859,7 @@ a:hover {
 }
 
 .BlockLookupVirtualTableBody,
+.MainCollectionVirtualTableBody,
 .ModsBrowserVirtualTableBody {
 	position: relative;
 	display: block;
@@ -2301,13 +2283,6 @@ a:hover {
 	text-overflow: ellipsis;
 }
 
-.ModDetailIcon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	vertical-align: middle;
-}
-
 .ModDetailIcon--danger {
 	color: var(--app-color-error-text);
 }
@@ -2713,64 +2688,9 @@ a:hover {
 	text-align: center;
 }
 
-.MainCollectionVirtualShell {
-	position: relative;
-	width: 100%;
-	height: 100%;
-	min-width: 0;
-	min-height: 0;
-	background: var(--app-color-surface);
-	border: var(--app-border-hairline);
-	border-radius: var(--app-radius-sm);
-	overflow: hidden;
-}
-
 .MainCollectionTableRoot {
 	box-sizing: border-box;
 	padding: 8px var(--workspace-table-inset-x) var(--workspace-table-inset-x);
-}
-
-.MainCollectionVirtualScroll {
-	width: 100%;
-	height: 100%;
-	min-width: 0;
-	min-height: 0;
-	overflow-x: hidden;
-	overflow-y: auto;
-}
-
-.MainCollectionVirtualScroll.has-horizontal-scroll {
-	overflow-x: auto;
-}
-
-.MainCollectionVirtualTable {
-	border-collapse: separate;
-	border-spacing: 0;
-	table-layout: fixed;
-	font-size: var(--app-text-ui);
-	line-height: var(--app-leading-ui);
-	font-variant-numeric: tabular-nums;
-}
-
-.MainCollectionVirtualTableHeader {
-	position: sticky;
-	top: 0;
-	z-index: 3;
-	background: var(--app-color-table-header);
-}
-
-.MainCollectionVirtualTableHeader th {
-	height: 42px;
-	padding: 0 8px;
-	color: var(--app-color-table-header-text);
-	font-size: var(--app-text-sm);
-	font-weight: var(--app-weight-label);
-	line-height: var(--app-leading-ui);
-	text-align: center;
-	background: var(--app-color-table-header);
-	border-bottom: var(--app-border-hairline);
-	box-sizing: border-box;
-	overflow: hidden;
 }
 
 .MainCollectionVirtualTableHeader .MainCollectionVirtualSelectionCell {
@@ -2842,6 +2762,7 @@ a:hover {
 }
 
 .MainCollectionTagHeaderFilterButton > span:first-of-type,
+.MainCollectionTagFilterOption span,
 .ModsBrowserCellText {
 	min-width: 0;
 	overflow: hidden;
@@ -2991,39 +2912,12 @@ a:hover {
 	accent-color: var(--app-color-primary, oklch(55% 0.095 37));
 }
 
-.MainCollectionTagFilterOption span {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .MainCollectionVirtualHeaderCell.is-sortable .MainCollectionVirtualHeaderButton {
 	cursor: pointer;
 }
 
 .MainCollectionVirtualHeaderButton:disabled {
 	color: inherit;
-}
-
-.MainCollectionVirtualHeaderButton:focus-visible {
-	outline: none;
-	border-radius: var(--app-radius-sm);
-	box-shadow: var(--app-shadow-focus-ring);
-}
-
-.MainCollectionVirtualSortIndicator {
-	position: absolute;
-	right: 2px;
-	color: var(--app-color-text-muted);
-	font-size: var(--app-text-caption);
-	line-height: 1;
-}
-
-.MainCollectionVirtualTableBody {
-	position: relative;
-	display: block;
-	min-width: 100%;
 }
 
 .MainCollectionVirtualRow {
@@ -3099,7 +2993,8 @@ a:hover {
 }
 
 .StartupCard,
-.StartupStatusCard {
+.StartupStatusCard,
+.SettingsView details[open] > div {
 	transform: translateY(0);
 	opacity: 1;
 	filter: blur(0);
@@ -3143,17 +3038,6 @@ a:hover {
 	transition:
 		color var(--app-motion-duration-fast) var(--app-motion-ease-out),
 		transform var(--app-motion-duration-fast) var(--app-motion-ease-emphasized);
-}
-
-.SettingsView details[open] > div {
-	transform: translateY(0);
-	opacity: 1;
-	filter: blur(0);
-	transition:
-		transform var(--panel-open-dur) var(--panel-ease),
-		opacity var(--panel-open-dur) var(--panel-ease),
-		filter var(--panel-open-dur) var(--panel-ease);
-	will-change: transform, opacity, filter;
 }
 
 @starting-style {
@@ -3642,12 +3526,6 @@ a:hover {
 	min-width: 280px;
 	padding: 12px;
 	overflow: auto;
-}
-
-.ModsBrowserInspectorActions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
 }
 
 .ModsBrowserDependencyList {

@@ -9,6 +9,7 @@ export function collectMissingWorkshopDependencies(
 	options: NuterraSteamCompatibilityOptions = {}
 ): Set<bigint> {
 	const modDependencies = new Set<bigint>();
+	const checkedDependencies = new Set<string>();
 	const policy = createModDependencyTargetSatisfactionPolicy(options);
 	const loadedWorkshopMods = [...workshopMap.values()];
 	for (const mod of mods) {
@@ -17,6 +18,12 @@ export function collectMissingWorkshopDependencies(
 				continue;
 			}
 			const dependencyName = getSteamDependencyName(mod.steamDependencyNames, dependency);
+			// shortcut: outcome depends on the requesting mod's dependency name too, so memoize per id+name pair
+			const checkedKey = `${dependency.toString()}:${dependencyName ?? ''}`;
+			if (checkedDependencies.has(checkedKey)) {
+				continue;
+			}
+			checkedDependencies.add(checkedKey);
 			if (
 				loadedWorkshopMods.some((loadedMod) =>
 					policy.isDependencyTargetSatisfiedByMod({ workshopID: dependency, name: dependencyName }, loadedMod)

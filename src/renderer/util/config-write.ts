@@ -16,10 +16,6 @@ const writeConfigProgram = Effect.fnUntraced(function* (
 	return persistedConfig;
 });
 
-export function writeConfig(nextConfig: AppConfig): Promise<AppConfig> {
-	return runRenderer(writeConfigProgram(nextConfig));
-}
-
 export const persistConfigChangeProgram = Effect.fnUntraced(function* (
 	nextConfig: AppConfig | undefined,
 	commit: ConfigCommit,

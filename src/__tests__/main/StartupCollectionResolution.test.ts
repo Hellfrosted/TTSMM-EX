@@ -74,17 +74,37 @@ describe('startup collection resolution', () => {
 		});
 	});
 
-	it('returns a user-safe failure when saved collection loading fails', () => {
+	it('skips a corrupt saved collection at startup instead of failing resolution', () => {
 		fs.mkdirSync(path.join(tempDir, 'collections'), { recursive: true });
 		fs.writeFileSync(path.join(tempDir, 'collections', 'broken.json'), '{', 'utf8');
 
 		const result = Effect.runSync(resolveStartupCollection(tempDir, createTestAppConfig({ activeCollection: 'broken' })));
 
-		expect(result).toMatchObject({
-			ok: false,
-			code: 'collection-read-failed',
-			message: 'Failed to load collection "broken"'
-		});
+		// The corrupt file is treated like a missing collection, so with no
+		// other saved collections the default fallback is created.
+		expect(result.ok).toBe(true);
+		if (!result.ok) {
+			return;
+		}
+		expect(result.activeCollection).toEqual({ name: 'default', mods: [] });
+		expect(result.collectionNames).toEqual(['default']);
+		expect(result.config.activeCollection).toBe('default');
+	});
+
+	it('selects a valid saved collection when another saved collection is corrupt', () => {
+		fs.mkdirSync(path.join(tempDir, 'collections'), { recursive: true });
+		fs.writeFileSync(path.join(tempDir, 'collections', 'broken.json'), '{ bad json', 'utf8');
+		writeTestCollection(tempDir, { name: 'alpha', mods: ['local:a'] });
+
+		const result = Effect.runSync(resolveStartupCollection(tempDir, createTestAppConfig({ activeCollection: 'broken' })));
+
+		expect(result.ok).toBe(true);
+		if (!result.ok) {
+			return;
+		}
+		expect(result.activeCollection).toEqual({ name: 'alpha', mods: ['local:a'] });
+		expect(result.collectionNames).toEqual(['alpha']);
+		expect(result.config.activeCollection).toBe('alpha');
 	});
 
 	it('rolls back the default collection when default activation fails', () => {

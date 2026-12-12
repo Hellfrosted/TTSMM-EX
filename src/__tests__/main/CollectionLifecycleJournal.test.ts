@@ -57,21 +57,31 @@ describe('collection lifecycle journal', () => {
 		expect(fs.existsSync(path.join(root, 'collection-lifecycle-journal.json'))).toBe(false);
 	});
 
-	it('preserves the journal and refuses writes when its contents are invalid', async () => {
+	it('quarantines an invalid journal and lets the transaction proceed', async () => {
 		const journal = path.join(root, 'collection-lifecycle-journal.json');
-		fs.writeFileSync(
-			journal,
-			JSON.stringify({
-				version: 1,
-				names: ['old'],
-				files: { '../outside.json': 'bad' },
-				config: null
-			})
-		);
+		const invalidContents = JSON.stringify({
+			version: 1,
+			names: ['old'],
+			files: { '../outside.json': 'bad' },
+			config: null
+		});
+		fs.writeFileSync(journal, invalidContents);
 		const operation = vi.fn<() => Promise<void>>(async () => undefined);
-		await expect(runConfigTransaction(root, operation)).rejects.toThrow('Invalid collection lifecycle journal');
-		expect(operation).not.toHaveBeenCalled();
-		expect(fs.existsSync(journal)).toBe(true);
+		await expect(runConfigTransaction(root, operation)).resolves.toBeUndefined();
+		expect(operation).toHaveBeenCalledOnce();
+		expect(fs.existsSync(journal)).toBe(false);
+		const quarantined = fs.readdirSync(root).filter((name) => name.startsWith('collection-lifecycle-journal.corrupt-'));
+		expect(quarantined).toHaveLength(1);
+		expect(fs.readFileSync(path.join(root, quarantined[0]), 'utf8')).toBe(invalidContents);
+	});
+
+	it('quarantines a journal with malformed JSON and lets the transaction proceed', async () => {
+		fs.writeFileSync(journalFile(root), '{ bad json');
+		const operation = vi.fn<() => Promise<void>>(async () => undefined);
+		await expect(runConfigTransaction(root, operation)).resolves.toBeUndefined();
+		expect(operation).toHaveBeenCalledOnce();
+		expect(fs.existsSync(journalFile(root))).toBe(false);
+		expect(fs.readdirSync(root).some((name) => name.startsWith('collection-lifecycle-journal.corrupt-'))).toBe(true);
 	});
 
 	it('can recover again after an interrupted recovery', () => {

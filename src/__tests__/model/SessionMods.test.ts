@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { validateCollection } from '../../model/collection-validator';
 import { ModType } from '../../model/Mod';
-import { getDependencies, getDependents, getDescriptor, SessionMods, setupDescriptors } from '../../model/SessionMods';
+import { getDependencies, getDependents, getDescriptor, SessionMods, hydrateSessionMods } from '../../model/SessionMods';
 
 describe('session mod descriptors', () => {
 	it('resolves normalized identities for local Nuterra variants and their dependencies', () => {
@@ -13,7 +13,7 @@ describe('session mod descriptors', () => {
 			explicitIDDependencies: ['MissingMod']
 		};
 		const session = new SessionMods('', [mod]);
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 		expect(getDescriptor(session, mod)?.modID).toBe('NuterraSteam');
 		expect(getDependencies(session, mod)).toEqual([expect.objectContaining({ modID: 'MissingMod' })]);
 	});
@@ -46,7 +46,7 @@ describe('session mod descriptors', () => {
 			};
 			const session = new SessionMods('', [dependency, dependent]);
 
-			setupDescriptors(session, new Map());
+			hydrateSessionMods(session, new Map());
 
 			const dependencyDescriptor = getDescriptor(session, dependency);
 			expect(dependencyDescriptor).toBeDefined();
@@ -76,7 +76,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependency, dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const dependencyDescriptor = getDescriptor(session, dependency);
 		expect(getDependencies(session, dependent)).toEqual([dependencyDescriptor]);
@@ -110,7 +110,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependency, dependent]);
 
-		setupDescriptors(session, new Map(), { treatNuterraSteamBetaAsEquivalent: true });
+		hydrateSessionMods(session, new Map(), { treatNuterraSteamBetaAsEquivalent: true });
 
 		const dependencyDescriptor = getDescriptor(session, dependency);
 		expect(getDependencies(session, dependent)).toEqual([dependencyDescriptor]);
@@ -154,7 +154,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [stableDependency, betaDependency, dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		expect(getDependencies(session, dependent)).toEqual([getDescriptor(session, stableDependency)]);
 
@@ -189,7 +189,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [stableDependency, dependent]);
 
-		setupDescriptors(session, new Map(), { treatNuterraSteamBetaAsEquivalent: false });
+		hydrateSessionMods(session, new Map(), { treatNuterraSteamBetaAsEquivalent: false });
 
 		expect(getDependencies(session, dependent)).not.toEqual([getDescriptor(session, stableDependency)]);
 
@@ -217,7 +217,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const errors = await Effect.runPromise(
 			validateCollection(session, {
@@ -246,7 +246,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const errors = await Effect.runPromise(
 			validateCollection(session, {
@@ -277,7 +277,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const errors = await Effect.runPromise(
 			validateCollection(session, {
@@ -304,7 +304,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const errors = await Effect.runPromise(
 			validateCollection(session, {
@@ -331,7 +331,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [dependent]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		expect(getDependencies(session, dependent)).toHaveLength(1);
 		expect(getDependencies(session, dependent)[0]).toMatchObject({
@@ -349,7 +349,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [mod]);
 
-		setupDescriptors(
+		hydrateSessionMods(
 			session,
 			new Map([
 				[
@@ -366,7 +366,7 @@ describe('session mod descriptors', () => {
 			tags: ['utility']
 		});
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		expect(mod.overrides).toBeUndefined();
 	});
@@ -380,7 +380,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [mod]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const errors = await Effect.runPromise(
 			validateCollection(session, {
@@ -401,7 +401,7 @@ describe('session mod descriptors', () => {
 		};
 		const session = new SessionMods('', [mod]);
 
-		setupDescriptors(session, new Map());
+		hydrateSessionMods(session, new Map());
 
 		const errors = await Effect.runPromise(
 			validateCollection(session, {
