@@ -11,11 +11,13 @@ describe('view-config-command', () => {
 			ignoredValidationErrors: new Map(),
 			userOverrides: new Map()
 		};
+		const savedConfig = { ...nextConfig, currentPath: '/saved-by-main' };
 		const updateState = vi.fn<Parameters<typeof persistViewConfigChange>[0]['updateState']>();
 		const openNotification = vi.fn<Parameters<typeof persistViewConfigChange>[0]['openNotification']>();
 		const logger = {
 			error: vi.fn<Parameters<typeof persistViewConfigChange>[0]['logger']['error']>()
 		};
+		vi.mocked(window.electron.updateConfig).mockResolvedValueOnce(savedConfig);
 
 		await persistViewConfigChange({
 			logger,
@@ -24,7 +26,8 @@ describe('view-config-command', () => {
 			updateState
 		});
 
-		expect(updateState).toHaveBeenCalledWith({ config: nextConfig });
+		expect(window.electron.updateConfig).toHaveBeenCalledWith(nextConfig);
+		expect(updateState).toHaveBeenCalledWith({ config: savedConfig });
 	});
 
 	it('logs and reports rejected view config writes without committing app state', async () => {

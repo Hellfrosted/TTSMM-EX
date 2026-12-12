@@ -48,10 +48,9 @@ describe('session mod descriptors', () => {
 
 			hydrateSessionMods(session, new Map());
 
-			const dependencyDescriptor = getDescriptor(session, dependency);
-			expect(dependencyDescriptor).toBeDefined();
-			expect(getDependencies(session, dependent)).toEqual([dependencyDescriptor]);
-			expect(getDependents(session, dependency)).toEqual([getDescriptor(session, dependent)]);
+			expect(getDescriptor(session, dependency)).toMatchObject({ modID: 'NuterraSteam' });
+			expect(getDependencies(session, dependent)).toEqual([expect.objectContaining({ modID: 'NuterraSteam' })]);
+			expect(getDependents(session, dependency)).toEqual([expect.objectContaining({ modID: 'DependentMod' })]);
 		}
 	);
 

@@ -1,8 +1,3 @@
-interface VirtualTableColumnWidthLike {
-	resizeWidth?: number;
-	width?: number | string;
-}
-
 export const VIRTUAL_TABLE_OVERSCAN = 8;
 export const MAIN_COLLECTION_VIRTUAL_ROW_HEIGHT = 48;
 export const BLOCK_LOOKUP_VIRTUAL_ROW_HEIGHT = 44;
@@ -46,25 +41,6 @@ export function getVirtualTableFixedColumnStyle(width: number | string) {
 		width: resolvedWidth,
 		flex: `0 0 ${flexBasis}`
 	};
-}
-
-export function getVirtualTableColumnPixelWidth(column: VirtualTableColumnWidthLike, fallbackWidth = 120) {
-	if (typeof column.resizeWidth === 'number' && Number.isFinite(column.resizeWidth)) {
-		return normalizeVirtualTablePixelWidth(column.resizeWidth, fallbackWidth);
-	}
-
-	if (typeof column.width === 'number' && Number.isFinite(column.width)) {
-		return normalizeVirtualTablePixelWidth(column.width, fallbackWidth);
-	}
-
-	if (typeof column.width === 'string') {
-		const match = /(\d+(?:\.\d+)?)px/.exec(column.width);
-		if (match) {
-			return normalizeVirtualTablePixelWidth(Number.parseFloat(match[1]), fallbackWidth);
-		}
-	}
-
-	return normalizeVirtualTablePixelWidth(fallbackWidth);
 }
 
 export function getVirtualTableScrollWidth(columnWidths: Iterable<number>, fixedWidth = 0) {

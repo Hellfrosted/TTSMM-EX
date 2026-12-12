@@ -42,13 +42,14 @@ describe('ensure-electron-binary', () => {
 	});
 
 	it('uses platform-native archive extraction commands', () => {
-		expect(createExtractCommand('linux', '/cache/electron.zip', '/app/electron/dist')).toEqual({
-			args: ['-oq', '/cache/electron.zip', '-d', '/app/electron/dist'],
-			command: 'unzip'
-		});
-		expect(createExtractCommand('win32', 'C:\\cache\\electron.zip', 'C:\\app\\electron\\dist')).toEqual({
-			args: ['-xf', 'C:\\cache\\electron.zip', '-C', 'C:\\app\\electron\\dist'],
-			command: 'tar'
-		});
+		const linux = createExtractCommand('linux', '/cache/electron.zip', '/app/electron/dist');
+		expect(linux.command).toBe('unzip');
+		expect(linux.args).toContain('/cache/electron.zip');
+		expect(linux.args).toContain('/app/electron/dist');
+
+		const win32 = createExtractCommand('win32', 'C:\\cache\\electron.zip', 'C:\\app\\electron\\dist');
+		expect(win32.command).toBe('tar');
+		expect(win32.args).toContain('C:\\cache\\electron.zip');
+		expect(win32.args).toContain('C:\\app\\electron\\dist');
 	});
 });

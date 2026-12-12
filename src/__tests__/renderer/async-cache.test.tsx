@@ -30,7 +30,6 @@ let setBlockLookupBootstrapQueryData!: BlockLookupCacheModule['setBlockLookupBoo
 let useBuildBlockLookupIndexMutation!: BlockLookupCacheModule['useBuildBlockLookupIndexMutation'];
 let useCacheMutation!: CacheMutationModule['useCacheMutation'];
 let applyAuthoritativeCollectionStateToCache!: CollectionCacheModule['applyAuthoritativeCollectionStateToCache'];
-let applyCollectionLifecycleResultToCache!: CollectionCacheModule['applyCollectionLifecycleResultToCache'];
 let useUpdateCollectionMutation!: CollectionCacheModule['useUpdateCollectionMutation'];
 let readConfigCache!: ConfigCacheModule['readConfigCache'];
 let useWriteConfigMutation!: ConfigCacheModule['useWriteConfigMutation'];
@@ -70,7 +69,6 @@ describe('renderer async cache', () => {
 		useBuildBlockLookupIndexMutation = blockLookupModule.useBuildBlockLookupIndexMutation;
 		useCacheMutation = cacheMutationModule.useCacheMutation;
 		applyAuthoritativeCollectionStateToCache = collectionModule.applyAuthoritativeCollectionStateToCache;
-		applyCollectionLifecycleResultToCache = collectionModule.applyCollectionLifecycleResultToCache;
 		useUpdateCollectionMutation = collectionModule.useUpdateCollectionMutation;
 		readConfigCache = configModule.readConfigCache;
 		useWriteConfigMutation = configModule.useWriteConfigMutation;
@@ -279,35 +277,6 @@ describe('renderer async cache', () => {
 		await expect(readGameRunningCache()).resolves.toBe(true);
 
 		expect(window.electron.isGameRunning).toHaveBeenCalledTimes(1);
-	});
-
-	it('applies successful Collection Lifecycle Command results to renderer cache projections', async () => {
-		const defaultCollection = { name: 'default', mods: ['local:old'] };
-		const renamedCollection = { name: 'renamed', mods: ['local:new'] };
-		const nextConfig: AppConfig = {
-			...DEFAULT_CONFIG,
-			activeCollection: 'renamed',
-			viewConfigs: {},
-			ignoredValidationErrors: new Map(),
-			userOverrides: new Map()
-		};
-		applyAuthoritativeCollectionStateToCache({
-			ok: true,
-			activeCollection: defaultCollection,
-			collectionNames: ['default'],
-			collections: [defaultCollection],
-			config: DEFAULT_CONFIG
-		});
-
-		applyCollectionLifecycleResultToCache({
-			ok: true,
-			activeCollection: renamedCollection,
-			collections: [renamedCollection],
-			collectionNames: ['renamed'],
-			config: nextConfig
-		});
-
-		await expect(readConfigCache()).resolves.toEqual(nextConfig);
 	});
 
 	it('loads Block Lookup bootstrap and search through named cache helpers', async () => {

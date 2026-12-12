@@ -150,7 +150,7 @@ describe('MainCollectionView', () => {
 
 		expect(Number.isFinite(fineHeight)).toBe(true);
 		expect(Number.isFinite(coarseHeight)).toBe(true);
-		expect(coarseHeight).toBeGreaterThanOrEqual(fineHeight);
+		expect(coarseHeight).toBeGreaterThan(fineHeight);
 	});
 
 	it('routes row actions through the table command object', async () => {

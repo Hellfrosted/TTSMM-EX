@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { ModData } from '../../model';
-import { ModType, SessionMods, hydrateSessionMods } from '../../model';
+import { ModType, SessionMods } from '../../model';
 import { getDisplayedCollectionRecord, projectCollectionRowsWithErrors } from '../../renderer/collection-mod-display';
 import { getCollectionModDataList } from '../../renderer/collection-mod-list';
 import { filterCollectionRows, filterCollectionRowsByTags, getCollectionRowFilterTags } from '../../renderer/collection-mod-row-filter';
@@ -16,15 +16,6 @@ function sessionWithRows(rows: ModData[]) {
 }
 
 describe('collection-mod-projection', () => {
-	it('projects collection rows from the session lookup map', () => {
-		const workshop = { uid: 'workshop:1', id: 'WorkshopOne', type: ModType.WORKSHOP };
-		const local = { uid: 'local:one', id: 'LocalOne', type: ModType.LOCAL };
-		const session = new SessionMods('', [workshop, local]);
-		hydrateSessionMods(session, new Map());
-
-		expect(getCollectionRows(session)).toEqual([workshop, local]);
-	});
-
 	it('filters rows by display text, authors, normal tags, override tags, and corp aliases', () => {
 		const rows: ModData[] = [
 			{

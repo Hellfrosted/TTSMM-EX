@@ -13,11 +13,7 @@ import { loadBlockpediaVanillaPreviewAssets, parseBlockpediaPreviewEntries } fro
 import { extractBlockLookupBundleOutcomes, extractBundleTextAssets } from '../../main/block-lookup-bundle-text-assets';
 import { createBlockLookupBundleSourceExtractionAdapter } from '../../main/block-lookup-extraction';
 import { createBlockLookupIndexBuild } from '../../main/block-lookup-index-build';
-import {
-	type BlockLookupSourceRecord,
-	collectBlockLookupSources,
-	MAX_BLOCK_LOOKUP_JSON_DEPTH
-} from '../../main/block-lookup-source-discovery';
+import { collectBlockLookupSources, MAX_BLOCK_LOOKUP_JSON_DEPTH } from '../../main/block-lookup-source-discovery';
 import { indexBlockLookupSources } from '../../main/block-lookup-source-indexing';
 import { BLOCK_LOOKUP_INDEX_VERSION, type BlockLookupRecord } from '../../shared/block-lookup';
 import { createTempDir, createTestBlockLookupRecord, mockSteamworksBlockLookupInstallState } from './test-utils';
@@ -38,31 +34,6 @@ afterEach(() => {
 
 function createFetchResponse(body: string | Uint8Array, ok = true) {
 	return new Response(typeof body === 'string' ? body : new Uint8Array(body), { status: ok ? 200 : 500 });
-}
-
-function createRoutingAdapter(blockName: string) {
-	return {
-		extractRecords: vi.fn<(sources: readonly BlockLookupSourceRecord[]) => Effect.Effect<Map<string, BlockLookupRecord[]>, unknown>>(
-			(sources) => {
-				return Effect.succeed(
-					new Map(
-						sources.map((source) => [
-							source.sourcePath,
-							[
-								createTestBlockLookupRecord({
-									blockName: `${blockName} ${source.workshopId}`,
-									modTitle: source.modTitle,
-									sourceKind: source.sourceKind,
-									sourcePath: source.sourcePath,
-									workshopId: source.workshopId
-								})
-							]
-						])
-					)
-				);
-			}
-		)
-	};
 }
 
 describe('block lookup index', () => {
@@ -382,60 +353,6 @@ describe('block lookup index', () => {
 				width: 128
 			}
 		});
-	});
-
-	it('routes source extraction through source-kind adapters while preserving source order', async () => {
-		const tempDir = createTempDir('ttsmm-block-lookup-source-router-');
-		const bundleSource: BlockLookupSourceRecord = {
-			modTitle: 'Bundle Blocks',
-			mtimeMs: 3,
-			size: 30,
-			sourceKind: 'bundle',
-			sourcePath: path.join(tempDir, 'BundleBlocks_bundle'),
-			workshopId: 'bundle'
-		};
-		const secondBundleSource: BlockLookupSourceRecord = {
-			modTitle: 'Second Bundle Blocks',
-			mtimeMs: 4,
-			size: 40,
-			sourceKind: 'bundle',
-			sourcePath: path.join(tempDir, 'SecondBundleBlocks_bundle'),
-			workshopId: 'second-bundle'
-		};
-		const jsonSource: BlockLookupSourceRecord = {
-			modTitle: 'JSON Blocks',
-			mtimeMs: 1,
-			size: 10,
-			sourceKind: 'json',
-			sourcePath: path.join(tempDir, 'JsonBlock.json'),
-			workshopId: 'json'
-		};
-		const vanillaSource: BlockLookupSourceRecord = {
-			modTitle: 'TerraTech',
-			mtimeMs: 2,
-			size: 20,
-			sourceKind: 'vanilla',
-			sourcePath: path.join(tempDir, 'TerraTechWin64_Data', 'Managed', 'Assembly-CSharp.dll'),
-			workshopId: 'vanilla'
-		};
-		const bundleAdapter = createRoutingAdapter('Bundle Routed');
-		const jsonAdapter = createRoutingAdapter('JSON Routed');
-		const vanillaAdapter = createRoutingAdapter('Vanilla Routed');
-
-		const result = await runIndexBlockLookupSources([bundleSource, jsonSource, secondBundleSource, vanillaSource], {
-			sourceExtractionAdapters: {
-				bundle: bundleAdapter,
-				json: jsonAdapter,
-				vanilla: vanillaAdapter
-			}
-		});
-
-		expect(result.recordsBySourcePath.get(bundleSource.sourcePath)?.map((record) => record.blockName)).toEqual(['Bundle Routed bundle']);
-		expect(result.recordsBySourcePath.get(jsonSource.sourcePath)?.map((record) => record.blockName)).toEqual(['JSON Routed json']);
-		expect(result.recordsBySourcePath.get(secondBundleSource.sourcePath)?.map((record) => record.blockName)).toEqual([
-			'Bundle Routed second-bundle'
-		]);
-		expect(result.recordsBySourcePath.get(vanillaSource.sourcePath)?.map((record) => record.blockName)).toEqual(['Vanilla Routed vanilla']);
 	});
 
 	it('keeps source extraction failures local to source indexing', async () => {

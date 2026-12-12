@@ -834,7 +834,7 @@ describe('BlockLookupView', () => {
 
 		expect(Number.isFinite(fineHeight)).toBe(true);
 		expect(Number.isFinite(coarseHeight)).toBe(true);
-		expect(coarseHeight).toBeGreaterThanOrEqual(fineHeight);
+		expect(coarseHeight).toBeGreaterThan(fineHeight);
 	});
 
 	it('sorts rows without canceling and reorders columns from table headers', async () => {

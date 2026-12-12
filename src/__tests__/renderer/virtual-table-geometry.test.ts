@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-	getVirtualTableColumnPixelWidth,
 	getVirtualTableColumnWidthStyle,
 	getVirtualTableColumnWidthVariableName,
 	getVirtualTableFixedColumnStyle,
@@ -32,14 +31,6 @@ describe('virtual-table-geometry', () => {
 			width: 'var(--main-collection-column-width-name, 288px)',
 			flex: '0 0 var(--main-collection-column-width-name, 288px)'
 		});
-	});
-
-	it('resolves pixel widths from resize, numeric, css variable, and fallback values', () => {
-		expect(getVirtualTableColumnPixelWidth({ resizeWidth: 222, width: 111 })).toBe(222);
-		expect(getVirtualTableColumnPixelWidth({ width: 144 })).toBe(144);
-		expect(getVirtualTableColumnPixelWidth({ width: 'var(--main-collection-column-width-name, 288px)' })).toBe(288);
-		expect(getVirtualTableColumnPixelWidth({ width: 'min-content' })).toBe(120);
-		expect(getVirtualTableColumnPixelWidth({ width: 'min-content' }, 96)).toBe(96);
 	});
 
 	it('adds fixed leading or padding columns to scroll width', () => {

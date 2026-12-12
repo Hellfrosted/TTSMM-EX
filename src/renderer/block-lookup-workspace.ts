@@ -265,15 +265,6 @@ export function getBlockLookupRecordKey(record: BlockLookupSearchRow) {
 	return `${record.sourcePath}:${record.internalName}:${record.blockName}:${record.blockId}`;
 }
 
-export function formatBlockLookupIndexStatus(stats: BlockLookupIndexStats | null, resultCount: number, query: string) {
-	if (!stats) {
-		return 'Index not built';
-	}
-
-	const searchSuffix = query.trim() ? ` | ${resultCount} match${resultCount === 1 ? '' : 'es'}` : '';
-	return `${stats.blocks} indexed block${stats.blocks === 1 ? '' : 's'} from ${stats.sources} source${stats.sources === 1 ? '' : 's'}${searchSuffix}`;
-}
-
 export function collectBlockLookupModSources(appState: BlockLookupWorkspaceAppState): BlockLookupModSource[] {
 	return getRows(appState.mods).flatMap((mod) =>
 		mod.path

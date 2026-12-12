@@ -4,7 +4,6 @@ import type { ModCollection } from 'model/ModCollection';
 import type { AuthoritativeCollectionState } from 'renderer/authoritative-collection-state';
 import type { CollectionContentSaveResult } from 'shared/collection-content-save';
 import { createCollectionContentSaveRequest } from 'shared/collection-content-save';
-import type { CollectionLifecycleResult } from 'shared/collection-lifecycle';
 import { toEffectOperationError } from 'shared/effect-errors';
 import { useCacheMutation } from './cache-mutation';
 import { setConfigCacheData } from './config-cache';
@@ -66,8 +65,4 @@ export function applyAuthoritativeCollectionStateToCache(result: AuthoritativeCo
 		collectionNames: result.collectionNames,
 		collections: new Map(result.collections.map((collection) => [collection.name, collection]))
 	});
-}
-
-export function applyCollectionLifecycleResultToCache(result: Extract<CollectionLifecycleResult, { ok: true }>) {
-	applyAuthoritativeCollectionStateToCache(result);
 }

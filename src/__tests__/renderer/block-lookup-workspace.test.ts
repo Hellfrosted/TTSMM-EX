@@ -5,7 +5,6 @@ import {
 	createBlockLookupBuildRequest,
 	createBlockLookupWorkspaceSessionState,
 	filterBlockLookupRowsByMods,
-	formatBlockLookupIndexStatus,
 	getAvailableBlockLookupModFilters,
 	getBlockLookupRecordKey,
 	getBlockLookupRowRange,
@@ -47,13 +46,6 @@ function blockRecord(index: number, overrides: Partial<BlockLookupRecord> = {}):
 }
 
 describe('block-lookup-workspace', () => {
-	it('formats index status with search counts', () => {
-		expect(formatBlockLookupIndexStatus(null, 0, '')).toBe('Index not built');
-		expect(formatBlockLookupIndexStatus({ ...TEST_STATS, blocks: 2, sources: 1 }, 1, 'cab')).toBe(
-			'2 indexed blocks from 1 source | 1 match'
-		);
-	});
-
 	it('collects block lookup sources from loaded mods with paths', () => {
 		const mods = new SessionMods('', [
 			{ uid: 'local:a', id: 'a', name: 'Local A', type: ModType.LOCAL, path: '/mods/a' },

@@ -1,6 +1,6 @@
 import path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { FORK_USER_DATA_DIR, resolveUserDataPath } from '../../main/user-data';
+import { resolveUserDataPath } from '../../main/user-data';
 import { USER_DATA_DIR_OVERRIDE_ENV } from '../../shared/user-data';
 
 const originalArgv = process.argv;
@@ -15,8 +15,9 @@ describe('user data path', () => {
 			getPath: vi.fn<(name: string) => string>(() => path.join('C:', 'Users', 'tester', 'AppData', 'Roaming'))
 		};
 
-		expect(resolveUserDataPath(appApi, {})).toBe(path.join('C:', 'Users', 'tester', 'AppData', 'Roaming', FORK_USER_DATA_DIR));
-		expect(appApi.getPath).toHaveBeenCalledWith('appData');
+		expect(resolveUserDataPath(appApi, {})).toBe(
+			path.join('C:', 'Users', 'tester', 'AppData', 'Roaming', 'TerraTech Steam Mod Manager EX')
+		);
 	});
 
 	it('uses an explicit override for isolated smoke runs', () => {

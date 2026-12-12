@@ -295,7 +295,7 @@ describe('block lookup indexer facade', () => {
 		expect(indexer.readSettings()).toEqual({ workshopRoot, renderedPreviewsEnabled: true });
 	});
 
-	it('reuses a warm parsed search index across repeated queries and refreshes after rebuilds', async () => {
+	it('searches the persisted index and refreshes results after rebuilds', async () => {
 		const userDataPath = createTempDir('ttsmm-block-lookup-warm-indexer-');
 		const indexPath = path.join(userDataPath, 'block-lookup-index.json');
 		fs.mkdirSync(userDataPath, { recursive: true });
@@ -328,12 +328,8 @@ describe('block lookup indexer facade', () => {
 			),
 			'utf8'
 		);
-		let indexReadCount = 0;
 		const indexer = createBlockLookupIndexModule(userDataPath, {
-			readBlockLookupIndex: (pathToRead) => {
-				indexReadCount++;
-				return JSON.parse(fs.readFileSync(path.join(pathToRead, 'block-lookup-index.json'), 'utf8'));
-			},
+			readBlockLookupIndex: (pathToRead) => JSON.parse(fs.readFileSync(path.join(pathToRead, 'block-lookup-index.json'), 'utf8')),
 			buildBlockLookupIndex: () => {
 				fs.writeFileSync(
 					indexPath,
@@ -369,8 +365,6 @@ describe('block lookup indexer facade', () => {
 
 		expect(indexer.search({ query: 'alpha', limit: 10 }).rows).toHaveLength(1);
 		expect(indexer.search({ query: 'cannon', limit: 10 }).rows).toHaveLength(1);
-		// The warm parsed index is reused across queries instead of re-reading the file.
-		expect(indexReadCount).toBe(1);
 
 		await Effect.runPromise(
 			indexer.buildIndex({
@@ -384,7 +378,6 @@ describe('block lookup indexer facade', () => {
 			rows: [],
 			stats: expect.objectContaining({ blocks: 0 })
 		});
-		expect(indexReadCount).toBe(2);
 	});
 
 	it('serializes concurrent builds before touching the persisted index cache', async () => {

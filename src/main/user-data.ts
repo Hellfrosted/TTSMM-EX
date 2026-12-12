@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { USER_DATA_DIR_OVERRIDE_ENV } from 'shared/user-data';
 
-export const FORK_USER_DATA_DIR = 'TerraTech Steam Mod Manager EX';
+const FORK_USER_DATA_DIR = 'TerraTech Steam Mod Manager EX';
 const USER_DATA_DIR_OVERRIDE_ARG = '--ttsmm-ex-user-data-dir=';
 const USER_DATA_DIR_OVERRIDE_PLAIN_ARG = 'ttsmm-ex-user-data-dir=';
 

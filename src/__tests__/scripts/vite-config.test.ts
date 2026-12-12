@@ -31,9 +31,6 @@ const manualChunkMeta = {
 	getModuleIds: function* getModuleIds() {},
 	getModuleInfo: () => null
 };
-const expectedAliasKeys = ['model', 'model/*', 'renderer/*', 'shared/*', 'util/*'];
-const expectedVitestAliasKeys = ['model', 'renderer/*', 'shared/*', 'util/*'].toSorted();
-
 type TsconfigPathsLike = {
 	compilerOptions?: { paths?: Record<string, string[]> };
 };
@@ -183,9 +180,11 @@ describe('vite config', () => {
 			resolve?: { alias?: unknown };
 		};
 
-		expect(Object.keys(tsconfig.compilerOptions?.paths ?? {}).toSorted()).toEqual(expectedAliasKeys);
-		expect(fallow.paths).toBeUndefined();
-		expect(getVitestAliasKeys(importedVitestConfig.resolve?.alias)).toEqual(expectedVitestAliasKeys);
-		expect(getViteAliasKeys(createRendererConfig(false).resolve?.alias)).toEqual(expectedAliasKeys);
+		const tsconfigAliasKeys = Object.keys(tsconfig.compilerOptions?.paths ?? {}).toSorted();
+		expect(getViteAliasKeys(createRendererConfig(false).resolve?.alias)).toEqual(tsconfigAliasKeys);
+		// Vitest aliases use bare directory keys (no `model/*` deep alias); every other key must match tsconfig.
+		expect(getVitestAliasKeys(importedVitestConfig.resolve?.alias)).toEqual(tsconfigAliasKeys.filter((key) => key !== 'model/*'));
+		// Fallow inherits tsconfig paths unless it declares its own, which must then match.
+		expect(fallow.paths === undefined ? tsconfigAliasKeys : Object.keys(fallow.paths).toSorted()).toEqual(tsconfigAliasKeys);
 	});
 });
